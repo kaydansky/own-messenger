@@ -1991,6 +1991,10 @@ label {
     background: var(--day-hover);
 }
 
+#contactsPeopleList li:hover {
+    background: var(--day-hover);
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .user-entries-content {
@@ -2000,4 +2004,11 @@ label {
     .user-entries-list-container {
         max-height: 50vh;
     }
+}
+
+.clickable-user-item {
+    cursor: pointer;
+    padding: 5px;
+    border-radius: 6px;
+    transition: background-color 0.2s;
 }

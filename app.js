@@ -162,6 +162,9 @@ class DiaryApp {
         this.aiRandomUsersNumberMin = 2; // Min number of random users to retrieve
         this.aiRandomUsersNumberMax = 6; // Max number of random users to retrieve
         
+        this.cachedUsers = null; // Cache for users list
+        this.contactsLoaded = false; // Whether contacts list has been loaded
+        
         this.initServiceWorker();
         this.initElements();
         this.registerModals();
@@ -294,6 +297,10 @@ class DiaryApp {
                     pane.classList.remove('active');
                 }
             });
+            // Load data for specific tabs
+            if (tabId === 'contactsTab') {
+                this.loadContactsList();
+            }
         };
 
         tabButtons.forEach(btn => {
@@ -755,6 +762,9 @@ class DiaryApp {
 
         this.handleNotificationClick();
         this.showEntries(this.selectedDate);
+        
+        // Load contacts list (non‑blocking)
+        this.loadContactsList().catch(err => console.error('Failed to load contacts list:', err));
     }
 
     // Handle notification click from service worker
@@ -4327,9 +4337,12 @@ class DiaryApp {
         this.modalManager.hide('howItWorks');
     }
 
-    // Show people modal
-    async showPeopleModal() {
-        // Try to fetch users from a dedicated users table first (sorted by registration date desc)
+    // Fetch users from database (same logic as showPeopleModal)
+    async fetchUsers() {
+        // Return cached users if available
+        if (this.cachedUsers !== null) {
+            return this.cachedUsers;
+        }
         let users = [];
         try {
             const { data, error } = await this.supabase
@@ -4384,33 +4397,53 @@ class DiaryApp {
 
                 users = Array.from(map.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
             } catch (err) {
-                console.error('Failed to load users for people modal:', err);
+                console.error('Failed to load users:', err);
             }
         }
+        // Cache the result
+        this.cachedUsers = users;
+        return users;
+    }
 
-        // Render to people list in the modal as clickable list items with shortened date
-        const peopleList = document.getElementById('peopleList');
-        if (peopleList) {
-            peopleList.innerHTML = '';
-            const dateOpts = { year: 'numeric', month: 'short', day: 'numeric' };
-            users.forEach(u => {
-                const li = document.createElement('li');
-                li.className = 'clickable-user-item';
-                li.dataset.userId = u.id || '';
-                li.dataset.username = u.username || 'Unknown';
-                
-                const dateStr = u.created_at ? new Date(u.created_at).toLocaleDateString('ru-Ru', dateOpts) : '';
-                li.textContent = dateStr ? `${u.username} — ${dateStr}` : u.username;
-                
-                // Add click handler to show user entries
-                li.addEventListener('click', () => {
-                    this.showUserEntriesModal(u.id, u.username);
-                });
-                
-                peopleList.appendChild(li);
+    // Render users into a given list element
+    renderUserList(users, listElement) {
+        if (!listElement) return;
+        listElement.innerHTML = '';
+        const dateOpts = { year: 'numeric', month: 'short', day: 'numeric' };
+        users.forEach(u => {
+            const li = document.createElement('li');
+            li.className = 'clickable-user-item';
+            li.dataset.userId = u.id || '';
+            li.dataset.username = u.username || 'Unknown';
+            
+            // const dateStr = u.created_at ? new Date(u.created_at).toLocaleDateString('ru-Ru', dateOpts) : '';
+            li.textContent = u.username;
+            
+            // Add click handler to show user entries
+            li.addEventListener('click', () => {
+                this.showUserEntriesModal(u.id, u.username);
             });
-        }
+            
+            listElement.appendChild(li);
+        });
+    }
 
+    // Load contacts list (for contacts section)
+    async loadContactsList() {
+        const contactsList = document.getElementById('contactsPeopleList');
+        if (!contactsList) return;
+        // Only load once per session unless forced
+        if (this.contactsLoaded) return;
+        const users = await this.fetchUsers();
+        this.renderUserList(users, contactsList);
+        this.contactsLoaded = true;
+    }
+
+    // Show people modal
+    async showPeopleModal() {
+        const users = await this.fetchUsers();
+        const peopleList = document.getElementById('peopleList');
+        this.renderUserList(users, peopleList);
         this.modalManager.show('people');
     }
 
