@@ -4405,8 +4405,46 @@ class DiaryApp {
         return users;
     }
 
+    // Fetch private messages for the logged-in user, grouped by contact (other user)
+    async fetchPrivateMessages() {
+        if (!this.user) {
+            return new Map();
+        }
+        const userId = this.user.id;
+        try {
+            const { data, error } = await this.supabase
+                .from('diary_entries')
+                .select('id, text, created_at, user_id, contact_id')
+                .not('contact_id', 'is', null)
+                .or(`user_id.eq.${userId},contact_id.eq.${userId}`)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error('Error fetching private messages:', error);
+                return new Map();
+            }
+
+            // Group by the other user (contact)
+            const contactMap = new Map();
+            data.forEach(entry => {
+                // Determine the other user's ID
+                const otherUserId = entry.user_id === userId ? entry.contact_id : entry.user_id;
+                if (!otherUserId) return;
+                // Keep only the most recent entry per contact
+                if (!contactMap.has(otherUserId) ||
+                    new Date(entry.created_at) > new Date(contactMap.get(otherUserId).created_at)) {
+                    contactMap.set(otherUserId, entry);
+                }
+            });
+            return contactMap;
+        } catch (err) {
+            console.error('Failed to fetch private messages:', err);
+            return new Map();
+        }
+    }
+
     // Render users into a given list element
-    renderUserList(users, listElement) {
+    renderUserList(users, listElement, privateMessagesMap = null) {
         if (!listElement) return;
         listElement.innerHTML = '';
         const dateOpts = { year: 'numeric', month: 'short', day: 'numeric' };
@@ -4416,8 +4454,33 @@ class DiaryApp {
             li.dataset.userId = u.id || '';
             li.dataset.username = u.username || 'Unknown';
             
-            // const dateStr = u.created_at ? new Date(u.created_at).toLocaleDateString('ru-Ru', dateOpts) : '';
-            li.textContent = u.username;
+            // Create container for username and preview
+            const container = document.createElement('div');
+            container.className = 'user-item-container';
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'user-name';
+            nameSpan.textContent = u.username;
+            container.appendChild(nameSpan);
+            
+            // Add preview if private messages map is provided
+            if (privateMessagesMap && u.id) {
+                const previewSpan = document.createElement('span');
+                previewSpan.className = 'message-preview';
+                const entry = privateMessagesMap.get(u.id);
+                if (entry && entry.text) {
+                    // Extract first 5 words
+                    const words = entry.text.trim().split(/\s+/);
+                    const preview = words.slice(0, 5).join(' ');
+                    previewSpan.textContent = preview;
+                } else {
+                    previewSpan.textContent = 'Нет сообщений';
+                    previewSpan.classList.add('no-messages');
+                }
+                container.appendChild(previewSpan);
+            }
+            
+            li.appendChild(container);
             
             // Add click handler to show user entries
             li.addEventListener('click', () => {
@@ -4435,7 +4498,8 @@ class DiaryApp {
         // Only load once per session unless forced
         if (this.contactsLoaded) return;
         const users = await this.fetchUsers();
-        this.renderUserList(users, contactsList);
+        const privateMessagesMap = await this.fetchPrivateMessages();
+        this.renderUserList(users, contactsList, privateMessagesMap);
         this.contactsLoaded = true;
     }
 
