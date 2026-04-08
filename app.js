@@ -1228,6 +1228,23 @@ class DiaryApp {
         this.saveEntryBtn.addEventListener('click', () => this.doneEntry());
         this.clearEntryBtn.addEventListener('click', () => this.hideEntryForm());
         
+        // Setup auto-expandable textarea for entryTextarea
+        if (this.entryTextarea) {
+            this.entryTextarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+        }
+        
+        // Setup auto-expandable textarea for conversationInput
+        const conversationInput = document.getElementById('conversationInput');
+        if (conversationInput) {
+            conversationInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+        }
+        
         // Event listener for canceling reply
         if (this.cancelReplyBtn) {
             this.cancelReplyBtn.addEventListener('click', (e) => {
@@ -1327,6 +1344,15 @@ class DiaryApp {
         });
         this.clearPromptBtn.addEventListener('click', () => this.hideAiForm());
         this.savePromptBtn.addEventListener('click', () => this.generateAiEntry());
+        
+        // Setup auto-expandable textarea for aiTextarea
+        if (this.aiTextarea) {
+            this.aiTextarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+        }
+        
         document.getElementById('shareEntryModalBtn').addEventListener('click', () => this.handleEntryAction('share'));
         document.getElementById('copyEntryModalBtn').addEventListener('click', () => this.handleEntryAction('copy'));
         document.getElementById('imageEntryModalBtn').addEventListener('click', () => this.handleEntryAction('image'));
@@ -1383,6 +1409,14 @@ class DiaryApp {
         
         this.savePollBtn.addEventListener('click', () => this.savePoll());
         this.clearPollBtn.addEventListener('click', () => this.hidePollForm());
+        
+        // Setup auto-expandable textarea for pollQuestion
+        if (this.pollQuestion) {
+            this.pollQuestion.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+        }
         
         // Add event listener for dynamically adding option fields
         this.pollOptionsContainer.addEventListener('input', (e) => {
