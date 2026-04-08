@@ -120,122 +120,140 @@
         </div>
 
         <div class="content">
-            <div class="calendar">
-                <div class="calendar-header">
-                    <div class="month-title-container">
-                        <h2 id="currentMonth"></h2>
-                    </div>
-                    <div class="nav-buttons">
-                        <button class="nav-btn" id="prevMonth" data-i18n="prevMonth">← Prev</button>
-                        <button class="nav-btn" id="todayBtn" data-i18n="today">Today</button>
-                        <button class="nav-btn" id="nextMonth" data-i18n="nextMonth">Next →</button>
-                    </div>
+            <div class="main-tabs">
+                <div class="main-tabs-nav">
+                    <button class="main-tab active" data-tab="chatTab">Общий чат</button>
+                    <button class="main-tab" data-tab="contactsTab">Контакты</button>
                 </div>
-                <div class="weekdays" id="weekdaysContainer"></div>
-                <div class="days" id="calendarDays"></div>
-            </div>
-
-            <div class="entries-section hidden" id="entriesSection">
-                <div class="entries-header">
-                    <h3>
-                        <div class="selected-date-title">
-                            <span id="selectedDateTitle"></span>
-                            <!-- <button class="share-day-btn" id="shareDayBtn" title="Переслать все сообщения за этот день"><i class="bi bi-share-fill"></i></button> -->
+                <div class="main-tabs-content">
+                    <div class="tab-pane active" id="chatTab">
+                        <div class="calendar">
+                            <div class="calendar-header">
+                                <div class="month-title-container">
+                                    <h2 id="currentMonth"></h2>
+                                </div>
+                                <div class="nav-buttons">
+                                    <button class="nav-btn" id="prevMonth" data-i18n="prevMonth">← Prev</button>
+                                    <button class="nav-btn" id="todayBtn" data-i18n="today">Today</button>
+                                    <button class="nav-btn" id="nextMonth" data-i18n="nextMonth">Next →</button>
+                                </div>
+                            </div>
+                            <div class="weekdays" id="weekdaysContainer"></div>
+                            <div class="days" id="calendarDays"></div>
                         </div>
-                    </h3>
-                    <div class="entries-buttons">
-                        <button class="add-entry-btn" id="addEntryBtn"><i class="bi bi-calendar-plus"></i> <span data-i18n="addEntry">Запись</span></button>
-                        <button class="add-image-btn" id="addImageBtn"><i class="bi bi-image"></i> <span data-i18n="addImage">Фото</span></button>
-                        <button class="add-image-btn" id="addPollBtn"><i class="bi bi-bar-chart-line-fill"></i> <span data-i18n="poll">Опрос</span></button>
-                    </div>
-                </div>
 
-                <div class="entry-form hidden" id="pollForm">
-                    <div class="poll-question">
-                        <textarea class="entry-textarea" id="pollQuestion" data-i18n-placeholder="pollQuestion" placeholder="Вопрос" maxlength="300"></textarea>
-                    </div>
-                    <div class="poll-options">
-                        <h4 style="opacity: 0.9;" data-i18n="pollOptionsTitle"></h4>
-                        <div class="poll-option">
-                            <input type="text" class="poll-option-input" placeholder="1" maxlength="100">
+                        <div class="entries-section hidden" id="entriesSection">
+                            <div class="entries-header">
+                                <h3>
+                                    <div class="selected-date-title">
+                                        <span id="selectedDateTitle"></span>
+                                        <!-- <button class="share-day-btn" id="shareDayBtn" title="Переслать все сообщения за этот день"><i class="bi bi-share-fill"></i></button> -->
+                                    </div>
+                                </h3>
+                                <div class="entries-buttons">
+                                    <button class="add-entry-btn" id="addEntryBtn"><i class="bi bi-calendar-plus"></i> <span data-i18n="addEntry">Запись</span></button>
+                                    <button class="add-image-btn" id="addImageBtn"><i class="bi bi-image"></i> <span data-i18n="addImage">Фото</span></button>
+                                    <button class="add-image-btn" id="addPollBtn"><i class="bi bi-bar-chart-line-fill"></i> <span data-i18n="poll">Опрос</span></button>
+                                </div>
+                            </div>
+
+                            <div class="entry-form hidden" id="pollForm">
+                                <div class="poll-question">
+                                    <textarea class="entry-textarea" id="pollQuestion" data-i18n-placeholder="pollQuestion" placeholder="Вопрос" maxlength="300"></textarea>
+                                </div>
+                                <div class="poll-options">
+                                    <h4 style="opacity: 0.9;" data-i18n="pollOptionsTitle"></h4>
+                                    <div class="poll-option">
+                                        <input type="text" class="poll-option-input" placeholder="1" maxlength="100">
+                                    </div>
+                                    <div class="poll-option">
+                                        <input type="text" class="poll-option-input" placeholder="2" maxlength="100">
+                                    </div>
+                                </div>
+                                <div class="form-actions">
+                                    <button class="save-btn" id="savePollBtn" data-i18n="done">Готово</button>
+                                    <button class="clear-btn" id="clearPollBtn" data-i18n="cancel">Отмена</button>
+                                </div>
+                            </div>
+
+                            <div class="entry-form hidden" id="aiForm">
+                                <textarea class="entry-textarea" id="aiTextarea" placeholder="AI Prompt" maxlength="1000"></textarea>
+                                <div class="form-actions">
+                                    <button class="save-btn" id="savePromptBtn" data-i18n="done">Готово</button>
+                                    <button class="clear-btn" id="clearPromptBtn" data-i18n="close">Закрыть</button>
+                                    <select id="aiUserSelect" class="date-select"></select>
+                                    <select id="lengthSelect" class="date-select">
+                                        <option value="" data-i18n="answerLength"></option>
+                                        <option value="10">10</option>
+                                        <option value="20">20</option>
+                                        <option value="30">30</option>
+                                        <option value="40" selected>40</option>
+                                        <option value="50">50</option>
+                                        <option value="60">60</option>
+                                        <option value="70">70</option>
+                                        <option value="80">80</option>
+                                        <option value="90">90</option>
+                                        <option value="100">100</option>
+                                        <option value="110">110</option>
+                                        <option value="120">120</option>
+                                        <option value="130">130</option>
+                                        <option value="140">140</option>
+                                        <option value="150">150</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <ul class="entry-list" id="entryList"></ul>
+
+                            <div class="entry-form hidden" id="entryForm">
+                                <div id="replyQuoteDisplay" class="reply-quote hidden">
+                                    <div class="reply-quote-header">
+                                        <span data-i18n="replyingTo">Reply to:</span>
+                                        <button class="reply-quote-close" id="cancelReplyBtn" title="Отменить ответ">&times;</button>
+                                    </div>
+                                    <div class="reply-quote-author" id="replyQuoteAuthor"></div>
+                                    <div class="reply-quote-text" id="replyQuoteText"></div>
+                                </div>
+                                <textarea class="entry-textarea" id="entryTextarea" placeholder="Write your thoughts..." data-i18n-placeholder="writeThoughts" maxlength="1000"></textarea>
+                                <div class="form-actions">
+                                    <button class="save-btn" id="saveEntryBtn" data-i18n="done">Готово</button>
+                                    <button class="clear-btn" id="clearEntryBtn" data-i18n="close">Закрыть</button>
+                                </div>
+                            </div>
                         </div>
-                        <div class="poll-option">
-                            <input type="text" class="poll-option-input" placeholder="2" maxlength="100">
+                        
+                        <div class="footer entries-section">
+                            <div id="replyButton" class="text-link hidden" data-i18n="writeBtn">Написать</div>
+                            <span id="replyBtnSeparator" class="hidden">&bull;</span>
+                            <div id="refreshButton" class="text-link" data-i18n="refreshBtn">Обновить</div>
+                        </div>
+
+                        <div class="entry-navigation hidden" id="entryNavigation">
+                            <button class="entry-nav-btn" id="prevEntryBtn" title="Предыдущая запись">
+                                <i class="bi bi-arrow-left"></i>
+                            </button>
+                            <button class="entry-nav-btn" id="nextEntryBtn" title="Следующая запись">
+                                <i class="bi bi-arrow-right"></i>
+                            </button>
+                        </div>
+
+                        <div class="date-jump-container">
+                            <select id="yearSelect" class="date-select"></select>
+                            <select id="monthSelect" class="date-select"></select>
+                        </div>
+                        
+                        <div class="footer">
+                            <p id="footerText"><span data-i18n="signInWord" id="footerSignInLink" class="text-link">Войдите</span><span data-i18n="footerText">, чтобы оставлять записи</span></p>
                         </div>
                     </div>
-                    <div class="form-actions">
-                        <button class="save-btn" id="savePollBtn" data-i18n="done">Готово</button>
-                        <button class="clear-btn" id="clearPollBtn" data-i18n="cancel">Отмена</button>
-                    </div>
-                </div>
-
-                <div class="entry-form hidden" id="aiForm">
-                    <textarea class="entry-textarea" id="aiTextarea" placeholder="AI Prompt" maxlength="1000"></textarea>
-                    <div class="form-actions">
-                        <button class="save-btn" id="savePromptBtn" data-i18n="done">Готово</button>
-                        <button class="clear-btn" id="clearPromptBtn" data-i18n="close">Закрыть</button>
-                        <select id="aiUserSelect" class="date-select"></select>
-                        <select id="lengthSelect" class="date-select">
-                            <option value="" data-i18n="answerLength"></option>
-                            <option value="10">10</option>
-                            <option value="20">20</option>
-                            <option value="30">30</option>
-                            <option value="40" selected>40</option>
-                            <option value="50">50</option>
-                            <option value="60">60</option>
-                            <option value="70">70</option>
-                            <option value="80">80</option>
-                            <option value="90">90</option>
-                            <option value="100">100</option>
-                            <option value="110">110</option>
-                            <option value="120">120</option>
-                            <option value="130">130</option>
-                            <option value="140">140</option>
-                            <option value="150">150</option>
-                        </select>
-                    </div>
-                </div>
-
-                <ul class="entry-list" id="entryList"></ul>
-
-                <div class="entry-form hidden" id="entryForm">
-                    <div id="replyQuoteDisplay" class="reply-quote hidden">
-                        <div class="reply-quote-header">
-                            <span data-i18n="replyingTo">Reply to:</span>
-                            <button class="reply-quote-close" id="cancelReplyBtn" title="Отменить ответ">&times;</button>
+                    <div class="tab-pane" id="contactsTab">
+                        <div class="contacts-section">
+                            <h3>Контакты</h3>
+                            <p>Список контактов будет здесь.</p>
+                            <!-- TODO: Add contacts content -->
                         </div>
-                        <div class="reply-quote-author" id="replyQuoteAuthor"></div>
-                        <div class="reply-quote-text" id="replyQuoteText"></div>
-                    </div>
-                    <textarea class="entry-textarea" id="entryTextarea" placeholder="Write your thoughts..." data-i18n-placeholder="writeThoughts" maxlength="1000"></textarea>
-                    <div class="form-actions">
-                        <button class="save-btn" id="saveEntryBtn" data-i18n="done">Готово</button>
-                        <button class="clear-btn" id="clearEntryBtn" data-i18n="close">Закрыть</button>
                     </div>
                 </div>
-            </div>
-            <div class="footer entries-section">
-                <div id="replyButton" class="text-link hidden" data-i18n="writeBtn">Написать</div>
-                <span id="replyBtnSeparator" class="hidden">&bull;</span>
-                <div id="refreshButton" class="text-link" data-i18n="refreshBtn">Обновить</div>
-            </div>
-
-            <div class="entry-navigation hidden" id="entryNavigation">
-                <button class="entry-nav-btn" id="prevEntryBtn" title="Предыдущая запись">
-                    <i class="bi bi-arrow-left"></i>
-                </button>
-                <button class="entry-nav-btn" id="nextEntryBtn" title="Следующая запись">
-                    <i class="bi bi-arrow-right"></i>
-                </button>
-            </div>
-
-            <div class="date-jump-container">
-                <select id="yearSelect" class="date-select"></select>
-                <select id="monthSelect" class="date-select"></select>
-            </div>
-            
-            <div class="footer">
-                <p id="footerText"><span data-i18n="signInWord" id="footerSignInLink" class="text-link">Войдите</span><span data-i18n="footerText">, чтобы оставлять записи</span></p>
             </div>
         </div>
     </div>

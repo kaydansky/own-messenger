@@ -189,6 +189,67 @@ body {
     color: white;
 }
 
+/* Main Tabs */
+.main-tabs {
+    margin-bottom: 30px;
+}
+
+.main-tabs-nav {
+    display: flex;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    margin-bottom: 20px;
+}
+
+.main-tab {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    background: var(--day-bg);
+    color: var(--text-color);
+    cursor: pointer;
+    transition: all 0.3s;
+    font-size: 1rem;
+    font-weight: 500;
+    text-align: center;
+}
+
+.main-tab.active {
+    background: var(--add-btn-bg);
+    color: white;
+}
+
+.main-tabs-content {
+    position: relative;
+}
+
+.tab-pane {
+    display: none;
+}
+
+.tab-pane.active {
+    display: block;
+}
+
+.contacts-section {
+    padding: 20px;
+    background: var(--entry-bg);
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+
+.contacts-section h3 {
+    font-size: 1.5rem;
+    margin-bottom: 15px;
+    color: var(--text-color);
+}
+
+.contacts-section p {
+    color: var(--text-color);
+    opacity: 0.7;
+}
+
 .auth-form {
     display: flex;
     flex-direction: column;

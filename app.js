@@ -272,6 +272,38 @@ class DiaryApp {
         }
     }
 
+    // Initialize tab switching
+    initTabs() {
+        const tabButtons = document.querySelectorAll('.main-tab');
+        const tabPanes = document.querySelectorAll('.tab-pane');
+
+        const switchTab = (tabId) => {
+            // Update active button
+            tabButtons.forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            // Show active pane
+            tabPanes.forEach(pane => {
+                if (pane.id === tabId) {
+                    pane.classList.add('active');
+                } else {
+                    pane.classList.remove('active');
+                }
+            });
+        };
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tabId = btn.dataset.tab;
+                switchTab(tabId);
+            });
+        });
+    }
+
     // Initialize authentication
     async initAuth() {
         if (window.supabase?.createClient) {
@@ -1322,6 +1354,9 @@ class DiaryApp {
                 this.handleOptionInput(e.target);
             }
         });
+
+        // Initialize tab switching
+        this.initTabs();
     }
 
     // Register all modals for centralized management
