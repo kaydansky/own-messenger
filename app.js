@@ -396,7 +396,6 @@ class DiaryApp {
                 table: 'diary_entries'
             }, (payload) => {
                 const data = payload.new;
-                // console.log('New diary entry received', payload);
                 if (this.user.id === data.user_id) return;
                 
                 // Check if entry is scheduled for the future
@@ -430,7 +429,6 @@ class DiaryApp {
                 table: 'diary_entries'
             }, (payload) => {
                 const data = payload.old;
-                // console.log('Diary entry deleted', payload);
                 const deletedId = data.id;
                 
                 // Remove from entries array for that date
@@ -606,7 +604,7 @@ class DiaryApp {
             const password = document.getElementById('authPassword').value;
             const username = usernameInput.value.trim();
             const email = oldUsers.includes(username) ? username : this.compileEmailFromUsername(username);
-            console.log(email);
+
             const isLogin = loginTab.classList.contains('active');
 
             if (!isLogin) {
@@ -723,7 +721,6 @@ class DiaryApp {
 
     // Initialize app after authentication
     async init() {
-        console.log('DiaryApp init called');
         this.initTheme();
         this.initEventListeners();
         
@@ -787,17 +784,11 @@ class DiaryApp {
 
     // Handle notification click from service worker
     handleNotificationClick() {
-        // console.log('handleNotificationClick called');
-        // console.log('Current URL:', window.location.href);
-        
         const params = new URLSearchParams(window.location.search);
         const date = params.get('date');
         const entryId = params.get('entryId');
         
-        // console.log('URL params - date:', date, 'entryId:', entryId);
-        
         if (date) {
-            // console.log('Navigating to date from notification:', date, 'entryId:', entryId);
             const [year, month] = date.split('-').map(Number);
             this.currentDate = new Date(year, month - 1, 1);
             this.selectedDate = date;
@@ -806,9 +797,6 @@ class DiaryApp {
                 this.showEntries(date);
                 this.entriesSection.classList.remove('hidden');
                 if (entryId) {
-                    // console.log('Looking for entryId:', entryId);
-                    // console.log('Available entries:', this.entries[date]);
-                    // console.log('Available entry IDs:', this.entries[date]?.map(e => e.id));
                     this.scrollToEntry(entryId);
                 }
             });
@@ -818,10 +806,9 @@ class DiaryApp {
         // Listen for messages from service worker
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.addEventListener('message', (event) => {
-                // console.log('Received SW message:', event.data);
                 if (event.data.type === 'OPEN_ENTRY') {
                     const { date, entryId } = event.data;
-                    // console.log('Processing OPEN_ENTRY message:', date, entryId);
+
                     if (date) {
                         const [year, month] = date.split('-').map(Number);
                         this.currentDate = new Date(year, month - 1, 1);
@@ -1180,7 +1167,7 @@ class DiaryApp {
         this.imageModalClose.addEventListener('click', () => this.closeImageModal());
         this.fileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
-            console.log('fileInput change event fired, file:', file ? `present (${file.name}, ${file.size} bytes)` : 'absent');
+
             if (file) {
                 // Only create a new entry if we're not attaching to an existing entry
                 if (!this.currentEntryId) {
@@ -1189,7 +1176,6 @@ class DiaryApp {
                 this.processImageFile(file);
             } else {
                 // User cancelled file selection or no file selected
-                console.log('fileInput: no file selected or selection cancelled');
                 this.hideMobileOptions();
                 // Reset file input value to allow re-selection
                 e.target.value = '';
@@ -1197,7 +1183,7 @@ class DiaryApp {
         });
         this.cameraInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
-            console.log('cameraInput change event fired, file:', file ? `present (${file.name}, ${file.size} bytes)` : 'absent');
+
             if (file) {
                 // Only create a new entry if we're not attaching to an existing entry
                 if (!this.currentEntryId) {
@@ -1206,7 +1192,6 @@ class DiaryApp {
                 this.processImageFile(file);
             } else {
                 // User cancelled camera or no photo taken
-                console.log('cameraInput: no photo taken or cancelled');
                 this.hideMobileOptions();
                 // Reset camera input value to allow re-selection
                 e.target.value = '';
@@ -3722,13 +3707,10 @@ class DiaryApp {
     // Handle image upload
     handleImageUpload() {
         const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        console.log('handleImageUpload: isMobile:', isMobile, 'userAgent:', navigator.userAgent);
         
         if (isMobile) {
-            console.log('handleImageUpload: showing mobile options');
             this.showMobileOptions();
         } else {
-            console.log('handleImageUpload: triggering file input click');
             this.fileInput.click();
         }
     }
@@ -3745,19 +3727,16 @@ class DiaryApp {
 
     // Process image file
     async processImageFile(file) {
-        console.log('processImageFile called', { file, currentEntryDate: this.currentEntryDate, selectedDate: this.selectedDate, currentEntryId: this.currentEntryId });
         if (!file) return;
         
         // If currentEntryDate is not set, try to use selectedDate
         if (!this.currentEntryDate) {
-            console.warn('processImageFile: currentEntryDate is undefined, trying to use selectedDate:', this.selectedDate);
             this.currentEntryDate = this.selectedDate;
         }
         
         // If still not set, default to today
         if (!this.currentEntryDate) {
             this.currentEntryDate = this.formatDateKey(new Date());
-            console.warn('processImageFile: both currentEntryDate and selectedDate undefined, defaulting to:', this.currentEntryDate);
         }
         
         this.hideMobileOptions();
@@ -3779,7 +3758,7 @@ class DiaryApp {
             
             // Log compression ratio for diagnostics
             const ratio = ((1 - compressedBlob.size / file.size) * 100).toFixed(1);
-            console.log(`Image compressed: ${(file.size / 1024).toFixed(0)}KB → ${(compressedBlob.size / 1024).toFixed(0)}KB (${ratio}% reduction)`);
+            // console.log(`Image compressed: ${(file.size / 1024).toFixed(0)}KB → ${(compressedBlob.size / 1024).toFixed(0)}KB (${ratio}% reduction)`);
             const imageUrl = await this.saveImage(compressedBlob);
             
             if (entry && entry.type === 'poll') {
@@ -3807,7 +3786,6 @@ class DiaryApp {
         
         // Use currentEntryDate if available, otherwise use poll's date or selectedDate
         const targetDate = this.currentEntryDate || poll.date || this.selectedDate;
-        console.log('attachImageToPoll: using date:', targetDate, 'for poll:', poll.id);
         
         this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
         this.renderEntries(targetDate);
@@ -3824,7 +3802,6 @@ class DiaryApp {
         
         // Use currentEntryDate if available, otherwise fall back to selectedDate
         const targetDate = this.currentEntryDate || this.selectedDate;
-        console.log('attachImageToEntry: using date:', targetDate, 'currentEntryId:', this.currentEntryId);
         
         if (this.currentEntryId) {
             // Ensure entries array exists for the target date
@@ -3837,7 +3814,6 @@ class DiaryApp {
                 if (!entry.images) entry.images = [];
                 entry.images.push(imageUrl);
                 entryRef = entry;
-                console.log('attachImageToEntry: attached to existing entry:', entry.id);
             }
             this.currentEntryId = null;
         } else {
@@ -3856,7 +3832,6 @@ class DiaryApp {
                 if (!existingEmptyEntry.images) existingEmptyEntry.images = [];
                 existingEmptyEntry.images.push(imageUrl);
                 entryRef = existingEmptyEntry;
-                console.log('attachImageToEntry: reused existing empty entry:', existingEmptyEntry.id);
             } else {
                 // Create a new entry
                 const newEntry = {
@@ -3871,7 +3846,6 @@ class DiaryApp {
                 };
                 this.entries[targetDate].push(newEntry);
                 entryRef = newEntry;
-                console.log('attachImageToEntry: created new entry:', newEntry.id);
             }
         }
         
@@ -3893,19 +3867,16 @@ class DiaryApp {
         // Only create a new entry if currentEntryId is not already set
         // (which happens when uploading from entry actions)
         if (this.currentEntryId) {
-            console.log('createEntryForImageUpload: currentEntryId already set:', this.currentEntryId);
             return;
         }
         
         // Ensure selectedDate is set, default to today if not
         if (!this.selectedDate) {
             this.selectedDate = this.formatDateKey(new Date());
-            console.log('createEntryForImageUpload: selectedDate was undefined, set to:', this.selectedDate);
         }
         
         // Set currentEntryDate to selectedDate for image processing
         this.currentEntryDate = this.selectedDate;
-        console.log('createEntryForImageUpload: set currentEntryDate to:', this.currentEntryDate);
         
         if (!this.entries[this.selectedDate]) {
             this.entries[this.selectedDate] = [];
@@ -3931,10 +3902,8 @@ class DiaryApp {
             };
             this.entries[this.selectedDate].push(newEntry);
             this.currentEntryId = newEntry.id;
-            console.log('createEntryForImageUpload: created new entry with id:', this.currentEntryId);
         } else {
             this.currentEntryId = existingEmptyEntry.id;
-            console.log('createEntryForImageUpload: reused existing entry with id:', this.currentEntryId);
         }
     }
     
@@ -4548,7 +4517,10 @@ class DiaryApp {
         this.currentViewingUsername = null;
         
         // Only load once per session unless forced
-        if (this.contactsLoaded) return;
+        if (this.contactsLoaded) {
+            return;
+        }
+
         const users = await this.fetchUsers();
         const privateMessagesMap = await this.fetchPrivateMessages();
         this.renderUserList(users, contactsList, privateMessagesMap);
@@ -4609,7 +4581,6 @@ class DiaryApp {
             if (loadingElement) loadingElement.classList.add('hidden');
             
             if (!entries || entries.length === 0) {
-                console.log('No entries found, showing empty state');
                 // Show empty state
                 if (emptyElement) emptyElement.classList.remove('hidden');
                 return;
@@ -4653,6 +4624,55 @@ class DiaryApp {
         const conversationInput = document.getElementById('conversationInput');
         const conversationSendBtn = document.getElementById('conversationSendBtn');
         
+        const setupConversationSendHandlers = () => {
+            if (!conversationSendBtn || !conversationInput) return;
+
+            const newSendBtn = conversationSendBtn.cloneNode(true);
+            conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
+            const newInput = conversationInput.cloneNode(true);
+            conversationInput.parentNode.replaceChild(newInput, conversationInput);
+
+            const freshSendBtn = document.getElementById('conversationSendBtn');
+            const freshInput = document.getElementById('conversationInput');
+            if (!freshSendBtn || !freshInput) return;
+
+            freshInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+
+            const sendMessage = async () => {
+                const text = freshInput.value.trim();
+                if (!text || !this.user) return;
+
+                freshInput.disabled = true;
+                freshSendBtn.disabled = true;
+
+                try {
+                    await this.saveConversationMessage(contactUserId, text);
+                    freshInput.value = '';
+                    freshInput.style.height = 'auto';
+                } catch (error) {
+                    console.error('Failed to send message:', error);
+                    this.showToast(this.t('errorSavingEntry'));
+                } finally {
+                    freshInput.disabled = false;
+                    freshSendBtn.disabled = false;
+                    freshInput.focus();
+                }
+            };
+
+            freshSendBtn.addEventListener('click', sendMessage.bind(this));
+            freshInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage.call(this);
+                }
+            });
+
+            freshInput.focus();
+        };
+        
         if (contactsListSection) contactsListSection.classList.add('hidden');
         if (conversationSection) conversationSection.classList.remove('hidden');
         if (conversationContactName) conversationContactName.textContent = contactUsername;
@@ -4671,12 +4691,12 @@ class DiaryApp {
             conversationMessages.innerHTML = '';
             
             if (!entries || entries.length === 0) {
-                console.log('No private messages found, showing empty state');
                 conversationMessages.innerHTML = '<div class="conversation-empty">Нет сообщений. Начните диалог!</div>';
                 // Focus input for new message
                 if (conversationInput) {
                     conversationInput.focus();
                 }
+                setupConversationSendHandlers();
                 return;
             }
             
@@ -4696,7 +4716,6 @@ class DiaryApp {
         // Setup back button using event delegation on conversation section
         const conversationSectionEl = document.getElementById('conversationSection');
         if (conversationSectionEl) {
-            console.log('Setting up back button via event delegation on conversation section');
             
             // Remove any previous delegation handler
             if (this._conversationDelegationHandler) {
@@ -4707,14 +4726,12 @@ class DiaryApp {
             this._conversationDelegationHandler = (e) => {
                 const backBtn = e.target.closest('#conversationBackBtn');
                 if (backBtn) {
-                    console.log('Back button clicked via event delegation', e);
                     e.preventDefault();
                     e.stopPropagation();
                     
                     const contactsListSection = document.getElementById('contactsListSection');
                     const convSection = document.getElementById('conversationSection');
                     
-                    console.log('Toggling sections visibility');
                     if (contactsListSection) {
                         contactsListSection.classList.remove('hidden');
                     }
@@ -4738,16 +4755,12 @@ class DiaryApp {
             
             // Add event listener with capture phase to ensure we get the event first
             conversationSectionEl.addEventListener('click', this._conversationDelegationHandler, true);
-            
-            console.log('Event delegation setup complete');
         }
         
         // Also set up direct button handler as backup
         const conversationBackBtn = document.getElementById('conversationBackBtn');
         if (conversationBackBtn) {
-            console.log('Also setting up direct button handler');
             conversationBackBtn.onclick = (e) => {
-                console.log('Direct onclick handler fired');
                 e.preventDefault();
                 e.stopPropagation();
                 this.goBackFromConversation();
@@ -4758,9 +4771,9 @@ class DiaryApp {
             conversationBackBtn.style.pointerEvents = 'auto';
             conversationBackBtn.style.cursor = 'pointer';
         }
-        
-        // Setup send button and input handlers
+
         if (conversationSendBtn && conversationInput) {
+            
             // Remove existing listeners to avoid duplicates
             const newSendBtn = conversationSendBtn.cloneNode(true);
             conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
@@ -4787,15 +4800,16 @@ class DiaryApp {
                 freshSendBtn.disabled = true;
                 
                 try {
-                    await this.sendPrivateMessage(contactUserId, text);
+                    await this.saveConversationMessage(contactUserId, text);
                     freshInput.value = '';
                     freshInput.style.height = 'auto';
                     
-                    // Reload conversation to show new message
-                    await this.showPrivateConversationModal(contactUserId, contactUsername);
+                    // Note: We don't need to reload the entire conversation anymore
+                    // because saveConversationMessage adds the message to the UI immediately
+                    // Scroll to bottom is handled in saveConversationMessage
                 } catch (error) {
                     console.error('Failed to send message:', error);
-                    alert('Ошибка отправки сообщения');
+                    this.showToast(this.t('errorSavingEntry'));
                 } finally {
                     freshInput.disabled = false;
                     freshSendBtn.disabled = false;
@@ -4875,6 +4889,106 @@ class DiaryApp {
         } catch (error) {
             console.error('Error sending private message:', error);
             throw error;
+        }
+    }
+
+    // Save conversation message (similar to saveEntry but with contact_id)
+    async saveConversationMessage(contactUserId, text) {
+        if (!text) return;
+        if (text.length > 1000) {
+            alert(this.t('entryTextMaxLength'));
+            return;
+        }
+
+        // Get conversation send button and input
+        const conversationSendBtn = document.getElementById('conversationSendBtn');
+        const conversationInput = document.getElementById('conversationInput');
+        
+        // Show spinner and disable buttons if elements exist
+        if (conversationSendBtn) {
+            conversationSendBtn.disabled = true;
+            conversationSendBtn.classList.add('spinning');
+        }
+        if (conversationInput) {
+            conversationInput.disabled = true;
+        }
+
+        const payload = {
+            user_id: this.user.id,
+            username: this.user.user_metadata?.username || null,
+            date: this.formatDateKey(new Date()), // Always use current date for conversations
+            text: text,
+            contact_id: contactUserId,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+        };
+
+        try {
+            const { data, error } = await this.supabase
+                .from('diary_entries')
+                .insert(payload)
+                .select()
+                .single();
+
+            if (error) throw error;
+
+            // Add to local conversation state if we have a conversation container
+            const conversationContainer = document.getElementById('conversationMessages');
+            if (conversationContainer) {
+                // Create a temporary entry object for rendering
+                const tempEntry = {
+                    id: data.id,
+                    user_id: data.user_id,
+                    username: data.username,
+                    text: data.text,
+                    createdAt: data.created_at,
+                    type: 'entry',
+                    contact_id: contactUserId
+                };
+                
+                // Render the new message immediately
+                const messageDiv = document.createElement('div');
+                const isSent = tempEntry.user_id === this.user?.id;
+                messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+                
+                const authorSpan = document.createElement('div');
+                authorSpan.className = 'conversation-message-author';
+                authorSpan.textContent = tempEntry.username || 'Unknown';
+                
+                const textSpan = document.createElement('div');
+                textSpan.className = 'conversation-message-text';
+                textSpan.textContent = tempEntry.text;
+                
+                const timeSpan = document.createElement('div');
+                timeSpan.className = 'conversation-message-time';
+                const date = new Date(tempEntry.createdAt);
+                timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                
+                messageDiv.appendChild(authorSpan);
+                messageDiv.appendChild(textSpan);
+                messageDiv.appendChild(timeSpan);
+                
+                conversationContainer.appendChild(messageDiv);
+                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+            }
+
+            // Send push notification
+            await this.sendPushNotification('private_message', data.id, this.truncateMessage(data.text));
+            
+            return data;
+        } catch (error) {
+            console.error('Error saving conversation message:', error);
+            this.showToast(this.t('errorSavingEntry'));
+            throw error;
+        } finally {
+            // Restore buttons
+            if (conversationSendBtn) {
+                conversationSendBtn.classList.remove('spinning');
+                conversationSendBtn.disabled = false;
+            }
+            if (conversationInput) {
+                conversationInput.disabled = false;
+            }
         }
     }
 
@@ -5725,8 +5839,6 @@ class DiaryApp {
                 return;
             }
 
-            console.log('Selected AI users:', selectedAiUsers);
-
             for (const selectedAiUser of selectedAiUsers) {
                 const payload = {
                     userId: selectedAiUser.id,
@@ -5803,15 +5915,10 @@ class DiaryApp {
                 }
             }
 
-            console.log('Parent entry user_id', aiUserId);
-
             const selectedAiUsers = await this.selectAiUsers(aiUserId);
             if (!selectedAiUsers || selectedAiUsers.length === 0) {
-                console.log('Selected AI user not found');
                 return;
             }
-
-            console.log('Selected AI users:', selectedAiUsers);
 
             for (const selectedAiUser of selectedAiUsers) {
                 const payload = {
@@ -5849,11 +5956,8 @@ class DiaryApp {
         try {
             const selectedAiUsers = await this.selectAiUsers(null, true);
             if (!selectedAiUsers || selectedAiUsers.length === 0) {
-                console.log('Selected AI user not found');
                 return;
             }
-
-            console.log('Selected AI users:', selectedAiUsers);
 
             for (const selectedAiUser of selectedAiUsers) {
                 const payload = {
@@ -5883,7 +5987,7 @@ class DiaryApp {
 
     // Get all entries for a specific user
     async getUserEntries(userId, username, limit = 50, offset = 0) {
-        // console.log('getUserEntries called with:', { userId, username, limit, offset });
+
         try {
             // Fetch diary entries and polls using helper functions
             const [entriesData, pollsData] = await Promise.all([
@@ -5906,7 +6010,6 @@ class DiaryApp {
 
             // Sort by creation date (newest first)
             userEntries.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-            // console.log('Total user entries after processing:', userEntries.length);
 
             // Load vote counts for polls using the helper
             const pollIds = pollsData?.map(poll => poll.id) || [];
@@ -5915,7 +6018,6 @@ class DiaryApp {
             }
 
             // Note: getUserEntries does NOT load user votes or like/dislike data
-            // console.log('getUserEntries returning:', userEntries.length, 'entries');
             return userEntries;
         } catch (error) {
             console.error('Error in getUserEntries:', error);
@@ -5989,7 +6091,6 @@ class DiaryApp {
 
     // Handle conversation back button click
     _handleConversationBack() {
-        console.log('Conversation back button clicked');
         
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
