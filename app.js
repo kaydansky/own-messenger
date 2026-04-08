@@ -2732,28 +2732,6 @@ class DiaryApp {
         }, 100);
     }
 
-    // Render a diary entry (legacy method, now uses factory)
-    renderEntry(entry, date) {
-        const entryText = this.searchQuery ? this.highlightText(this.escapeHtml(entry.text), this.searchQuery) : this.escapeHtml(entry.text);
-        const entryTime = entry.createdAt ? new Date(entry.createdAt).toLocaleDateString('ru-Ru', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + new Date(entry.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-        const editIndicator = entry.isEdited && entry.editDate ? `<span class="entry-edited"> ${this.t('editedAt')} ${new Date(entry.editDate).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : '';
-        
-        return `
-            <li class="entry-item">
-                <div class="entry-content">
-                    ${entry.username ? `<div class="entry-author">— ${this.escapeHtml(entry.username)} <br> <span class="entry-time">${entryTime}</span>${editIndicator}</div>` : ''}
-                    <div class="entry-text">${entryText}</div>
-                    <div class="entry-images" id="images-${entry.id}"></div>
-                </div>
-                <div class="entry-actions">
-                    <button class="menu-btn" data-entry-id="${entry.id}" data-date="${date}" title="` + this.t('entryOptions') + `">
-                        <i class="bi bi-three-dots-vertical"></i>
-                    </button>
-                </div>
-            </li>
-        `;
-    }
-
     // DOM factory for creating poll element (avoids innerHTML per poll)
     createPollElement(poll, date) {
         const li = document.createElement('li');
@@ -2914,62 +2892,6 @@ class DiaryApp {
         });
 
         return li;
-    }
-
-    // Render a poll (legacy method, now uses factory)
-    renderPoll(poll, date) {
-        const pollTime = poll.createdAt ? new Date(poll.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-        
-        // Check if poll has expired
-        const isExpired = this.isPollExpired(poll);
-        
-        // Calculate expiration countdown if poll has creation time
-        const pollCreationTime = new Date(poll.createdAt).getTime();
-        const expirationTime = pollCreationTime + (POLL_LIFETIME_SECONDS * 1000);
-        const timeLeft = expirationTime - Date.now();
-        
-        const optionsHtml = poll.options.map(option => {
-            // Check if user has voted for this option
-            let checkedAttr = '';
-            
-            if (this.user && this.user.id === poll.user_id && poll.userVote && poll.userVote.option_id === option.id) {
-                checkedAttr = 'checked="true"';
-            }
-            
-            // Add disabled attribute if poll is expired
-            const disabledAttr = isExpired ? 'disabled' : '';
-            
-            return `
-            <div class="poll-option">
-                <label class="poll-option-label">
-                    <input type="radio" name="poll-${poll.id}" value="${option.id}" ${checkedAttr} ${disabledAttr}>
-                    <span class="poll-option-text">${this.escapeHtml(option.text)}</span>
-                    <span class="poll-vote-count">${option.votes}</span>
-                </label>
-            </div>
-        `}).join('');
-        
-        return `
-            <li class="entry-item poll-item" data-poll-id="${poll.id}">
-                <div class="entry-content">
-                    ${poll.username ? `
-                        <div class="entry-author">— ${this.escapeHtml(poll.username)} &bull; ${pollTime} <br> 
-                            <span class="poll-countdown" data-poll-id="${poll.id}">
-                                ${!isExpired ? this.formatTimeRemaining(timeLeft) : `<span class="poll-expired">${this.t('pollExpired')}</span>`}
-                            </span>
-                        </div>` : ''}
-                    <div class="poll-question">${this.escapeHtml(poll.question)}</div>
-                    <div class="poll-options">
-                        ${optionsHtml}
-                    </div>
-                </div>
-                <div class="entry-actions">${this.user && poll.user_id === this.user.id ? `
-                    <button class="menu-btn" data-entry-id="${poll.id}" data-date="${date}" data-user-id="${poll.user_id}" title="` + this.t('entryOptions') + `">
-                        <i class="bi bi-three-dots-vertical"></i>
-                    </button> ` : ``} 
-                </div>
-            </li>
-        `;
     }
 
     // Vote on a poll
