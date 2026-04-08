@@ -508,7 +508,9 @@ const translations = {
         loadMoreEntries: 'Weitere Einträge laden',
         backToPeople: 'Zurück zur Personenliste',
         viewUserEntries: 'Benutzereinträge anzeigen',
-        entryContainsImages: 'Dieser Eintrag enthält Bilder'
+        entryContainsImages: 'Dieser Eintrag enthält Bilder',
+        privateConversation: 'Private Conversation',
+        viewingPrivateConversation: 'Viewing private conversation with'
     },
     ru: {
         appTitle: 'Тишинка',
@@ -678,6 +680,8 @@ const translations = {
         loadMoreEntries: 'Загрузить ещё',
         backToPeople: 'Назад к списку пользователей',
         viewUserEntries: 'Посмотреть все записи пользователя',
+        privateConversation: 'Личная переписка',
+        viewingPrivateConversation: 'Просмотр личной переписки с',
         entryContainsImages: 'Новое изображение'
     }
 };

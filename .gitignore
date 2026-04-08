@@ -1,3 +1,4 @@
 .amazonq
 node_modules
 .env
+copilot-instructions.md

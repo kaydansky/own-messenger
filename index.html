@@ -247,11 +247,36 @@
                         </div>
                     </div>
                     <div class="tab-pane" id="contactsTab">
-                        <div class="contacts-section">
+                        <div class="contacts-section hidden" id="contactsListSection">
                             <h3>Контакты</h3>
                             <ul class="how-it-works-list" id="contactsPeopleList">
                                 
                             </ul>
+                        </div>
+                        <div class="conversation-section hidden" id="conversationSection">
+                            <div class="conversation-header">
+                                <button class="conversation-back-btn" id="conversationBackBtn">
+                                    <i class="bi bi-arrow-left"></i>
+                                </button>
+                                <h3 id="conversationContactName"></h3>
+                            </div>
+                            <div class="conversation-messages" id="conversationMessages">
+                                <!-- Private messages will be rendered here -->
+                            </div>
+                            <div class="conversation-input-container">
+                                <div class="conversation-input-wrapper">
+                                    <textarea
+                                        class="conversation-input"
+                                        id="conversationInput"
+                                        placeholder="Написать сообщение..."
+                                        rows="1"
+                                        maxlength="1000"
+                                    ></textarea>
+                                    <button class="conversation-send-btn" id="conversationSendBtn">
+                                        <i class="bi bi-send"></i>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

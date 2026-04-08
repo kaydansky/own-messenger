@@ -165,6 +165,9 @@ class DiaryApp {
         this.cachedUsers = null; // Cache for users list
         this.contactsLoaded = false; // Whether contacts list has been loaded
         
+        this._conversationBackHandler = null; // Handler for conversation back button
+        this._conversationDelegationHandler = null; // Handler for event delegation
+        
         this.initServiceWorker();
         this.initElements();
         this.registerModals();
@@ -1310,6 +1313,14 @@ class DiaryApp {
         document.getElementById('accountBtn').addEventListener('click', () => this.showAccountModal());
         document.getElementById('peopleBtn').addEventListener('click', () => this.showPeopleModal());
         this.signOutBtn.addEventListener('click', () => this.signOut());
+        const conversationBackBtn = document.getElementById('conversationBackBtn');
+        if (conversationBackBtn) {
+            conversationBackBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.goBackFromConversation();
+            });
+        }
         this.aiBtn.addEventListener('click', () => {
             if (!this.user && this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru') return alert(this.t('Куды?..'));
             this.showAiPromptForm();
@@ -4380,6 +4391,59 @@ class DiaryApp {
         }
     }
 
+    // Fetch private conversation between logged-in user and a specific contact user
+    async fetchPrivateConversation(contactUserId) {
+        if (!this.user) {
+            return [];
+        }
+        const userId = this.user.id;
+        try {
+            const { data, error } = await this.supabase
+                .from('diary_entries')
+                .select('*, parent_entry:parent_entry_id (id, username, created_at, text)')
+                .not('contact_id', 'is', null)
+                .or(`and(user_id.eq.${userId},contact_id.eq.${contactUserId}),and(user_id.eq.${contactUserId},contact_id.eq.${userId})`)
+                .order('created_at', { ascending: true }); // chronological order
+
+            if (error) {
+                console.error('Error fetching private conversation:', error);
+                return [];
+            }
+            // Process entries using existing helper
+            const processed = data.map(entry => this._processDiaryEntry(entry, null));
+            // Load like/dislike data for these entries
+            const entryIds = processed.map(e => e.id).filter(id => id && id.includes('-'));
+            if (entryIds.length > 0) {
+                await this.loadLikeDislikeDataForEntries(entryIds, processed);
+            }
+            return processed;
+        } catch (err) {
+            console.error('Failed to fetch private conversation:', err);
+            return [];
+        }
+    }
+
+    // Helper to load like/dislike data for a list of entries (similar to loadLikeDislikeData but for arbitrary array)
+    async loadLikeDislikeDataForEntries(entryIds, entriesArray) {
+        if (!entryIds || entryIds.length === 0) return;
+        try {
+            const [counts, userStatuses] = await Promise.all([
+                this.likeDislikeManager.getCounts(entryIds),
+                this.likeDislikeManager.getUserStatus(entryIds)
+            ]);
+            entriesArray.forEach(entry => {
+                if (entry.type !== 'entry') return;
+                const countData = counts.find(c => c.entry_id === entry.id);
+                const statusData = userStatuses.find(s => s.entry_id === entry.id);
+                entry.likesCount = countData?.likes_count || 0;
+                entry.dislikesCount = countData?.dislikes_count || 0;
+                entry.userVote = statusData?.is_like ?? null;
+            });
+        } catch (error) {
+            console.error('Error loading like/dislike data:', error);
+        }
+    }
+
     // Render users into a given list element
     renderUserList(users, listElement, privateMessagesMap = null) {
         if (!listElement) return;
@@ -4419,9 +4483,15 @@ class DiaryApp {
             
             li.appendChild(container);
             
-            // Add click handler to show user entries
+            // Add click handler to show user entries or private conversation
             li.addEventListener('click', () => {
-                this.showUserEntriesModal(u.id, u.username);
+                if (privateMessagesMap) {
+                    // If we have a private messages map, show private conversation
+                    this.showPrivateConversationModal(u.id, u.username);
+                } else {
+                    // Otherwise show public entries
+                    this.showUserEntriesModal(u.id, u.username);
+                }
             });
             
             listElement.appendChild(li);
@@ -4432,6 +4502,17 @@ class DiaryApp {
     async loadContactsList() {
         const contactsList = document.getElementById('contactsPeopleList');
         if (!contactsList) return;
+        
+        // Ensure contacts list section is visible, conversation section hidden
+        const contactsListSection = document.getElementById('contactsListSection');
+        const conversationSection = document.getElementById('conversationSection');
+        if (contactsListSection) contactsListSection.classList.remove('hidden');
+        if (conversationSection) conversationSection.classList.add('hidden');
+        
+        // Reset current viewing contact
+        this.currentViewingUserId = null;
+        this.currentViewingUsername = null;
+        
         // Only load once per session unless forced
         if (this.contactsLoaded) return;
         const users = await this.fetchUsers();
@@ -4521,6 +4602,245 @@ class DiaryApp {
                 emptyElement.textContent = this.t('loadError') || 'Ошибка загрузки';
                 emptyElement.classList.remove('hidden');
             }
+        }
+    }
+
+    // Show private conversation in contacts tab (not modal)
+    async showPrivateConversationModal(contactUserId, contactUsername) {
+        // Store current viewing contact
+        this.currentViewingUserId = contactUserId;
+        this.currentViewingUsername = contactUsername;
+        
+        // Hide contacts list, show conversation section
+        const contactsListSection = document.getElementById('contactsListSection');
+        const conversationSection = document.getElementById('conversationSection');
+        const conversationContactName = document.getElementById('conversationContactName');
+        const conversationMessages = document.getElementById('conversationMessages');
+        const conversationInput = document.getElementById('conversationInput');
+        const conversationSendBtn = document.getElementById('conversationSendBtn');
+        
+        if (contactsListSection) contactsListSection.classList.add('hidden');
+        if (conversationSection) conversationSection.classList.remove('hidden');
+        if (conversationContactName) conversationContactName.textContent = contactUsername;
+        
+        // Clear previous messages
+        if (conversationMessages) conversationMessages.innerHTML = '';
+        
+        // Show loading state
+        conversationMessages.innerHTML = '<div class="conversation-empty">Загрузка сообщений...</div>';
+        
+        try {
+            // Fetch private conversation
+            const entries = await this.fetchPrivateConversation(contactUserId);
+            
+            // Clear loading
+            conversationMessages.innerHTML = '';
+            
+            if (!entries || entries.length === 0) {
+                console.log('No private messages found, showing empty state');
+                conversationMessages.innerHTML = '<div class="conversation-empty">Нет сообщений. Начните диалог!</div>';
+                // Focus input for new message
+                if (conversationInput) {
+                    conversationInput.focus();
+                }
+                return;
+            }
+            
+            // Render conversation messages
+            this.renderConversationMessages(entries, conversationMessages);
+            
+            // Scroll to bottom
+            setTimeout(() => {
+                conversationMessages.scrollTop = conversationMessages.scrollHeight;
+            }, 100);
+            
+        } catch (error) {
+            console.error('Failed to load private conversation:', error);
+            conversationMessages.innerHTML = '<div class="conversation-empty">Ошибка загрузки сообщений</div>';
+        }
+        
+        // Setup back button using event delegation on conversation section
+        const conversationSectionEl = document.getElementById('conversationSection');
+        if (conversationSectionEl) {
+            console.log('Setting up back button via event delegation on conversation section');
+            
+            // Remove any previous delegation handler
+            if (this._conversationDelegationHandler) {
+                conversationSectionEl.removeEventListener('click', this._conversationDelegationHandler, true);
+            }
+            
+            // Create new delegation handler
+            this._conversationDelegationHandler = (e) => {
+                const backBtn = e.target.closest('#conversationBackBtn');
+                if (backBtn) {
+                    console.log('Back button clicked via event delegation', e);
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    const contactsListSection = document.getElementById('contactsListSection');
+                    const convSection = document.getElementById('conversationSection');
+                    
+                    console.log('Toggling sections visibility');
+                    if (contactsListSection) {
+                        contactsListSection.classList.remove('hidden');
+                    }
+                    if (convSection) {
+                        convSection.classList.add('hidden');
+                    }
+                    
+                    this.currentViewingUserId = null;
+                    this.currentViewingUsername = null;
+                    
+                    // Visual feedback
+                    backBtn.style.backgroundColor = 'rgba(0, 255, 0, 0.3)';
+                    setTimeout(() => {
+                        backBtn.style.backgroundColor = '';
+                    }, 300);
+                    
+                    // Also call the shared back handler
+                    this.goBackFromConversation();
+                }
+            };
+            
+            // Add event listener with capture phase to ensure we get the event first
+            conversationSectionEl.addEventListener('click', this._conversationDelegationHandler, true);
+            
+            console.log('Event delegation setup complete');
+        }
+        
+        // Also set up direct button handler as backup
+        const conversationBackBtn = document.getElementById('conversationBackBtn');
+        if (conversationBackBtn) {
+            console.log('Also setting up direct button handler');
+            conversationBackBtn.onclick = (e) => {
+                console.log('Direct onclick handler fired');
+                e.preventDefault();
+                e.stopPropagation();
+                this.goBackFromConversation();
+                return false;
+            };
+            
+            // Ensure button is clickable
+            conversationBackBtn.style.pointerEvents = 'auto';
+            conversationBackBtn.style.cursor = 'pointer';
+        }
+        
+        // Setup send button and input handlers
+        if (conversationSendBtn && conversationInput) {
+            // Remove existing listeners to avoid duplicates
+            const newSendBtn = conversationSendBtn.cloneNode(true);
+            conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
+            const newInput = conversationInput.cloneNode(true);
+            conversationInput.parentNode.replaceChild(newInput, conversationInput);
+            
+            // Get fresh references
+            const freshSendBtn = document.getElementById('conversationSendBtn');
+            const freshInput = document.getElementById('conversationInput');
+            
+            // Setup auto-expandable textarea
+            freshInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            
+            // Setup send message handler
+            const sendMessage = async () => {
+                const text = freshInput.value.trim();
+                if (!text || !this.user) return;
+                
+                // Disable input and button during send
+                freshInput.disabled = true;
+                freshSendBtn.disabled = true;
+                
+                try {
+                    await this.sendPrivateMessage(contactUserId, text);
+                    freshInput.value = '';
+                    freshInput.style.height = 'auto';
+                    
+                    // Reload conversation to show new message
+                    await this.showPrivateConversationModal(contactUserId, contactUsername);
+                } catch (error) {
+                    console.error('Failed to send message:', error);
+                    alert('Ошибка отправки сообщения');
+                } finally {
+                    freshInput.disabled = false;
+                    freshSendBtn.disabled = false;
+                    freshInput.focus();
+                }
+            };
+            
+            freshSendBtn.addEventListener('click', sendMessage.bind(this));
+            freshInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage.call(this);
+                }
+            });
+            
+            // Focus input
+            freshInput.focus();
+        }
+    }
+
+    // Render conversation messages
+    renderConversationMessages(entries, container) {
+        if (!container) return;
+        
+        entries.forEach(entry => {
+            const messageDiv = document.createElement('div');
+            const isSent = entry.user_id === this.user?.id;
+            messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+            
+            const authorSpan = document.createElement('div');
+            authorSpan.className = 'conversation-message-author';
+            authorSpan.textContent = entry.username || 'Unknown';
+            
+            const textSpan = document.createElement('div');
+            textSpan.className = 'conversation-message-text';
+            textSpan.textContent = entry.text;
+            
+            const timeSpan = document.createElement('div');
+            timeSpan.className = 'conversation-message-time';
+            const date = new Date(entry.createdAt);
+            timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            messageDiv.appendChild(authorSpan);
+            messageDiv.appendChild(textSpan);
+            messageDiv.appendChild(timeSpan);
+            
+            container.appendChild(messageDiv);
+        });
+    }
+    
+    // Send private message
+    async sendPrivateMessage(contactUserId, text) {
+        if (!this.user || !text.trim()) {
+            throw new Error('Cannot send empty message');
+        }
+        
+        try {
+            const { data, error } = await this.supabase
+                .from('diary_entries')
+                .insert({
+                    user_id: this.user.id,
+                    username: this.user.user_metadata?.username || null,
+                    date: this.formatDateKey(new Date()),
+                    text: text.trim(),
+                    contact_id: contactUserId,
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                })
+                .select();
+                
+            if (error) throw error;
+            
+            // Send push notification
+            await this.sendPushNotification('private_message', data[0]?.id, text.trim());
+            
+            return data[0];
+        } catch (error) {
+            console.error('Error sending private message:', error);
+            throw error;
         }
     }
 
@@ -5633,8 +5953,30 @@ class DiaryApp {
         return `${beforeLastThree}${beforeLastThree ? ' ' : ''}<span class="fade-out-text">${lastThreeWords}</span>`;
     }
 
+    // Handle conversation back button click
+    _handleConversationBack() {
+        console.log('Conversation back button clicked');
+        
+        const contactsListSection = document.getElementById('contactsListSection');
+        const conversationSection = document.getElementById('conversationSection');
+        
+        if (contactsListSection) {
+            contactsListSection.classList.remove('hidden');
+        }
+        if (conversationSection) {
+            conversationSection.classList.add('hidden');
+        }
+        
+        this.currentViewingUserId = null;
+        this.currentViewingUsername = null;
+    }
+
+    goBackFromConversation() {
+        this._handleConversationBack();
+    }
+
     truncateMessage(text, maxLength = 50) {
-        if (!text) return '';   
+        if (!text) return '';
         if (text.length <= maxLength) {
             return text;
         }

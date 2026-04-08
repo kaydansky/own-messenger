@@ -1248,7 +1248,7 @@ label {
 }
 
 .hidden {
-    display: none;
+    display: none !important;
 }
 
 .poll-input, .poll-option-input {
@@ -2036,4 +2036,183 @@ label {
 .message-preview.no-messages {
     font-style: italic;
     opacity: 0.5;
+}
+
+/* Conversation UI Styles */
+.conversation-section {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 200px);
+    max-height: 600px;
+    background: var(--container-bg);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.conversation-header {
+    display: flex;
+    align-items: center;
+    padding: 15px;
+    background: var(--entry-bg);
+    border-bottom: 1px solid var(--border-color);
+    gap: 10px;
+}
+
+.conversation-back-btn {
+    background: none;
+    border: none;
+    color: var(--text-color);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 5px;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s;
+}
+
+.conversation-back-btn:hover {
+    background: var(--day-hover);
+}
+
+.conversation-header h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    color: var(--text-color);
+    flex: 1;
+}
+
+.conversation-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.conversation-message {
+    max-width: 80%;
+    padding: 10px 15px;
+    border-radius: 18px;
+    word-wrap: break-word;
+    line-height: 1.4;
+}
+
+.conversation-message.sent {
+    align-self: flex-end;
+    background: var(--add-btn-bg);
+    color: white;
+    border-bottom-right-radius: 4px;
+}
+
+.conversation-message.received {
+    align-self: flex-start;
+    background: var(--day-bg);
+    color: var(--text-color);
+    border-bottom-left-radius: 4px;
+}
+
+.conversation-message-author {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    margin-bottom: 4px;
+}
+
+.conversation-message-text {
+    font-size: 1rem;
+}
+
+.conversation-message-time {
+    font-size: 0.7rem;
+    opacity: 0.6;
+    text-align: right;
+    margin-top: 4px;
+}
+
+.conversation-input-container {
+    padding: 15px;
+    background: var(--entry-bg);
+    border-top: 1px solid var(--border-color);
+}
+
+.conversation-input-wrapper {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: var(--container-bg);
+    border-radius: 14px;
+    padding: 8px 15px;
+    border: 1px solid var(--border-color);
+}
+
+.conversation-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-color);
+    font-size: 1rem;
+    font-family: inherit;
+    resize: none;
+    max-height: 120px;
+    min-height: 24px;
+    line-height: 1.4;
+    padding: 4px 0;
+    outline: none;
+}
+
+.conversation-input::placeholder {
+    color: var(--text-color);
+    opacity: 0.5;
+}
+
+.conversation-send-btn {
+    background: var(--add-btn-bg);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s;
+    flex-shrink: 0;
+}
+
+.conversation-send-btn:hover {
+    background: var(--add-btn-hover);
+}
+
+.conversation-send-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.conversation-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-color);
+    opacity: 0.5;
+    font-style: italic;
+}
+
+/* Auto-expandable textarea */
+.conversation-input {
+    overflow-y: hidden;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .conversation-section {
+        height: calc(100vh - 150px);
+    }
+    
+    .conversation-message {
+        max-width: 90%;
+    }
 }
