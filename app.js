@@ -297,11 +297,26 @@ class DiaryApp {
                     pane.classList.remove('active');
                 }
             });
+            // Save selected tab to localStorage
+            localStorage.setItem('selectedTab', tabId);
             // Load data for specific tabs
             if (tabId === 'contactsTab') {
                 this.loadContactsList();
             }
         };
+
+        // Load saved tab from localStorage
+        const savedTab = localStorage.getItem('selectedTab');
+        if (savedTab && document.getElementById(savedTab)) {
+            // Switch to saved tab
+            switchTab(savedTab);
+        } else {
+            // Default to first tab if none saved
+            const firstTab = tabButtons[0]?.dataset.tab;
+            if (firstTab) {
+                switchTab(firstTab);
+            }
+        }
 
         tabButtons.forEach(btn => {
             btn.addEventListener('click', () => {
