@@ -4568,7 +4568,7 @@ class DiaryApp {
     }
 
     // Load contacts list (for contacts section)
-    async loadContactsList() {
+    async loadContactsList(forceReload = false) {
         const contactsList = document.getElementById('contactsPeopleList');
         if (!contactsList) return;
         
@@ -4583,7 +4583,7 @@ class DiaryApp {
         this.currentViewingUsername = null;
         
         // Only load once per session unless forced
-        if (this.contactsLoaded) {
+        if (this.contactsLoaded && !forceReload) {
             return;
         }
 
@@ -6145,6 +6145,9 @@ class DiaryApp {
             window.removeEventListener('popstate', this._conversationPopStateHandler);
             this._conversationPopStateHandler = null;
         }
+        
+        // Refresh the contacts list to update last message preview
+        this.loadContactsList(true).catch(err => console.error('Failed to refresh contacts list:', err));
     }
 
     goBackFromConversation() {
