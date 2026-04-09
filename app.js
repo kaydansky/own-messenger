@@ -3732,6 +3732,18 @@ class DiaryApp {
         }
     }
 
+    // Handle image upload for private messages
+    handlePrivateMessageImageUpload(contactUserId) {
+        this.currentPrivateMessageContactId = contactUserId;
+        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        if (isMobile) {
+            this.showMobileOptions();
+        } else {
+            this.fileInput.click();
+        }
+    }
+
     // Show mobile options
     showMobileOptions() {
         this.mobileImageOptions.classList.add('show');
@@ -3778,7 +3790,11 @@ class DiaryApp {
             // console.log(`Image compressed: ${(file.size / 1024).toFixed(0)}KB → ${(compressedBlob.size / 1024).toFixed(0)}KB (${ratio}% reduction)`);
             const imageUrl = await this.saveImage(compressedBlob);
             
-            if (entry && entry.type === 'poll') {
+            // Check if this is for a private message
+            if (this.currentPrivateMessageContactId) {
+                await this.attachImageToPrivateMessage(imageUrl, this.currentPrivateMessageContactId);
+                this.currentPrivateMessageContactId = null;
+            } else if (entry && entry.type === 'poll') {
                 await this.attachImageToPoll(imageUrl, entry);
             } else {
                 await this.attachImageToEntry(imageUrl);
@@ -3811,6 +3827,139 @@ class DiaryApp {
         
         // Reset currentEntryDate after successful attachment
         this.currentEntryDate = null;
+    }
+
+    // Attach image to private message
+    async attachImageToPrivateMessage(imageUrl, contactUserId) {
+        if (!this.user || !contactUserId) return;
+        
+        // Create a private message with the image
+        const payload = {
+            sender_id: this.user.id,
+            contact_id: contactUserId,
+            message_text: '', // Empty text for image-only message
+            images: [imageUrl],
+            created_at: new Date().toISOString(),
+            read: false,
+            edited: false
+        };
+        
+        try {
+            const { data, error } = await this.supabase
+                .from('private_messages')
+                .insert(payload)
+                .select()
+                .single();
+            
+            if (error) throw error;
+            
+            // Add to local conversation state if we have a conversation container
+            const conversationContainer = document.getElementById('conversationMessages');
+            if (conversationContainer) {
+                // Get sender username from user metadata
+                const senderUsername = this.user.user_metadata?.username || null;
+                // Create a temporary entry object for rendering (matching diary_entries format)
+                const tempEntry = {
+                    id: data.id,
+                    user_id: data.sender_id,
+                    username: senderUsername,
+                    text: data.message_text,
+                    images: data.images,
+                    createdAt: data.created_at,
+                    type: 'entry',
+                    contact_id: contactUserId
+                };
+                
+                // Render the new message immediately with date header if needed
+                const messageDate = new Date(tempEntry.createdAt);
+                const dateKey = this.formatDateKey(messageDate);
+                
+                // Determine if we need to add a date header
+                let needDateHeader = false;
+                const children = conversationContainer.children;
+                if (children.length === 0) {
+                    // No messages yet, we'll add a date header before the first message
+                    needDateHeader = true;
+                } else {
+                    // Find the last element that has a data-date attribute (date header or message)
+                    let lastDateElement = null;
+                    for (let i = children.length - 1; i >= 0; i--) {
+                        const child = children[i];
+                        if (child.dataset.date) {
+                            lastDateElement = child;
+                            break;
+                        }
+                    }
+                    if (!lastDateElement) {
+                        // No element with data-date (should not happen), add header
+                        needDateHeader = true;
+                    } else if (lastDateElement.dataset.date !== dateKey) {
+                        // Date changed, need a header
+                        needDateHeader = true;
+                    }
+                }
+                
+                // Add date header if needed
+                if (needDateHeader) {
+                    const dateHeader = document.createElement('div');
+                    dateHeader.className = 'conversation-date-header';
+                    dateHeader.dataset.date = dateKey;
+                    dateHeader.textContent = this.formatDate(dateKey);
+                    conversationContainer.appendChild(dateHeader);
+                }
+                
+                // Create and append the message
+                const messageDiv = document.createElement('div');
+                const isSent = tempEntry.user_id === this.user?.id;
+                messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+                messageDiv.dataset.date = dateKey;
+                
+                const authorSpan = document.createElement('div');
+                authorSpan.className = 'conversation-message-author';
+                authorSpan.textContent = tempEntry.username || 'Unknown';
+                
+                const textSpan = document.createElement('div');
+                textSpan.className = 'conversation-message-text';
+                
+                // If there's text, show it
+                if (tempEntry.text && tempEntry.text.trim()) {
+                    textSpan.textContent = tempEntry.text;
+                }
+                
+                // If there are images, add them
+                if (tempEntry.images && tempEntry.images.length > 0) {
+                    tempEntry.images.forEach(imgUrl => {
+                        const imgWrapper = document.createElement('div');
+                        imgWrapper.className = 'conversation-image-wrapper';
+                        const img = document.createElement('img');
+                        img.src = imgUrl;
+                        img.className = 'conversation-image-thumbnail';
+                        img.loading = 'lazy';
+                        img.addEventListener('click', () => this.showImageModal(imgUrl));
+                        imgWrapper.appendChild(img);
+                        textSpan.appendChild(imgWrapper);
+                    });
+                }
+                
+                const timeSpan = document.createElement('div');
+                timeSpan.className = 'conversation-message-time';
+                timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                
+                // messageDiv.appendChild(authorSpan);
+                messageDiv.appendChild(textSpan);
+                messageDiv.appendChild(timeSpan);
+                
+                conversationContainer.appendChild(messageDiv);
+                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+            }
+            
+            // Send push notification for image
+            await this.sendPushNotification('private_message', data.id, this.t('entryContainsImages'));
+            
+        } catch (error) {
+            console.error('Error attaching image to private message:', error);
+            alert(this.t('alertImageProcessingFailed'));
+        }
     }
 
     // Attach image to entry
@@ -4840,9 +4989,16 @@ class DiaryApp {
             conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
             const newInput = conversationInput.cloneNode(true);
             conversationInput.parentNode.replaceChild(newInput, conversationInput);
+            // Also clone the image button if it exists
+            const conversationImageBtn = document.getElementById('conversationImageBtn');
+            if (conversationImageBtn) {
+                const newImageBtn = conversationImageBtn.cloneNode(true);
+                conversationImageBtn.parentNode.replaceChild(newImageBtn, conversationImageBtn);
+            }
 
             const freshSendBtn = document.getElementById('conversationSendBtn');
             const freshInput = document.getElementById('conversationInput');
+            const freshImageBtn = document.getElementById('conversationImageBtn');
             if (!freshSendBtn || !freshInput) return;
 
             freshInput.addEventListener('input', function() {
@@ -4856,6 +5012,7 @@ class DiaryApp {
 
                 freshInput.disabled = true;
                 freshSendBtn.disabled = true;
+                if (freshImageBtn) freshImageBtn.disabled = true;
 
                 try {
                     await this.saveConversationMessage(contactUserId, text);
@@ -4867,6 +5024,7 @@ class DiaryApp {
                 } finally {
                     freshInput.disabled = false;
                     freshSendBtn.disabled = false;
+                    if (freshImageBtn) freshImageBtn.disabled = false;
                     freshInput.focus();
                 }
             };
@@ -4878,6 +5036,13 @@ class DiaryApp {
                     sendMessage.call(this);
                 }
             });
+
+            // Add event listener for image button
+            if (freshImageBtn) {
+                freshImageBtn.addEventListener('click', () => {
+                    this.handlePrivateMessageImageUpload(contactUserId);
+                });
+            }
 
             freshInput.focus();
         };
@@ -4934,9 +5099,12 @@ class DiaryApp {
             };
             conversationMessages.addEventListener('scroll', this.conversationScrollHandler);
             
+            // Attach send and image button handlers after messages are rendered
+            setupConversationSendHandlers();
         } catch (error) {
             console.error('Failed to load private conversation:', error);
             conversationMessages.innerHTML = '<div class="conversation-empty">Ошибка загрузки сообщений</div>';
+            setupConversationSendHandlers();
         }
         
         // Setup back button using event delegation on conversation section
@@ -4998,62 +5166,8 @@ class DiaryApp {
             conversationBackBtn.style.cursor = 'pointer';
         }
 
-        if (conversationSendBtn && conversationInput) {
-            
-            // Remove existing listeners to avoid duplicates
-            const newSendBtn = conversationSendBtn.cloneNode(true);
-            conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
-            const newInput = conversationInput.cloneNode(true);
-            conversationInput.parentNode.replaceChild(newInput, conversationInput);
-            
-            // Get fresh references
-            const freshSendBtn = document.getElementById('conversationSendBtn');
-            const freshInput = document.getElementById('conversationInput');
-            
-            // Setup auto-expandable textarea
-            freshInput.addEventListener('input', function() {
-                this.style.height = 'auto';
-                this.style.height = (this.scrollHeight) + 'px';
-            });
-            
-            // Setup send message handler
-            const sendMessage = async () => {
-                const text = freshInput.value.trim();
-                if (!text || !this.user) return;
-                
-                // Disable input and button during send
-                freshInput.disabled = true;
-                freshSendBtn.disabled = true;
-                
-                try {
-                    await this.saveConversationMessage(contactUserId, text);
-                    freshInput.value = '';
-                    freshInput.style.height = 'auto';
-                    
-                    // Note: We don't need to reload the entire conversation anymore
-                    // because saveConversationMessage adds the message to the UI immediately
-                    // Scroll to bottom is handled in saveConversationMessage
-                } catch (error) {
-                    console.error('Failed to send message:', error);
-                    this.showToast(this.t('errorSavingEntry'));
-                } finally {
-                    freshInput.disabled = false;
-                    freshSendBtn.disabled = false;
-                    freshInput.focus();
-                }
-            };
-            
-            freshSendBtn.addEventListener('click', sendMessage.bind(this));
-            freshInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage.call(this);
-                }
-            });
-            
-            // Focus input
-            freshInput.focus();
-        }
+        // Make sure buttons are initialized with fresh handlers
+        setupConversationSendHandlers();
     }
 
     // Render conversation messages
@@ -5093,7 +5207,26 @@ class DiaryApp {
             
             const textSpan = document.createElement('div');
             textSpan.className = 'conversation-message-text';
-            textSpan.textContent = entry.text;
+            
+            // If there's text, show it
+            if (entry.text && entry.text.trim()) {
+                textSpan.textContent = entry.text;
+            }
+            
+            // If there are images, add them
+            if (entry.images && entry.images.length > 0) {
+                entry.images.forEach(imgUrl => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'conversation-image-wrapper';
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'conversation-image-thumbnail';
+                    img.loading = 'lazy';
+                    img.addEventListener('click', () => this.showImageModal(imgUrl));
+                    imgWrapper.appendChild(img);
+                    textSpan.appendChild(imgWrapper);
+                });
+            }
             
             const timeSpan = document.createElement('div');
             timeSpan.className = 'conversation-message-time';
@@ -5225,7 +5358,7 @@ class DiaryApp {
                 timeSpan.className = 'conversation-message-time';
                 timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
                 
-                messageDiv.appendChild(authorSpan);
+                // messageDiv.appendChild(authorSpan);
                 messageDiv.appendChild(textSpan);
                 messageDiv.appendChild(timeSpan);
                 

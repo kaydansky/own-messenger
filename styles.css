@@ -2145,6 +2145,18 @@ label {
     margin-top: 4px;
 }
 
+.conversation-image-wrapper {
+    margin-top: 8px;
+}
+
+.conversation-image-thumbnail {
+    max-width: 200px;
+    max-height: 200px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+}
+
 .conversation-input-container {
     padding: 15px;
     background: var(--entry-bg);
@@ -2180,6 +2192,27 @@ label {
 .conversation-input::placeholder {
     color: var(--text-color);
     opacity: 0.5;
+}
+
+.conversation-image-btn {
+    background: var(--add-btn-bg);
+    color: var(--text-color);
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s, color 0.2s;
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+.conversation-image-btn:hover {
+    background: var(--border-color);
+    opacity: 1;
 }
 
 .conversation-send-btn {
