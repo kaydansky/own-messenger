@@ -2095,6 +2095,17 @@ label {
     gap: 10px;
 }
 
+.conversation-date-header {
+    align-self: center;
+    font-size: 0.8rem;
+    color: var(--text-color);
+    opacity: 0.7;
+    background: var(--day-bg);
+    padding: 4px 12px;
+    border-radius: 12px;
+    margin: 10px 0;
+}
+
 .conversation-message {
     max-width: 80%;
     padding: 10px 15px;

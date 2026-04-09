@@ -5064,10 +5064,28 @@ class DiaryApp {
         // Create document fragment for better performance
         const fragment = document.createDocumentFragment();
         
+        let lastDateKey = null;
+        
         entries.forEach(entry => {
+            // Extract date key (YYYY-MM-DD) from createdAt
+            const messageDate = new Date(entry.createdAt);
+            const dateKey = this.formatDateKey(messageDate);
+            
+            // If date changed, add a date header
+            if (dateKey !== lastDateKey) {
+                const dateHeader = document.createElement('div');
+                dateHeader.className = 'conversation-date-header';
+                dateHeader.dataset.date = dateKey; // Store date for reference
+                // Format date for display
+                dateHeader.textContent = this.formatDate(dateKey);
+                fragment.appendChild(dateHeader);
+                lastDateKey = dateKey;
+            }
+            
             const messageDiv = document.createElement('div');
             const isSent = entry.user_id === this.user?.id;
             messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+            messageDiv.dataset.date = dateKey; // Store date for later reference
             
             const authorSpan = document.createElement('div');
             authorSpan.className = 'conversation-message-author';
@@ -5079,8 +5097,7 @@ class DiaryApp {
             
             const timeSpan = document.createElement('div');
             timeSpan.className = 'conversation-message-time';
-            const date = new Date(entry.createdAt);
-            timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
             
             // messageDiv.appendChild(authorSpan);
             messageDiv.appendChild(textSpan);
@@ -5152,10 +5169,49 @@ class DiaryApp {
                     contact_id: contactUserId
                 };
                 
-                // Render the new message immediately
+                // Render the new message immediately with date header if needed
+                const messageDate = new Date(tempEntry.createdAt);
+                const dateKey = this.formatDateKey(messageDate);
+                
+                // Determine if we need to add a date header
+                let needDateHeader = false;
+                const children = conversationContainer.children;
+                if (children.length === 0) {
+                    // No messages yet, we'll add a date header before the first message
+                    needDateHeader = true;
+                } else {
+                    // Find the last element that has a data-date attribute (date header or message)
+                    let lastDateElement = null;
+                    for (let i = children.length - 1; i >= 0; i--) {
+                        const child = children[i];
+                        if (child.dataset.date) {
+                            lastDateElement = child;
+                            break;
+                        }
+                    }
+                    if (!lastDateElement) {
+                        // No element with data-date (should not happen), add header
+                        needDateHeader = true;
+                    } else if (lastDateElement.dataset.date !== dateKey) {
+                        // Date changed, need a header
+                        needDateHeader = true;
+                    }
+                }
+                
+                // Add date header if needed
+                if (needDateHeader) {
+                    const dateHeader = document.createElement('div');
+                    dateHeader.className = 'conversation-date-header';
+                    dateHeader.dataset.date = dateKey;
+                    dateHeader.textContent = this.formatDate(dateKey);
+                    conversationContainer.appendChild(dateHeader);
+                }
+                
+                // Create and append the message
                 const messageDiv = document.createElement('div');
                 const isSent = tempEntry.user_id === this.user?.id;
                 messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+                messageDiv.dataset.date = dateKey;
                 
                 const authorSpan = document.createElement('div');
                 authorSpan.className = 'conversation-message-author';
@@ -5167,8 +5223,7 @@ class DiaryApp {
                 
                 const timeSpan = document.createElement('div');
                 timeSpan.className = 'conversation-message-time';
-                const date = new Date(tempEntry.createdAt);
-                timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
                 
                 messageDiv.appendChild(authorSpan);
                 messageDiv.appendChild(textSpan);
