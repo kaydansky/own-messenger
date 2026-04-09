@@ -168,6 +168,12 @@ class DiaryApp {
         this._conversationBackHandler = null; // Handler for conversation back button
         this._conversationDelegationHandler = null; // Handler for event delegation
         
+        // Conversation lazy loading state
+        this.conversationMessages = []; // All loaded messages for current conversation
+        this.conversationOldestDate = null; // Date of oldest loaded message for pagination
+        this.isLoadingMoreMessages = false; // Flag to prevent multiple simultaneous loads
+        this.conversationScrollHandler = null; // Scroll event listener for lazy loading
+        
         this.initServiceWorker();
         this.initElements();
         this.registerModals();
@@ -4410,23 +4416,38 @@ class DiaryApp {
     }
 
     // Fetch private conversation between logged-in user and a specific contact user
-    async fetchPrivateConversation(contactUserId) {
+    // Optional parameters for pagination:
+    // - limit: number of messages to fetch (default: 20)
+    // - beforeDate: fetch messages older than this date (ISO string)
+    async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null) {
         if (!this.user) {
             return [];
         }
         const userId = this.user.id;
         try {
-            // Fetch private messages between the two users
-            const { data, error } = await this.supabase
+            // Build query
+            let query = this.supabase
                 .from('private_messages')
                 .select('*')
-                .or(`and(sender_id.eq.${userId},contact_id.eq.${contactUserId}),and(sender_id.eq.${contactUserId},contact_id.eq.${userId})`)
-                .order('created_at', { ascending: true }); // chronological order
+                .or(`and(sender_id.eq.${userId},contact_id.eq.${contactUserId}),and(sender_id.eq.${contactUserId},contact_id.eq.${userId})`);
+            
+            // If beforeDate is provided, fetch messages older than that date
+            if (beforeDate) {
+                query = query.lt('created_at', beforeDate);
+            }
+            
+            // Fetch messages in descending order (newest first) with limit
+            const { data, error } = await query
+                .order('created_at', { ascending: false })
+                .limit(limit);
 
             if (error) {
                 console.error('Error fetching private conversation:', error);
                 return [];
             }
+            
+            // Reverse to chronological order for display
+            const chronologicalData = [...data].reverse();
             
             // Get usernames from cached users (excludes current user)
             const users = await this.fetchUsers();
@@ -4438,7 +4459,7 @@ class DiaryApp {
             }
             
             // Map private_messages entries to diary_entries-like format for compatibility
-            const mappedData = data.map(msg => {
+            const mappedData = chronologicalData.map(msg => {
                 // Extract date from created_at (YYYY-MM-DD)
                 const date = new Date(msg.created_at).toISOString().split('T')[0];
                 // Determine if the message is edited
@@ -4451,7 +4472,7 @@ class DiaryApp {
                 let parentEntry = null;
                 if (msg.parent_entry_id) {
                     // Find parent message in the same data array (since we fetched all messages between these users)
-                    const parentMsg = data.find(m => m.id === msg.parent_entry_id);
+                    const parentMsg = chronologicalData.find(m => m.id === msg.parent_entry_id);
                     if (parentMsg) {
                         const parentUsername = userMap.get(parentMsg.sender_id) || null;
                         parentEntry = {
@@ -4513,6 +4534,64 @@ class DiaryApp {
         }
     }
 
+    // Load more conversation messages (for lazy loading)
+    async loadMoreConversationMessages() {
+        if (!this.currentViewingUserId || this.isLoadingMoreMessages) {
+            return;
+        }
+        
+        const conversationMessagesEl = document.getElementById('conversationMessages');
+        if (!conversationMessagesEl) return;
+        
+        // Show loading indicator at top
+        const loadingIndicator = document.createElement('div');
+        loadingIndicator.className = 'conversation-loading';
+        loadingIndicator.textContent = 'Загрузка более старых сообщений...';
+        conversationMessagesEl.insertBefore(loadingIndicator, conversationMessagesEl.firstChild);
+        
+        this.isLoadingMoreMessages = true;
+        
+        try {
+            // Fetch older messages (before the oldest loaded message)
+            const olderMessages = await this.fetchPrivateConversation(
+                this.currentViewingUserId,
+                20, // limit
+                this.conversationOldestDate // beforeDate
+            );
+            
+            // Remove loading indicator
+            if (loadingIndicator.parentNode) {
+                loadingIndicator.remove();
+            }
+            
+            if (olderMessages.length === 0) {
+                // No more messages to load
+                return;
+            }
+            
+            // Prepend older messages to conversationMessages array
+            this.conversationMessages = [...olderMessages, ...this.conversationMessages];
+            
+            // Update oldest date
+            if (olderMessages.length > 0) {
+                const oldestMessage = olderMessages[0]; // Already in chronological order
+                this.conversationOldestDate = oldestMessage.created_at;
+            }
+            
+            // Render older messages at the top
+            this.renderConversationMessages(olderMessages, conversationMessagesEl, true);
+            
+        } catch (error) {
+            console.error('Failed to load more conversation messages:', error);
+            // Remove loading indicator on error
+            if (loadingIndicator.parentNode) {
+                loadingIndicator.remove();
+            }
+        } finally {
+            this.isLoadingMoreMessages = false;
+        }
+    }
+
     // Render users into a given list element
     renderUserList(users, listElement, privateMessagesMap = null) {
         if (!listElement) return;
@@ -4556,7 +4635,7 @@ class DiaryApp {
             li.addEventListener('click', () => {
                 if (privateMessagesMap) {
                     // If we have a private messages map, show private conversation
-                    this.showPrivateConversationModal(u.id, u.username);
+                    this.showPrivateConversation(u.id, u.username);
                 } else {
                     // Otherwise show public entries
                     this.showUserEntriesModal(u.id, u.username);
@@ -4677,10 +4756,21 @@ class DiaryApp {
     }
 
     // Show private conversation in contacts tab (not modal)
-    async showPrivateConversationModal(contactUserId, contactUsername) {
+    async showPrivateConversation(contactUserId, contactUsername) {
         // Store current viewing contact
         this.currentViewingUserId = contactUserId;
         this.currentViewingUsername = contactUsername;
+        
+        // Reset conversation state
+        this.conversationMessages = [];
+        this.conversationOldestDate = null;
+        this.isLoadingMoreMessages = false;
+        
+        // Remove previous scroll handler if exists
+        if (this.conversationScrollHandler && conversationMessages) {
+            conversationMessages.removeEventListener('scroll', this.conversationScrollHandler);
+            this.conversationScrollHandler = null;
+        }
         
         // Hide contacts list, show conversation section
         const contactsListSection = document.getElementById('contactsListSection');
@@ -4750,8 +4840,8 @@ class DiaryApp {
         conversationMessages.innerHTML = '<div class="conversation-empty">Загрузка сообщений...</div>';
         
         try {
-            // Fetch private conversation
-            const entries = await this.fetchPrivateConversation(contactUserId);
+            // Fetch private conversation (last 20 messages)
+            const entries = await this.fetchPrivateConversation(contactUserId, 20);
             
             // Clear loading
             conversationMessages.innerHTML = '';
@@ -4766,6 +4856,13 @@ class DiaryApp {
                 return;
             }
             
+            // Store loaded messages and oldest date
+            this.conversationMessages = entries;
+            if (entries.length > 0) {
+                const oldestMessage = entries[0]; // Messages are in chronological order
+                this.conversationOldestDate = oldestMessage.created_at;
+            }
+            
             // Render conversation messages
             this.renderConversationMessages(entries, conversationMessages);
             
@@ -4773,6 +4870,15 @@ class DiaryApp {
             setTimeout(() => {
                 conversationMessages.scrollTop = conversationMessages.scrollHeight;
             }, 100);
+            
+            // Add scroll event listener for lazy loading
+            this.conversationScrollHandler = () => {
+                // Load more messages when scrolled near the top
+                if (conversationMessages.scrollTop < 100 && !this.isLoadingMoreMessages) {
+                    this.loadMoreConversationMessages();
+                }
+            };
+            conversationMessages.addEventListener('scroll', this.conversationScrollHandler);
             
         } catch (error) {
             console.error('Failed to load private conversation:', error);
@@ -4897,8 +5003,12 @@ class DiaryApp {
     }
 
     // Render conversation messages
-    renderConversationMessages(entries, container) {
+    // prepend: if true, messages are inserted at the beginning; otherwise appended at the end
+    renderConversationMessages(entries, container, prepend = false) {
         if (!container) return;
+        
+        // Create document fragment for better performance
+        const fragment = document.createDocumentFragment();
         
         entries.forEach(entry => {
             const messageDiv = document.createElement('div');
@@ -4916,14 +5026,20 @@ class DiaryApp {
             const timeSpan = document.createElement('div');
             timeSpan.className = 'conversation-message-time';
             const date = new Date(entry.createdAt);
-            timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
             
-            messageDiv.appendChild(authorSpan);
+            // messageDiv.appendChild(authorSpan);
             messageDiv.appendChild(textSpan);
             messageDiv.appendChild(timeSpan);
             
-            container.appendChild(messageDiv);
+            fragment.appendChild(messageDiv);
         });
+        
+        if (prepend && container.firstChild) {
+            container.insertBefore(fragment, container.firstChild);
+        } else {
+            container.appendChild(fragment);
+        }
     }
 
     // Save conversation message (similar to saveEntry but with contact_id)
@@ -4998,7 +5114,7 @@ class DiaryApp {
                 const timeSpan = document.createElement('div');
                 timeSpan.className = 'conversation-message-time';
                 const date = new Date(tempEntry.createdAt);
-                timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                timeSpan.textContent = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
                 
                 messageDiv.appendChild(authorSpan);
                 messageDiv.appendChild(textSpan);
@@ -6129,6 +6245,7 @@ class DiaryApp {
     _handleConversationBack() {
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
+        const conversationMessages = document.getElementById('conversationMessages');
         
         if (contactsListSection) {
             contactsListSection.classList.remove('hidden');
@@ -6137,8 +6254,18 @@ class DiaryApp {
             conversationSection.classList.add('hidden');
         }
         
+        // Clean up scroll event listener
+        if (this.conversationScrollHandler && conversationMessages) {
+            conversationMessages.removeEventListener('scroll', this.conversationScrollHandler);
+            this.conversationScrollHandler = null;
+        }
+        
+        // Reset conversation state
         this.currentViewingUserId = null;
         this.currentViewingUsername = null;
+        this.conversationMessages = [];
+        this.conversationOldestDate = null;
+        this.isLoadingMoreMessages = false;
         
         // Clean up conversation-specific popstate handler
         if (this._conversationPopStateHandler) {
