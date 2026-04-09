@@ -4794,28 +4794,7 @@ class DiaryApp {
                 if (backBtn) {
                     e.preventDefault();
                     e.stopPropagation();
-                    
-                    const contactsListSection = document.getElementById('contactsListSection');
-                    const convSection = document.getElementById('conversationSection');
-                    
-                    if (contactsListSection) {
-                        contactsListSection.classList.remove('hidden');
-                    }
-                    if (convSection) {
-                        convSection.classList.add('hidden');
-                    }
-                    
-                    this.currentViewingUserId = null;
-                    this.currentViewingUsername = null;
-                    
-                    // Visual feedback
-                    backBtn.style.backgroundColor = 'rgba(0, 255, 0, 0.3)';
-                    setTimeout(() => {
-                        backBtn.style.backgroundColor = '';
-                    }, 300);
-                    
-                    // Also call the shared back handler
-                    this.goBackFromConversation();
+                    this._handleConversationBack();
                 }
             };
             
@@ -4823,13 +4802,34 @@ class DiaryApp {
             conversationSectionEl.addEventListener('click', this._conversationDelegationHandler, true);
         }
         
+        // Setup browser/device back button handler using History API
+        // Remove any previous popstate handler for conversation
+        if (this._conversationPopStateHandler) {
+            window.removeEventListener('popstate', this._conversationPopStateHandler);
+        }
+        
+        // Create new popstate handler for conversation
+        this._conversationPopStateHandler = () => {
+            const conversationSection = document.getElementById('conversationSection');
+            if (conversationSection && !conversationSection.classList.contains('hidden')) {
+                this._handleConversationBack();
+                history.pushState({ view: 'contacts' }, '', location.href);
+            }
+        };
+        
+        // Add popstate listener for browser/device back button
+        window.addEventListener('popstate', this._conversationPopStateHandler);
+        
+        // Push state to history so back button will trigger popstate
+        history.pushState({ view: 'conversation', contactUserId, contactUsername }, '', location.href);
+        
         // Also set up direct button handler as backup
         const conversationBackBtn = document.getElementById('conversationBackBtn');
         if (conversationBackBtn) {
             conversationBackBtn.onclick = (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                this.goBackFromConversation();
+                this._handleConversationBack();
                 return false;
             };
             
@@ -6127,7 +6127,6 @@ class DiaryApp {
 
     // Handle conversation back button click
     _handleConversationBack() {
-        
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
         
@@ -6140,6 +6139,12 @@ class DiaryApp {
         
         this.currentViewingUserId = null;
         this.currentViewingUsername = null;
+        
+        // Clean up conversation-specific popstate handler
+        if (this._conversationPopStateHandler) {
+            window.removeEventListener('popstate', this._conversationPopStateHandler);
+            this._conversationPopStateHandler = null;
+        }
     }
 
     goBackFromConversation() {
