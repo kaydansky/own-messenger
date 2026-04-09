@@ -4364,10 +4364,9 @@ class DiaryApp {
         const userId = this.user.id;
         try {
             const { data, error } = await this.supabase
-                .from('diary_entries')
-                .select('id, text, created_at, user_id, contact_id')
-                .not('contact_id', 'is', null)
-                .or(`user_id.eq.${userId},contact_id.eq.${userId}`)
+                .from('private_messages')
+                .select('id, message_text, created_at, sender_id, contact_id')
+                .or(`sender_id.eq.${userId},contact_id.eq.${userId}`)
                 .order('created_at', { ascending: false });
 
             if (error) {
@@ -4377,14 +4376,21 @@ class DiaryApp {
 
             // Group by the other user (contact)
             const contactMap = new Map();
-            data.forEach(entry => {
+            data.forEach(msg => {
                 // Determine the other user's ID
-                const otherUserId = entry.user_id === userId ? entry.contact_id : entry.user_id;
+                const otherUserId = msg.sender_id === userId ? msg.contact_id : msg.sender_id;
                 if (!otherUserId) return;
-                // Keep only the most recent entry per contact
+                // Keep only the most recent message per contact
                 if (!contactMap.has(otherUserId) ||
-                    new Date(entry.created_at) > new Date(contactMap.get(otherUserId).created_at)) {
-                    contactMap.set(otherUserId, entry);
+                    new Date(msg.created_at) > new Date(contactMap.get(otherUserId).created_at)) {
+                    // Map to diary_entries-like format for compatibility
+                    contactMap.set(otherUserId, {
+                        id: msg.id,
+                        text: msg.message_text,
+                        created_at: msg.created_at,
+                        user_id: msg.sender_id,
+                        contact_id: msg.contact_id
+                    });
                 }
             });
             return contactMap;
@@ -4401,19 +4407,65 @@ class DiaryApp {
         }
         const userId = this.user.id;
         try {
+            // Fetch private messages between the two users
             const { data, error } = await this.supabase
-                .from('diary_entries')
-                .select('*, parent_entry:parent_entry_id (id, username, created_at, text)')
-                .not('contact_id', 'is', null)
-                .or(`and(user_id.eq.${userId},contact_id.eq.${contactUserId}),and(user_id.eq.${contactUserId},contact_id.eq.${userId})`)
+                .from('private_messages')
+                .select('*')
+                .or(`and(sender_id.eq.${userId},contact_id.eq.${contactUserId}),and(sender_id.eq.${contactUserId},contact_id.eq.${userId})`)
                 .order('created_at', { ascending: true }); // chronological order
 
             if (error) {
                 console.error('Error fetching private conversation:', error);
                 return [];
             }
+            
+            // Get usernames from cached users
+            const users = await this.fetchUsers();
+            const userMap = new Map(users.map(u => [u.id, u.username]));
+            
+            // Map private_messages entries to diary_entries-like format for compatibility
+            const mappedData = data.map(msg => {
+                // Extract date from created_at (YYYY-MM-DD)
+                const date = new Date(msg.created_at).toISOString().split('T')[0];
+                // Determine if the message is edited
+                const isEdited = msg.edited || false;
+                const editDate = msg.edit_timestamp || null;
+                // Get sender username from user map
+                const senderUsername = userMap.get(msg.sender_id) || null;
+                
+                // For parent entry, we need to fetch its details if exists
+                let parentEntry = null;
+                if (msg.parent_entry_id) {
+                    // Find parent message in the same data array (since we fetched all messages between these users)
+                    const parentMsg = data.find(m => m.id === msg.parent_entry_id);
+                    if (parentMsg) {
+                        const parentUsername = userMap.get(parentMsg.sender_id) || null;
+                        parentEntry = {
+                            id: parentMsg.id,
+                            username: parentUsername,
+                            text: this.truncateQuote(parentMsg.message_text) || null,
+                            createdAt: parentMsg.created_at
+                        };
+                    }
+                }
+                
+                return {
+                    id: msg.id,
+                    user_id: msg.sender_id,
+                    username: senderUsername,
+                    text: msg.message_text,
+                    images: msg.images || [],
+                    created_at: msg.created_at,
+                    updated_at: msg.edit_timestamp || msg.created_at,
+                    is_edited: isEdited,
+                    edit_date: editDate,
+                    date: date,
+                    contact_id: msg.contact_id,
+                    parent_entry: parentEntry
+                };
+            });
             // Process entries using existing helper
-            const processed = data.map(entry => this._processDiaryEntry(entry, null));
+            const processed = mappedData.map(entry => this._processDiaryEntry(entry, null));
             // Load like/dislike data for these entries
             const entryIds = processed.map(e => e.id).filter(id => id && id.includes('-'));
             if (entryIds.length > 0) {
@@ -4859,38 +4911,6 @@ class DiaryApp {
             container.appendChild(messageDiv);
         });
     }
-    
-    // Send private message
-    async sendPrivateMessage(contactUserId, text) {
-        if (!this.user || !text.trim()) {
-            throw new Error('Cannot send empty message');
-        }
-        
-        try {
-            const { data, error } = await this.supabase
-                .from('diary_entries')
-                .insert({
-                    user_id: this.user.id,
-                    username: this.user.user_metadata?.username || null,
-                    date: this.formatDateKey(new Date()),
-                    text: text.trim(),
-                    contact_id: contactUserId,
-                    created_at: new Date().toISOString(),
-                    updated_at: new Date().toISOString()
-                })
-                .select();
-                
-            if (error) throw error;
-            
-            // Send push notification
-            await this.sendPushNotification('private_message', data[0]?.id, text.trim());
-            
-            return data[0];
-        } catch (error) {
-            console.error('Error sending private message:', error);
-            throw error;
-        }
-    }
 
     // Save conversation message (similar to saveEntry but with contact_id)
     async saveConversationMessage(contactUserId, text) {
@@ -4914,18 +4934,18 @@ class DiaryApp {
         }
 
         const payload = {
-            user_id: this.user.id,
-            username: this.user.user_metadata?.username || null,
-            date: this.formatDateKey(new Date()), // Always use current date for conversations
-            text: text,
+            sender_id: this.user.id,
             contact_id: contactUserId,
+            message_text: text,
+            images: [],
             created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+            read: false,
+            edited: false
         };
 
         try {
             const { data, error } = await this.supabase
-                .from('diary_entries')
+                .from('private_messages')
                 .insert(payload)
                 .select()
                 .single();
@@ -4935,12 +4955,14 @@ class DiaryApp {
             // Add to local conversation state if we have a conversation container
             const conversationContainer = document.getElementById('conversationMessages');
             if (conversationContainer) {
-                // Create a temporary entry object for rendering
+                // Get sender username from user metadata
+                const senderUsername = this.user.user_metadata?.username || null;
+                // Create a temporary entry object for rendering (matching diary_entries format)
                 const tempEntry = {
                     id: data.id,
-                    user_id: data.user_id,
-                    username: data.username,
-                    text: data.text,
+                    user_id: data.sender_id,
+                    username: senderUsername,
+                    text: data.message_text,
                     createdAt: data.created_at,
                     type: 'entry',
                     contact_id: contactUserId
@@ -4972,8 +4994,8 @@ class DiaryApp {
                 conversationContainer.scrollTop = conversationContainer.scrollHeight;
             }
 
-            // Send push notification
-            await this.sendPushNotification('private_message', data.id, this.truncateMessage(data.text));
+            // Send push notification (using message_text for truncation)
+            await this.sendPushNotification('private_message', data.id, this.truncateMessage(data.message_text));
             
             return data;
         } catch (error) {
