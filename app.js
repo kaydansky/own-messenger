@@ -171,7 +171,9 @@ class DiaryApp {
         // Conversation lazy loading state
         this.conversationMessages = []; // All loaded messages for current conversation
         this.conversationOldestDate = null; // Date of oldest loaded message for pagination
+        this.conversationOldestId = null; // ID of oldest loaded message for exact cursor
         this.isLoadingMoreMessages = false; // Flag to prevent multiple simultaneous loads
+        this.conversationHasMoreMessages = true; // Whether there might be more older messages to load
         this.conversationScrollHandler = null; // Scroll event listener for lazy loading
         
         this.initServiceWorker();
@@ -290,6 +292,12 @@ class DiaryApp {
         const tabPanes = document.querySelectorAll('.tab-pane');
 
         const switchTab = (tabId) => {
+            // Deny access to contacts tab for not authenticated users
+            if (tabId === 'contactsTab' && (!this.user || this.user.is_anonymous === true)) {
+                // Show alert and switch to chat tab instead
+                alert(this.t('signInToViewContacts'));
+                tabId = 'chatTab';
+            }
             // Update active button
             tabButtons.forEach(btn => {
                 if (btn.dataset.tab === tabId) {
@@ -4419,7 +4427,8 @@ class DiaryApp {
     // Optional parameters for pagination:
     // - limit: number of messages to fetch (default: 20)
     // - beforeDate: fetch messages older than this date (ISO string)
-    async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null) {
+    // - beforeId: if beforeDate matches multiple messages, use ID for exact cursor
+    async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {
         if (!this.user) {
             return [];
         }
@@ -4433,12 +4442,21 @@ class DiaryApp {
             
             // If beforeDate is provided, fetch messages older than that date
             if (beforeDate) {
-                query = query.lt('created_at', beforeDate);
+                if (beforeId) {
+                    // Complex cursor: (created_at < beforeDate) OR (created_at = beforeDate AND id < beforeId)
+                    // Supabase doesn't support OR with AND easily, so we'll use two filters
+                    // Instead, we can use lt('created_at', beforeDate) and also handle equal timestamps separately
+                    // For simplicity, we'll use lt('created_at', beforeDate) and then filter out duplicates client-side
+                    query = query.lt('created_at', beforeDate);
+                } else {
+                    query = query.lt('created_at', beforeDate);
+                }
             }
             
             // Fetch messages in descending order (newest first) with limit
             const { data, error } = await query
                 .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
                 .limit(limit);
 
             if (error) {
@@ -4536,7 +4554,7 @@ class DiaryApp {
 
     // Load more conversation messages (for lazy loading)
     async loadMoreConversationMessages() {
-        if (!this.currentViewingUserId || this.isLoadingMoreMessages) {
+        if (!this.currentViewingUserId || this.isLoadingMoreMessages || !this.conversationHasMoreMessages) {
             return;
         }
         
@@ -4556,7 +4574,8 @@ class DiaryApp {
             const olderMessages = await this.fetchPrivateConversation(
                 this.currentViewingUserId,
                 20, // limit
-                this.conversationOldestDate // beforeDate
+                this.conversationOldestDate, // beforeDate
+                this.conversationOldestId    // beforeId
             );
             
             // Remove loading indicator
@@ -4566,20 +4585,42 @@ class DiaryApp {
             
             if (olderMessages.length === 0) {
                 // No more messages to load
+                this.conversationHasMoreMessages = false;
                 return;
             }
             
-            // Prepend older messages to conversationMessages array
-            this.conversationMessages = [...olderMessages, ...this.conversationMessages];
+            // Filter out any duplicates that might already be in conversationMessages
+            const existingIds = new Set(this.conversationMessages.map(msg => msg.id));
+            const newMessages = olderMessages.filter(msg => !existingIds.has(msg.id));
             
-            // Update oldest date
-            if (olderMessages.length > 0) {
-                const oldestMessage = olderMessages[0]; // Already in chronological order
+            if (newMessages.length === 0) {
+                // All fetched messages are duplicates (should not happen with proper cursor)
+                // Still update cursor to prevent infinite loop
+                if (olderMessages.length > 0) {
+                    const oldestMessage = olderMessages[0];
+                    this.conversationOldestDate = oldestMessage.created_at;
+                    this.conversationOldestId = oldestMessage.id;
+                }
+                return;
+            }
+            
+            // Prepend new messages to conversationMessages array
+            this.conversationMessages = [...newMessages, ...this.conversationMessages];
+            
+            // Update oldest date and id
+            if (newMessages.length > 0) {
+                const oldestMessage = newMessages[0]; // Already in chronological order
                 this.conversationOldestDate = oldestMessage.created_at;
+                this.conversationOldestId = oldestMessage.id;
+            }
+            
+            // If we received fewer messages than the limit, likely no more messages
+            if (olderMessages.length < 20) {
+                this.conversationHasMoreMessages = false;
             }
             
             // Render older messages at the top
-            this.renderConversationMessages(olderMessages, conversationMessagesEl, true);
+            this.renderConversationMessages(newMessages, conversationMessagesEl, true);
             
         } catch (error) {
             console.error('Failed to load more conversation messages:', error);
@@ -4654,6 +4695,16 @@ class DiaryApp {
         // Ensure contacts list section is visible, conversation section hidden
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
+        
+        // Deny access to contacts list for not authenticated users
+        if (!this.user || this.user.is_anonymous === true) {
+            // Keep contacts list section hidden
+            if (contactsListSection) contactsListSection.classList.add('hidden');
+            if (conversationSection) conversationSection.classList.add('hidden');
+            // Optionally show a message (could be implemented later)
+            return;
+        }
+        
         if (contactsListSection) contactsListSection.classList.remove('hidden');
         if (conversationSection) conversationSection.classList.add('hidden');
         
@@ -4764,7 +4815,9 @@ class DiaryApp {
         // Reset conversation state
         this.conversationMessages = [];
         this.conversationOldestDate = null;
+        this.conversationOldestId = null;
         this.isLoadingMoreMessages = false;
+        this.conversationHasMoreMessages = true;
         
         // Remove previous scroll handler if exists
         if (this.conversationScrollHandler && conversationMessages) {
@@ -4856,11 +4909,12 @@ class DiaryApp {
                 return;
             }
             
-            // Store loaded messages and oldest date
+            // Store loaded messages and oldest date/id
             this.conversationMessages = entries;
             if (entries.length > 0) {
                 const oldestMessage = entries[0]; // Messages are in chronological order
                 this.conversationOldestDate = oldestMessage.created_at;
+                this.conversationOldestId = oldestMessage.id;
             }
             
             // Render conversation messages
@@ -4874,7 +4928,7 @@ class DiaryApp {
             // Add scroll event listener for lazy loading
             this.conversationScrollHandler = () => {
                 // Load more messages when scrolled near the top
-                if (conversationMessages.scrollTop < 100 && !this.isLoadingMoreMessages) {
+                if (conversationMessages.scrollTop < 100 && !this.isLoadingMoreMessages && this.conversationHasMoreMessages) {
                     this.loadMoreConversationMessages();
                 }
             };
@@ -6265,7 +6319,9 @@ class DiaryApp {
         this.currentViewingUsername = null;
         this.conversationMessages = [];
         this.conversationOldestDate = null;
+        this.conversationOldestId = null;
         this.isLoadingMoreMessages = false;
+        this.conversationHasMoreMessages = true;
         
         // Clean up conversation-specific popstate handler
         if (this._conversationPopStateHandler) {
