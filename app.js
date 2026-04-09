@@ -348,9 +348,11 @@ class DiaryApp {
         this.supabase.auth.onAuthStateChange(async (event, session) => {
             if (event === 'PASSWORD_RECOVERY') {
                 this.user = session.user;
+                this.cachedUsers = null; // Invalidate user cache
                 this.showUpdatePasswordModal();
             } else if (event === 'SIGNED_IN') {
                 this.user = session.user;
+                this.cachedUsers = null; // Invalidate user cache
                 document.getElementById('authContainer').classList.add('hidden');
                 document.getElementById('mainContainer').classList.remove('hidden');
                 this.updateAuthUI();
@@ -362,6 +364,7 @@ class DiaryApp {
                 }
             } else if (event === 'SIGNED_OUT') {
                 this.user = null;
+                this.cachedUsers = null; // Invalidate user cache
                 // Clean up broadcast channel when user signs out
                 if (this.broadcastChannel) {
                     this.supabase.removeChannel(this.broadcastChannel);
@@ -4300,7 +4303,7 @@ class DiaryApp {
                 .from('users')
                 .select('id, email, username, created_at')
                 .not('username', 'is', null)
-                .neq('email', 'info@kaydansky.ru')
+                // .neq('email', 'info@kaydansky.ru')
                 .eq('ai_user', false)
                 .order('created_at', { ascending: false });
 
@@ -4351,6 +4354,12 @@ class DiaryApp {
                 console.error('Failed to load users:', err);
             }
         }
+        
+        // Exclude the logged-in user from the results
+        if (this.user && this.user.id) {
+            users = users.filter(u => u.id !== this.user.id);
+        }
+        
         // Cache the result
         this.cachedUsers = users;
         return users;
@@ -4419,9 +4428,14 @@ class DiaryApp {
                 return [];
             }
             
-            // Get usernames from cached users
+            // Get usernames from cached users (excludes current user)
             const users = await this.fetchUsers();
             const userMap = new Map(users.map(u => [u.id, u.username]));
+            // Add current user to map for sender username lookup
+            if (this.user && this.user.id) {
+                const currentUsername = this.user.user_metadata?.username || this.user.email || 'Unknown';
+                userMap.set(this.user.id, currentUsername);
+            }
             
             // Map private_messages entries to diary_entries-like format for compatibility
             const mappedData = data.map(msg => {
