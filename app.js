@@ -3733,9 +3733,16 @@ class DiaryApp {
             this.conversationMessages.splice(index, 1);
         }
 
-        // Re-render conversation messages
-        if (this.conversationMessagesEl) {
-            this.renderConversationMessages(this.conversationMessages, this.conversationMessagesEl);
+        // Ensure messages are sorted chronologically before rendering
+        this.conversationMessages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+
+        // Re-render conversation messages with complete replacement
+        // Get fresh reference to container to avoid stale references
+        const conversationMessagesEl = document.getElementById('conversationMessages');
+        if (conversationMessagesEl) {
+            // Completely clear and rebuild the container
+            conversationMessagesEl.innerHTML = '';
+            this.renderConversationMessages(this.conversationMessages, conversationMessagesEl);
         }
 
         this.showToast(this.t('entryDeleted'));
@@ -4028,87 +4035,15 @@ class DiaryApp {
                     type: 'entry',
                     contact_id: contactUserId
                 };
-                
-                // Render the new message immediately with date header if needed
-                const messageDate = new Date(tempEntry.createdAt);
-                const dateKey = this.formatDateKey(messageDate);
-                
-                // Determine if we need to add a date header
-                let needDateHeader = false;
-                const children = conversationContainer.children;
-                if (children.length === 0) {
-                    // No messages yet, we'll add a date header before the first message
-                    needDateHeader = true;
-                } else {
-                    // Find the last element that has a data-date attribute (date header or message)
-                    let lastDateElement = null;
-                    for (let i = children.length - 1; i >= 0; i--) {
-                        const child = children[i];
-                        if (child.dataset.date) {
-                            lastDateElement = child;
-                            break;
-                        }
-                    }
-                    if (!lastDateElement) {
-                        // No element with data-date (should not happen), add header
-                        needDateHeader = true;
-                    } else if (lastDateElement.dataset.date !== dateKey) {
-                        // Date changed, need a header
-                        needDateHeader = true;
-                    }
+
+                // Keep local conversation state in sync
+                if (!Array.isArray(this.conversationMessages)) {
+                    this.conversationMessages = [];
                 }
-                
-                // Add date header if needed
-                if (needDateHeader) {
-                    const dateHeader = document.createElement('div');
-                    dateHeader.className = 'conversation-date-header';
-                    dateHeader.dataset.date = dateKey;
-                    dateHeader.textContent = this.formatDate(dateKey);
-                    conversationContainer.appendChild(dateHeader);
-                }
-                
-                // Create and append the message
-                const messageDiv = document.createElement('div');
-                const isSent = tempEntry.user_id === this.user?.id;
-                messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
-                messageDiv.dataset.date = dateKey;
-                
-                const authorSpan = document.createElement('div');
-                authorSpan.className = 'conversation-message-author';
-                authorSpan.textContent = tempEntry.username || 'Unknown';
-                
-                const textSpan = document.createElement('div');
-                textSpan.className = 'conversation-message-text';
-                
-                // If there's text, show it
-                if (tempEntry.text && tempEntry.text.trim()) {
-                    textSpan.textContent = tempEntry.text;
-                }
-                
-                // If there are images, add them
-                if (tempEntry.images && tempEntry.images.length > 0) {
-                    tempEntry.images.forEach(imgUrl => {
-                        const imgWrapper = document.createElement('div');
-                        imgWrapper.className = 'conversation-image-wrapper';
-                        const img = document.createElement('img');
-                        img.src = imgUrl;
-                        img.className = 'conversation-image-thumbnail';
-                        img.loading = 'lazy';
-                        img.addEventListener('click', () => this.showImageModal(imgUrl));
-                        imgWrapper.appendChild(img);
-                        textSpan.appendChild(imgWrapper);
-                    });
-                }
-                
-                const timeSpan = document.createElement('div');
-                timeSpan.className = 'conversation-message-time';
-                timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-                
-                // messageDiv.appendChild(authorSpan);
-                messageDiv.appendChild(textSpan);
-                messageDiv.appendChild(timeSpan);
-                
-                conversationContainer.appendChild(messageDiv);
+                this.conversationMessages.push(tempEntry);
+
+                // Use the shared conversation renderer so the long-press/right-click handlers attach properly
+                this.renderConversationMessages([tempEntry], conversationContainer);
                 conversationContainer.scrollTop = conversationContainer.scrollHeight;
             }
             
@@ -5331,8 +5266,13 @@ class DiaryApp {
 
     // Render conversation messages
     // prepend: if true, messages are inserted at the beginning; otherwise appended at the end
-    renderConversationMessages(entries, container, prepend = false) {
+    renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
         if (!container) return;
+        
+        // If replaceAll is true, clear the entire container before rendering
+        if (replaceAll) {
+            container.innerHTML = '';
+        }
         
         // Create document fragment for better performance
         const fragment = document.createDocumentFragment();
