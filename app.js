@@ -3246,9 +3246,9 @@ class DiaryApp {
         // Show/hide buttons based on ownership and permissions
         document.getElementById('editEntryModalBtn').style.display = isOwnMessage && isToday ? '' : 'none';
         document.getElementById('deleteEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
-        document.getElementById('imageEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
-        document.getElementById('copyEntryModalBtn').style.display = this.user ? '' : 'none';
-        document.getElementById('shareEntryModalBtn').style.display = this.user ? '' : 'none';
+        document.getElementById('imageEntryModalBtn').style.display = 'none';
+        document.getElementById('copyEntryModalBtn').style.display = 'none';
+        document.getElementById('shareEntryModalBtn').style.display = 'none';
         
         // Set up reply button for private message (quote reply in conversation)
         document.getElementById('replyEntryModalBtn').addEventListener('click', () => {

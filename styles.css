@@ -22,7 +22,7 @@
     --selected-bg: #e6a0a0;
     --add-btn-bg: #76a982;
     --add-btn-hover: #3f824e;
-    --bg-msg-sent: #6d9576;
+    --bg-msg-sent: #cde1d2;
     --save-btn-bg: #b1c8b6;
     --save-btn-hover: #3f824e;
     --clear-btn-bg: #6c757d;
@@ -53,7 +53,7 @@
     --selected-bg: #a77878;
     --add-btn-bg: #5a7466;
     --add-btn-hover: #43705a;
-    --bg-msg-sent: #3b5541;
+    --bg-msg-sent: #4f5f53;
     --save-btn-bg: #5a7466;
     --save-btn-hover: #43705a;
     --clear-btn-bg: #718096;
@@ -87,7 +87,7 @@
         --add-btn-hover: #43705a;
         --save-btn-bg: #5a7466;
         --save-btn-hover: #43705a;
-        --bg-msg-sent: #3b5541;
+        --bg-msg-sent: #4f5f53;
         --clear-btn-bg: #718096;
         --clear-btn-hover: #4a5568;
         --share-btn-color: #5ab581;
@@ -2183,7 +2183,7 @@ label {
 .conversation-message.sent {
     align-self: flex-end;
     background: var(--bg-msg-sent);
-    color: white;
+    color: var(--text-color);
     border-bottom-right-radius: 4px;
 }
 
