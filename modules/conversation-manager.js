@@ -139,7 +139,41 @@ export class ConversationManager {
     renderUserList(users, listElement, privateMessagesMap = null) {
         if (!listElement) return;
         listElement.innerHTML = '';
-        users.forEach(u => {
+        
+        // Sort users by last message date (most recent first)
+        const sortedUsers = [...users];
+        if (privateMessagesMap) {
+            sortedUsers.sort((a, b) => {
+                const entryA = privateMessagesMap.get(a.id);
+                const entryB = privateMessagesMap.get(b.id);
+                
+                const getValidDate = (entry) => {
+                    if (!entry || !entry.created_at) return null;
+                    const date = new Date(entry.created_at);
+                    return isNaN(date.getTime()) ? null : date;
+                };
+                
+                const dateA = getValidDate(entryA);
+                const dateB = getValidDate(entryB);
+                
+                // Both have dates: sort descending (newest first)
+                if (dateA && dateB) {
+                    return dateB.getTime() - dateA.getTime();
+                }
+                // Only A has date: A comes before B
+                if (dateA && !dateB) {
+                    return -1;
+                }
+                // Only B has date: B comes before A
+                if (!dateA && dateB) {
+                    return 1;
+                }
+                // Neither has date: keep original order
+                return 0;
+            });
+        }
+        
+        sortedUsers.forEach(u => {
             const li = document.createElement('li');
             li.className = 'clickable-user-item';
             li.dataset.userId = u.id || '';
