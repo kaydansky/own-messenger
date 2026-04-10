@@ -157,6 +157,8 @@ class DiaryApp {
         this.isNotificationsEnabled = false;
         this.broadcastChannel = null; // Track the broadcast channel
         this.parentEntry = null; // To hold parent entry data when replying
+        this.currentEntryIsPrivate = false; // Whether the current entry action is for a private message
+        this.currentPrivateMessageContactId = null; // Contact user ID for private message actions
         this.quoteMaxLength = 100; // Max length for quoted text
         this.aiEntryWordsLength = 100; // Avoid vanishing text in AI
         this.aiRandomUsersNumberMin = 2; // Min number of random users to retrieve
@@ -1154,6 +1156,10 @@ class DiaryApp {
         this.savePollBtn = document.getElementById('savePollBtn');
         this.clearPollBtn = document.getElementById('clearPollBtn');
         this.addPollBtn = document.getElementById('addPollBtn');
+
+        // Conversation elements
+        this.conversationMessagesEl = document.getElementById('conversationMessages');
+        this.conversationSection = document.getElementById('conversationSection');
 
         // Apply display mode styles
         this.applyDisplayModeStyles();
@@ -3489,6 +3495,58 @@ class DiaryApp {
         this.modalManager.show('pollActions');
     }
 
+    // Show private message actions modal (delegated to modalManager)
+    showPrivateMessageActionsModal(entryId, date) {
+        // Find the private message in conversationMessages array
+        const entry = this.conversationMessages.find(msg => msg.id === entryId);
+        if (!entry) {
+            console.warn('Private message not found:', entryId);
+            return;
+        }
+        
+        // Determine if the message is owned by the current user
+        const isOwnMessage = this.user && entry.user_id === this.user.id;
+        const isToday = this.selectedDate === this.formatDateKey(new Date());
+        
+        // Show/hide buttons based on ownership and permissions
+        document.getElementById('editEntryModalBtn').style.display = isOwnMessage && isToday ? '' : 'none';
+        document.getElementById('deleteEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
+        document.getElementById('imageEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
+        document.getElementById('copyEntryModalBtn').style.display = this.user ? '' : 'none';
+        document.getElementById('shareEntryModalBtn').style.display = this.user ? '' : 'none';
+        
+        // Set up reply button for private message (quote reply in conversation)
+        document.getElementById('replyEntryModalBtn').addEventListener('click', () => {
+            if (!this.user || this.user.is_anonymous === true) {
+                alert(this.t('signInToAddEntries'));
+                return;
+            }
+            
+            this.parentEntry = {
+                id: entry.id,
+                username: entry.username || '',
+                createdAt: entry.createdAt || '',
+                text: this.truncateQuote(entry.text)
+            };
+            this.hideEntryActionsModal();
+            // Focus conversation input and prefill with quote?
+            const conversationInput = document.getElementById('conversationInput');
+            if (conversationInput) {
+                conversationInput.focus();
+                conversationInput.value = `> ${entry.text}\n\n`;
+                conversationInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        });
+        
+        // Store current entry info with private flag
+        this.currentEntryId = entryId;
+        this.currentEntryDate = date;
+        this.currentEntryIsPrivate = true;
+        this.currentPrivateMessageContactId = entry.contact_id;
+        
+        this.modalManager.show('entryActions');
+    }
+
     // Hide entry actions modal (delegated to modalManager)
     hideEntryActionsModal() {
         this.modalManager.hide('entryActions');
@@ -3504,19 +3562,43 @@ class DiaryApp {
         this.hideEntryActionsModal();
         this.hidePollActionsModal();
         
-        const entries = this.entries[this.currentEntryDate] || [];
-        const entry = entries.find(e => e.id === this.currentEntryId);
+        let entry = null;
+        if (this.currentEntryIsPrivate) {
+            // Find private message in conversationMessages
+            entry = this.conversationMessages.find(msg => msg.id === this.currentEntryId);
+        } else {
+            // Find public entry in entries
+            const entries = this.entries[this.currentEntryDate] || [];
+            entry = entries.find(e => e.id === this.currentEntryId);
+        }
         
         if (action === 'share' && entry) {
-            this.shareEntry(entry, this.currentEntryDate);
+            if (this.currentEntryIsPrivate) {
+                this.sharePrivateMessage(entry);
+            } else {
+                this.shareEntry(entry, this.currentEntryDate);
+            }
         } else if (action === 'copy' && entry) {
             this.copyEntryText(entry);
         } else if (action === 'edit') {
-            this.editEntry(this.currentEntryId);
+            if (this.currentEntryIsPrivate) {
+                // Edit private message (not implemented, button hidden)
+                console.warn('Editing private messages is not implemented');
+            } else {
+                this.editEntry(this.currentEntryId);
+            }
         } else if (action === 'delete') {
-            this.deleteEntry(this.currentEntryId);
+            if (this.currentEntryIsPrivate) {
+                this.deletePrivateMessage(this.currentEntryId);
+            } else {
+                this.deleteEntry(this.currentEntryId);
+            }
         } else if (action === 'image') {
-            this.handleImageUpload();
+            if (this.currentEntryIsPrivate) {
+                this.handlePrivateMessageImageUpload(this.currentPrivateMessageContactId);
+            } else {
+                this.handleImageUpload();
+            }
         }
     }
 
@@ -3626,6 +3708,83 @@ class DiaryApp {
         await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
         this.renderEntries(this.selectedDate);
         this.renderCalendar();
+    }
+
+    // Delete private message
+    async deletePrivateMessage(id) {
+        if (!confirm(this.t('deleteEntryConfirm'))) return;
+
+        // Find the private message in conversationMessages
+        const entry = this.conversationMessages.find(msg => msg.id === id);
+        if (!entry) {
+            console.warn('Private message not found:', id);
+            return;
+        }
+
+        // Delete from Supabase
+        await this.supabase
+            .from('private_messages')
+            .delete()
+            .eq('id', id);
+
+        // Remove from local state
+        const index = this.conversationMessages.findIndex(msg => msg.id === id);
+        if (index !== -1) {
+            this.conversationMessages.splice(index, 1);
+        }
+
+        // Re-render conversation messages
+        if (this.conversationMessagesEl) {
+            this.renderConversationMessages(this.conversationMessages, this.conversationMessagesEl);
+        }
+
+        this.showToast(this.t('entryDeleted'));
+    }
+
+    // Share private message (text only, no public URL)
+    async sharePrivateMessage(entry) {
+        if (!this.user) {
+            return;
+        }
+
+        const hasText = entry.text && entry.text.trim() !== '';
+        const hasImage = entry.images && entry.images.length > 0;
+
+        if (!hasText && !hasImage) {
+            alert(this.t('nothingToShare'));
+            return;
+        }
+
+        const shareData = {
+            title: `${this.t('appTitle')} • ${this.t('privateConversation')}`
+        };
+
+        if (hasText) {
+            const shareText = entry.text.length > 50 ? entry.text.substring(0, 50) + '...' : entry.text;
+            shareData.text = `${this.t('sharedFrom')} ${this.t('appTitle')}:\n\n«${shareText}»\n— ${entry.username}`;
+            
+            if (hasImage) {
+                shareData.text += `\n\n${this.t('entryContainsImages')}`;
+            }
+        } else if (hasImage) {
+            shareData.text = `${this.t('sharedImages')} ${this.t('appTitle')}.`;
+        }
+
+        if (navigator.canShare && navigator.canShare(shareData)) {
+            try {
+                await navigator.share(shareData);
+            } catch (err) {
+                console.error('Share failed:', err.message);
+            }
+        } else {
+            // Fallback: copy to clipboard
+            try {
+                await navigator.clipboard.writeText(shareData.text || entry.text || '');
+                this.showToast(this.t('textCopied'));
+            } catch (err) {
+                console.error('Clipboard copy failed:', err);
+            }
+        }
     }
 
     // Share entry
@@ -4968,13 +5127,7 @@ class DiaryApp {
         this.isLoadingMoreMessages = false;
         this.conversationHasMoreMessages = true;
         
-        // Remove previous scroll handler if exists
-        if (this.conversationScrollHandler && conversationMessages) {
-            conversationMessages.removeEventListener('scroll', this.conversationScrollHandler);
-            this.conversationScrollHandler = null;
-        }
-        
-        // Hide contacts list, show conversation section
+        // Get DOM elements
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
         const conversationContactName = document.getElementById('conversationContactName');
@@ -4982,8 +5135,14 @@ class DiaryApp {
         const conversationInput = document.getElementById('conversationInput');
         const conversationSendBtn = document.getElementById('conversationSendBtn');
         
+        // Remove previous scroll handler if exists
+        if (this.conversationScrollHandler && conversationMessages) {
+            conversationMessages.removeEventListener('scroll', this.conversationScrollHandler);
+            this.conversationScrollHandler = null;
+        }
+        
         const setupConversationSendHandlers = () => {
-            if (!conversationSendBtn || !conversationInput) return;
+            if (!conversationSendBtn || !conversationInput || !conversationSendBtn.parentNode || !conversationInput.parentNode) return;
 
             const newSendBtn = conversationSendBtn.cloneNode(true);
             conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
@@ -4991,7 +5150,7 @@ class DiaryApp {
             conversationInput.parentNode.replaceChild(newInput, conversationInput);
             // Also clone the image button if it exists
             const conversationImageBtn = document.getElementById('conversationImageBtn');
-            if (conversationImageBtn) {
+            if (conversationImageBtn && conversationImageBtn.parentNode) {
                 const newImageBtn = conversationImageBtn.cloneNode(true);
                 conversationImageBtn.parentNode.replaceChild(newImageBtn, conversationImageBtn);
             }
@@ -5178,7 +5337,29 @@ class DiaryApp {
         // Create document fragment for better performance
         const fragment = document.createDocumentFragment();
         
-        let lastDateKey = null;
+        const existingBoundaryDateKey = (() => {
+            if (!container || !container.children || container.children.length === 0) {
+                return null;
+            }
+            if (prepend) {
+                for (let i = 0; i < container.children.length; i++) {
+                    const child = container.children[i];
+                    if (child.dataset.date) {
+                        return child.dataset.date;
+                    }
+                }
+            } else {
+                for (let i = container.children.length - 1; i >= 0; i--) {
+                    const child = container.children[i];
+                    if (child.dataset.date) {
+                        return child.dataset.date;
+                    }
+                }
+            }
+            return null;
+        })();
+        
+        let lastDateKey = existingBoundaryDateKey;
         
         entries.forEach(entry => {
             // Extract date key (YYYY-MM-DD) from createdAt
@@ -5200,6 +5381,29 @@ class DiaryApp {
             const isSent = entry.user_id === this.user?.id;
             messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
             messageDiv.dataset.date = dateKey; // Store date for later reference
+            messageDiv.dataset.entryId = entry.id; // Store entry ID for actions
+            
+            // Long press and right click handlers for private message actions
+            let longPressTimer;
+            messageDiv.addEventListener('touchstart', (e) => {
+                longPressTimer = setTimeout(() => {
+                    e.preventDefault();
+                    this.showPrivateMessageActionsModal(entry.id, dateKey);
+                }, 600);
+            });
+            
+            messageDiv.addEventListener('touchend', () => {
+                clearTimeout(longPressTimer);
+            });
+            
+            messageDiv.addEventListener('touchmove', () => {
+                clearTimeout(longPressTimer);
+            });
+            
+            messageDiv.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                this.showPrivateMessageActionsModal(entry.id, dateKey);
+            });
             
             const authorSpan = document.createElement('div');
             authorSpan.className = 'conversation-message-author';
@@ -5301,68 +5505,15 @@ class DiaryApp {
                     type: 'entry',
                     contact_id: contactUserId
                 };
-                
-                // Render the new message immediately with date header if needed
-                const messageDate = new Date(tempEntry.createdAt);
-                const dateKey = this.formatDateKey(messageDate);
-                
-                // Determine if we need to add a date header
-                let needDateHeader = false;
-                const children = conversationContainer.children;
-                if (children.length === 0) {
-                    // No messages yet, we'll add a date header before the first message
-                    needDateHeader = true;
-                } else {
-                    // Find the last element that has a data-date attribute (date header or message)
-                    let lastDateElement = null;
-                    for (let i = children.length - 1; i >= 0; i--) {
-                        const child = children[i];
-                        if (child.dataset.date) {
-                            lastDateElement = child;
-                            break;
-                        }
-                    }
-                    if (!lastDateElement) {
-                        // No element with data-date (should not happen), add header
-                        needDateHeader = true;
-                    } else if (lastDateElement.dataset.date !== dateKey) {
-                        // Date changed, need a header
-                        needDateHeader = true;
-                    }
+
+                // Keep local conversation state in sync
+                if (!Array.isArray(this.conversationMessages)) {
+                    this.conversationMessages = [];
                 }
-                
-                // Add date header if needed
-                if (needDateHeader) {
-                    const dateHeader = document.createElement('div');
-                    dateHeader.className = 'conversation-date-header';
-                    dateHeader.dataset.date = dateKey;
-                    dateHeader.textContent = this.formatDate(dateKey);
-                    conversationContainer.appendChild(dateHeader);
-                }
-                
-                // Create and append the message
-                const messageDiv = document.createElement('div');
-                const isSent = tempEntry.user_id === this.user?.id;
-                messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
-                messageDiv.dataset.date = dateKey;
-                
-                const authorSpan = document.createElement('div');
-                authorSpan.className = 'conversation-message-author';
-                authorSpan.textContent = tempEntry.username || 'Unknown';
-                
-                const textSpan = document.createElement('div');
-                textSpan.className = 'conversation-message-text';
-                textSpan.textContent = tempEntry.text;
-                
-                const timeSpan = document.createElement('div');
-                timeSpan.className = 'conversation-message-time';
-                timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-                
-                // messageDiv.appendChild(authorSpan);
-                messageDiv.appendChild(textSpan);
-                messageDiv.appendChild(timeSpan);
-                
-                conversationContainer.appendChild(messageDiv);
+                this.conversationMessages.push(tempEntry);
+
+                // Use the shared conversation renderer so the long-press/right-click handlers attach properly
+                this.renderConversationMessages([tempEntry], conversationContainer);
                 conversationContainer.scrollTop = conversationContainer.scrollHeight;
             }
 
