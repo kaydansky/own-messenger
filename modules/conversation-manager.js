@@ -1,0 +1,605 @@
+export class ConversationManager {
+    constructor(app) {
+        this.app = app;
+    }
+
+    async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {
+        const app = this.app;
+        if (!app.user) return [];
+        const userId = app.user.id;
+
+        try {
+            let query = app.supabase
+                .from('private_messages')
+                .select('*')
+                .or(`and(sender_id.eq.${userId},contact_id.eq.${contactUserId}),and(sender_id.eq.${contactUserId},contact_id.eq.${userId})`);
+
+            if (beforeDate) {
+                query = query.lt('created_at', beforeDate);
+            }
+
+            const { data, error } = await query
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: false })
+                .limit(limit);
+            if (error) {
+                console.error('Error fetching private conversation:', error);
+                return [];
+            }
+
+            const chronologicalData = [...data].reverse();
+            const users = await app.fetchUsers();
+            const userMap = new Map(users.map(u => [u.id, u.username]));
+            if (app.user && app.user.id) {
+                const currentUsername = app.user.user_metadata?.username || app.user.email || 'Unknown';
+                userMap.set(app.user.id, currentUsername);
+            }
+
+            const mappedData = chronologicalData.map(msg => {
+                const date = new Date(msg.created_at).toISOString().split('T')[0];
+                const isEdited = msg.edited || false;
+                const editDate = msg.edit_timestamp || null;
+                const senderUsername = userMap.get(msg.sender_id) || null;
+
+                let parentEntry = null;
+                if (msg.parent_entry_id) {
+                    const parentMsg = chronologicalData.find(m => m.id === msg.parent_entry_id);
+                    if (parentMsg) {
+                        const parentUsername = userMap.get(parentMsg.sender_id) || null;
+                        parentEntry = {
+                            id: parentMsg.id,
+                            username: parentUsername,
+                            text: app.truncateQuote(parentMsg.message_text) || null,
+                            createdAt: parentMsg.created_at
+                        };
+                    }
+                }
+
+                return {
+                    id: msg.id,
+                    user_id: msg.sender_id,
+                    username: senderUsername,
+                    text: msg.message_text,
+                    images: msg.images || [],
+                    created_at: msg.created_at,
+                    updated_at: msg.edit_timestamp || msg.created_at,
+                    is_edited: isEdited,
+                    edit_date: editDate,
+                    date,
+                    contact_id: msg.contact_id,
+                    parent_entry: parentEntry
+                };
+            });
+
+            const processed = mappedData.map(entry => app._processDiaryEntry(entry, null));
+            const entryIds = processed.map(e => e.id).filter(id => id && id.includes('-'));
+            if (entryIds.length > 0) {
+                await app.loadLikeDislikeDataForEntries(entryIds, processed);
+            }
+            return processed;
+        } catch (err) {
+            console.error('Failed to fetch private conversation:', err);
+            return [];
+        }
+    }
+
+    async loadMoreConversationMessages() {
+        const app = this.app;
+        if (!app.currentViewingUserId || app.isLoadingMoreMessages || !app.conversationHasMoreMessages) return;
+        const conversationMessagesEl = document.getElementById('conversationMessages');
+        if (!conversationMessagesEl) return;
+
+        const loadingIndicator = document.createElement('div');
+        loadingIndicator.className = 'conversation-loading';
+        loadingIndicator.textContent = 'Загрузка более старых сообщений...';
+        conversationMessagesEl.insertBefore(loadingIndicator, conversationMessagesEl.firstChild);
+
+        app.isLoadingMoreMessages = true;
+        try {
+            const olderMessages = await this.fetchPrivateConversation(
+                app.currentViewingUserId,
+                20,
+                app.conversationOldestDate,
+                app.conversationOldestId
+            );
+
+            if (loadingIndicator.parentNode) loadingIndicator.remove();
+            if (olderMessages.length === 0) {
+                app.conversationHasMoreMessages = false;
+                return;
+            }
+
+            const existingIds = new Set(app.conversationMessages.map(msg => msg.id));
+            const newMessages = olderMessages.filter(msg => !existingIds.has(msg.id));
+            if (newMessages.length === 0) {
+                if (olderMessages.length > 0) {
+                    const oldestMessage = olderMessages[0];
+                    app.conversationOldestDate = oldestMessage.created_at;
+                    app.conversationOldestId = oldestMessage.id;
+                }
+                return;
+            }
+
+            app.conversationMessages = [...newMessages, ...app.conversationMessages];
+            if (newMessages.length > 0) {
+                const oldestMessage = newMessages[0];
+                app.conversationOldestDate = oldestMessage.created_at;
+                app.conversationOldestId = oldestMessage.id;
+            }
+            if (olderMessages.length < 20) app.conversationHasMoreMessages = false;
+            this.renderConversationMessages(newMessages, conversationMessagesEl, true);
+        } catch (error) {
+            console.error('Failed to load more conversation messages:', error);
+            if (loadingIndicator.parentNode) loadingIndicator.remove();
+        } finally {
+            app.isLoadingMoreMessages = false;
+        }
+    }
+
+    renderUserList(users, listElement, privateMessagesMap = null) {
+        if (!listElement) return;
+        listElement.innerHTML = '';
+        users.forEach(u => {
+            const li = document.createElement('li');
+            li.className = 'clickable-user-item';
+            li.dataset.userId = u.id || '';
+            li.dataset.username = u.username || 'Unknown';
+
+            const container = document.createElement('div');
+            container.className = 'user-item-container';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'user-name';
+            nameSpan.textContent = u.username;
+            container.appendChild(nameSpan);
+
+            if (privateMessagesMap && u.id) {
+                const previewSpan = document.createElement('span');
+                previewSpan.className = 'message-preview';
+                const entry = privateMessagesMap.get(u.id);
+                if (entry && entry.text) {
+                    const words = entry.text.trim().split(/\s+/);
+                    previewSpan.textContent = words.slice(0, 5).join(' ');
+                } else {
+                    previewSpan.textContent = 'Нет сообщений';
+                    previewSpan.classList.add('no-messages');
+                }
+                container.appendChild(previewSpan);
+            }
+
+            li.appendChild(container);
+            li.addEventListener('click', () => {
+                if (privateMessagesMap) {
+                    this.showPrivateConversation(u.id, u.username);
+                } else {
+                    this.app.showUserEntriesModal(u.id, u.username);
+                }
+            });
+            listElement.appendChild(li);
+        });
+    }
+
+    async loadContactsList(forceReload = false) {
+        const app = this.app;
+        const contactsList = document.getElementById('contactsPeopleList');
+        if (!contactsList) return;
+        const contactsListSection = document.getElementById('contactsListSection');
+        const conversationSection = document.getElementById('conversationSection');
+        if (!app.user || app.user.is_anonymous === true) {
+            if (contactsListSection) contactsListSection.classList.add('hidden');
+            if (conversationSection) conversationSection.classList.add('hidden');
+            return;
+        }
+
+        if (contactsListSection) contactsListSection.classList.remove('hidden');
+        if (conversationSection) conversationSection.classList.add('hidden');
+        app.currentViewingUserId = null;
+        app.currentViewingUsername = null;
+        if (app.contactsLoaded && !forceReload) return;
+
+        const users = await app.fetchUsers();
+        const privateMessagesMap = await app.fetchPrivateMessages();
+        this.renderUserList(users, contactsList, privateMessagesMap);
+        app.contactsLoaded = true;
+    }
+
+    async showPeopleModal() {
+        const app = this.app;
+        const users = await app.fetchUsers();
+        const peopleList = document.getElementById('peopleList');
+        this.renderUserList(users, peopleList);
+        app.modalManager.show('people');
+    }
+
+    hidePeopleModal() {
+        this.app.modalManager.hide('people');
+    }
+
+    async showUserEntriesModal(userId, username) {
+        const app = this.app;
+        app.currentViewingUserId = userId;
+        app.currentViewingUsername = username;
+
+        const titleElement = document.getElementById('userEntriesTitle');
+        const infoElement = document.getElementById('userEntriesInfo');
+        if (titleElement) titleElement.textContent = `${app.t('userEntriesTitle') || 'Записи пользователя'}: ${username}`;
+        if (infoElement) infoElement.textContent = `${app.t('viewingUserEntries') || 'Просмотр записей пользователя'}: ${username}`;
+
+        const loadingElement = document.getElementById('userEntriesLoading');
+        const emptyElement = document.getElementById('userEntriesEmpty');
+        const listElement = document.getElementById('userEntriesList');
+        const loadMoreBtn = document.getElementById('loadMoreEntriesBtn');
+
+        if (loadingElement) loadingElement.classList.remove('hidden');
+        if (emptyElement) emptyElement.classList.add('hidden');
+        if (listElement) listElement.innerHTML = '';
+        if (loadMoreBtn) loadMoreBtn.classList.add('hidden');
+
+        app.userEntriesOffset = 0;
+        app.userEntriesHasMore = true;
+
+        try {
+            const entries = await app.getUserEntries(userId, username, 20, 0);
+            if (loadingElement) loadingElement.classList.add('hidden');
+            if (!entries || entries.length === 0) {
+                if (emptyElement) emptyElement.classList.remove('hidden');
+                return;
+            }
+            this.renderUserEntries(entries, listElement);
+            if (entries.length >= 20 && loadMoreBtn) {
+                loadMoreBtn.classList.remove('hidden');
+                app.userEntriesHasMore = true;
+            } else {
+                app.userEntriesHasMore = false;
+            }
+            app.modalManager.show('userEntries');
+        } catch (error) {
+            console.error('Failed to load user entries:', error);
+            if (loadingElement) loadingElement.classList.add('hidden');
+            if (emptyElement) {
+                emptyElement.textContent = app.t('loadError') || 'Ошибка загрузки';
+                emptyElement.classList.remove('hidden');
+            }
+        }
+    }
+
+    async showPrivateConversation(contactUserId, contactUsername) {
+        const app = this.app;
+        app.currentViewingUserId = contactUserId;
+        app.currentViewingUsername = contactUsername;
+        app.conversationMessages = [];
+        app.conversationOldestDate = null;
+        app.conversationOldestId = null;
+        app.isLoadingMoreMessages = false;
+        app.conversationHasMoreMessages = true;
+
+        const contactsListSection = document.getElementById('contactsListSection');
+        const conversationSection = document.getElementById('conversationSection');
+        const conversationContactName = document.getElementById('conversationContactName');
+        const conversationMessages = document.getElementById('conversationMessages');
+        const conversationInput = document.getElementById('conversationInput');
+        const conversationSendBtn = document.getElementById('conversationSendBtn');
+
+        if (app.conversationScrollHandler && conversationMessages) {
+            conversationMessages.removeEventListener('scroll', app.conversationScrollHandler);
+            app.conversationScrollHandler = null;
+        }
+
+        const setupConversationSendHandlers = () => {
+            const freshSendBtn = document.getElementById('conversationSendBtn');
+            const freshInput = document.getElementById('conversationInput');
+            const freshImageBtn = document.getElementById('conversationImageBtn');
+            if (!freshSendBtn || !freshInput) return;
+
+            freshInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = `${this.scrollHeight}px`;
+            });
+
+            const sendMessage = async () => {
+                const text = freshInput.value.trim();
+                if (!text || !app.user) return;
+                freshInput.disabled = true;
+                freshSendBtn.disabled = true;
+                if (freshImageBtn) freshImageBtn.disabled = true;
+                try {
+                    await app.saveConversationMessage(contactUserId, text);
+                    freshInput.value = '';
+                    freshInput.style.height = 'auto';
+                } catch (err) {
+                    console.error('Failed to send message:', err);
+                    app.showToast(app.t('errorSavingEntry'));
+                } finally {
+                    freshInput.disabled = false;
+                    freshSendBtn.disabled = false;
+                    if (freshImageBtn) freshImageBtn.disabled = false;
+                    freshInput.focus();
+                }
+            };
+
+            freshSendBtn.addEventListener('click', sendMessage);
+            freshInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            if (freshImageBtn) {
+                freshImageBtn.addEventListener('click', () => app.handlePrivateMessageImageUpload(contactUserId));
+            }
+            freshInput.focus();
+        };
+
+        if (contactsListSection) contactsListSection.classList.add('hidden');
+        if (conversationSection) conversationSection.classList.remove('hidden');
+        if (conversationContactName) conversationContactName.textContent = contactUsername;
+        if (conversationMessages) conversationMessages.innerHTML = '';
+
+        if (conversationMessages) {
+            conversationMessages.innerHTML = '<div class="conversation-empty">Загрузка сообщений...</div>';
+        }
+
+        try {
+            const entries = await this.fetchPrivateConversation(contactUserId, 20);
+            if (conversationMessages) conversationMessages.innerHTML = '';
+            if (!entries || entries.length === 0) {
+                if (conversationMessages) conversationMessages.innerHTML = '<div class="conversation-empty">Нет сообщений. Начните диалог!</div>';
+                if (conversationInput) conversationInput.focus();
+                setupConversationSendHandlers();
+                return;
+            }
+            app.conversationMessages = entries;
+            if (entries.length > 0) {
+                const oldestMessage = entries[0];
+                app.conversationOldestDate = oldestMessage.created_at;
+                app.conversationOldestId = oldestMessage.id;
+            }
+            this.renderConversationMessages(entries, conversationMessages);
+            setTimeout(() => {
+                if (conversationMessages) conversationMessages.scrollTop = conversationMessages.scrollHeight;
+            }, 100);
+
+            app.conversationScrollHandler = () => {
+                if (conversationMessages && conversationMessages.scrollTop < 100 && !app.isLoadingMoreMessages && app.conversationHasMoreMessages) {
+                    this.loadMoreConversationMessages();
+                }
+            };
+            if (conversationMessages) conversationMessages.addEventListener('scroll', app.conversationScrollHandler);
+            setupConversationSendHandlers();
+        } catch (error) {
+            console.error('Failed to load private conversation:', error);
+            if (conversationMessages) conversationMessages.innerHTML = '<div class="conversation-empty">Ошибка загрузки сообщений</div>';
+            setupConversationSendHandlers();
+        }
+
+        const conversationSectionEl = document.getElementById('conversationSection');
+        if (conversationSectionEl) {
+            if (app._conversationDelegationHandler) {
+                conversationSectionEl.removeEventListener('click', app._conversationDelegationHandler, true);
+            }
+            app._conversationDelegationHandler = (e) => {
+                const backBtn = e.target.closest('#conversationBackBtn');
+                if (backBtn) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    app._handleConversationBack();
+                }
+            };
+            conversationSectionEl.addEventListener('click', app._conversationDelegationHandler, true);
+        }
+
+        if (app._conversationPopStateHandler) {
+            window.removeEventListener('popstate', app._conversationPopStateHandler);
+        }
+        app._conversationPopStateHandler = () => {
+            const conversationSection = document.getElementById('conversationSection');
+            if (conversationSection && !conversationSection.classList.contains('hidden')) {
+                app._handleConversationBack();
+                history.pushState({ view: 'contacts' }, '', location.href);
+            }
+        };
+        window.addEventListener('popstate', app._conversationPopStateHandler);
+        history.pushState({ view: 'conversation', contactUserId, contactUsername }, '', location.href);
+
+        const conversationBackBtn = document.getElementById('conversationBackBtn');
+        if (conversationBackBtn) {
+            conversationBackBtn.onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                app._handleConversationBack();
+                return false;
+            };
+            conversationBackBtn.style.pointerEvents = 'auto';
+            conversationBackBtn.style.cursor = 'pointer';
+        }
+
+        setupConversationSendHandlers();
+    }
+
+    renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
+        const app = this.app;
+        if (!container) return;
+        if (replaceAll) container.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+
+        const existingBoundaryDateKey = (() => {
+            if (!container || !container.children || container.children.length === 0) return null;
+            if (prepend) {
+                for (let i = 0; i < container.children.length; i++) {
+                    const child = container.children[i];
+                    if (child.dataset.date) return child.dataset.date;
+                }
+            } else {
+                for (let i = container.children.length - 1; i >= 0; i--) {
+                    const child = container.children[i];
+                    if (child.dataset.date) return child.dataset.date;
+                }
+            }
+            return null;
+        })();
+
+        let lastDateKey = existingBoundaryDateKey;
+        entries.forEach(entry => {
+            const messageDate = new Date(entry.createdAt);
+            const dateKey = app.formatDateKey(messageDate);
+            if (dateKey !== lastDateKey) {
+                const dateHeader = document.createElement('div');
+                dateHeader.className = 'conversation-date-header';
+                dateHeader.dataset.date = dateKey;
+                dateHeader.textContent = app.formatDate(dateKey);
+                fragment.appendChild(dateHeader);
+                lastDateKey = dateKey;
+            }
+
+            const messageDiv = document.createElement('div');
+            const isSent = entry.user_id === app.user?.id;
+            messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+            messageDiv.dataset.date = dateKey;
+            messageDiv.dataset.entryId = entry.id;
+
+            let longPressTimer;
+            messageDiv.addEventListener('touchstart', (e) => {
+                longPressTimer = setTimeout(() => {
+                    e.preventDefault();
+                    app.showPrivateMessageActionsModal(entry.id, dateKey);
+                }, 600);
+            });
+            messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer));
+            messageDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+            messageDiv.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                app.showPrivateMessageActionsModal(entry.id, dateKey);
+            });
+
+            const textSpan = document.createElement('div');
+            textSpan.className = 'conversation-message-text';
+            if (entry.text && entry.text.trim()) textSpan.textContent = entry.text;
+            if (entry.images && entry.images.length > 0) {
+                entry.images.forEach(imgUrl => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'conversation-image-wrapper';
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'conversation-image-thumbnail';
+                    img.loading = 'lazy';
+                    img.addEventListener('click', () => app.showImageModal(imgUrl));
+                    imgWrapper.appendChild(img);
+                    textSpan.appendChild(imgWrapper);
+                });
+            }
+
+            const timeSpan = document.createElement('div');
+            timeSpan.className = 'conversation-message-time';
+            timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+            messageDiv.appendChild(textSpan);
+            messageDiv.appendChild(timeSpan);
+            fragment.appendChild(messageDiv);
+        });
+
+        if (prepend && container.firstChild) {
+            container.insertBefore(fragment, container.firstChild);
+        } else {
+            container.appendChild(fragment);
+        }
+    }
+
+    async saveConversationMessage(contactUserId, text) {
+        const app = this.app;
+        if (!text) return;
+        if (text.length > 1000) {
+            alert(app.t('entryTextMaxLength'));
+            return;
+        }
+
+        const conversationSendBtn = document.getElementById('conversationSendBtn');
+        const conversationInput = document.getElementById('conversationInput');
+        if (conversationSendBtn) {
+            conversationSendBtn.disabled = true;
+            conversationSendBtn.classList.add('spinning');
+        }
+        if (conversationInput) conversationInput.disabled = true;
+
+        const payload = {
+            sender_id: app.user.id,
+            contact_id: contactUserId,
+            message_text: text,
+            images: [],
+            created_at: new Date().toISOString(),
+            read: false,
+            edited: false
+        };
+
+        try {
+            const { data, error } = await app.supabase
+                .from('private_messages')
+                .insert(payload)
+                .select()
+                .single();
+            if (error) throw error;
+
+            const conversationContainer = document.getElementById('conversationMessages');
+            if (conversationContainer) {
+                const senderUsername = app.user.user_metadata?.username || null;
+                const tempEntry = {
+                    id: data.id,
+                    user_id: data.sender_id,
+                    username: senderUsername,
+                    text: data.message_text,
+                    createdAt: data.created_at,
+                    type: 'entry',
+                    contact_id: contactUserId
+                };
+                if (!Array.isArray(app.conversationMessages)) app.conversationMessages = [];
+                app.conversationMessages.push(tempEntry);
+                app.renderConversationMessages([tempEntry], conversationContainer);
+                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+            }
+
+            await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text));
+            return data;
+        } catch (error) {
+            console.error('Error saving conversation message:', error);
+            app.showToast(app.t('errorSavingEntry'));
+            throw error;
+        } finally {
+            if (conversationSendBtn) {
+                conversationSendBtn.classList.remove('spinning');
+                conversationSendBtn.disabled = false;
+            }
+            if (conversationInput) conversationInput.disabled = false;
+        }
+    }
+
+    renderUserEntries(entries, listElement) {
+        if (!listElement) return;
+        const app = this.app;
+        entries.forEach(entry => {
+            let element;
+            if (entry.type === 'entry') {
+                element = app.createEntryElementModal(entry, entry.date);
+            } else if (entry.type === 'poll') {
+                element = app.pollManager.createPollElement(entry, entry.date);
+            } else {
+                return;
+            }
+            listElement.appendChild(element);
+        });
+
+        entries.forEach(entry => {
+            if (entry.images && entry.images.length > 0) {
+                app.loadEntryImages(entry.id, entry.images);
+            }
+        });
+
+        const diaryEntryIds = entries.filter(e => e.type === 'entry').map(e => e.id);
+        if (diaryEntryIds.length > 0) {
+            app.refreshLikeDislikeCounts(diaryEntryIds);
+        }
+
+        const polls = entries.filter(e => e.type === 'poll');
+        if (polls.length > 0) {
+            app.updatePollCountdowns(polls);
+        }
+    }
+}

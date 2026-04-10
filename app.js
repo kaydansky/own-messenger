@@ -2,6 +2,10 @@ import { ModalManager } from './modules/modal-manager.js';
 import { EventRegistry } from './modules/event-registry.js';
 import { LikeDislikeManager } from './modules/like-dislike-manager.js';
 import { CalendarManager } from './modules/calendar-manager.js';
+import { EntryManager } from './modules/entry-manager.js';
+import { PollManager } from './modules/poll-manager.js';
+import { ImageManager } from './modules/image-manager.js';
+import { ConversationManager } from './modules/conversation-manager.js';
 
 class DiaryApp {
     constructor() {
@@ -10,6 +14,10 @@ class DiaryApp {
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
         this.calendarManager = new CalendarManager(this);
+        this.entryManager = new EntryManager(this);
+        this.pollManager = new PollManager(this);
+        this.imageManager = new ImageManager(this);
+        this.conversationManager = new ConversationManager(this);
         this.selectedDate = this.formatDateKey(new Date());
         this.likeDislikeManager = null;
         this.entries = {};
@@ -4394,111 +4402,8 @@ class DiaryApp {
     }
 
     // Fetch private conversation between logged-in user and a specific contact user
-    // Optional parameters for pagination:
-    // - limit: number of messages to fetch (default: 20)
-    // - beforeDate: fetch messages older than this date (ISO string)
-    // - beforeId: if beforeDate matches multiple messages, use ID for exact cursor
     async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {
-        if (!this.user) {
-            return [];
-        }
-        const userId = this.user.id;
-        try {
-            // Build query
-            let query = this.supabase
-                .from('private_messages')
-                .select('*')
-                .or(`and(sender_id.eq.${userId},contact_id.eq.${contactUserId}),and(sender_id.eq.${contactUserId},contact_id.eq.${userId})`);
-            
-            // If beforeDate is provided, fetch messages older than that date
-            if (beforeDate) {
-                if (beforeId) {
-                    // Complex cursor: (created_at < beforeDate) OR (created_at = beforeDate AND id < beforeId)
-                    // Supabase doesn't support OR with AND easily, so we'll use two filters
-                    // Instead, we can use lt('created_at', beforeDate) and also handle equal timestamps separately
-                    // For simplicity, we'll use lt('created_at', beforeDate) and then filter out duplicates client-side
-                    query = query.lt('created_at', beforeDate);
-                } else {
-                    query = query.lt('created_at', beforeDate);
-                }
-            }
-            
-            // Fetch messages in descending order (newest first) with limit
-            const { data, error } = await query
-                .order('created_at', { ascending: false })
-                .order('id', { ascending: false })
-                .limit(limit);
-
-            if (error) {
-                console.error('Error fetching private conversation:', error);
-                return [];
-            }
-            
-            // Reverse to chronological order for display
-            const chronologicalData = [...data].reverse();
-            
-            // Get usernames from cached users (excludes current user)
-            const users = await this.fetchUsers();
-            const userMap = new Map(users.map(u => [u.id, u.username]));
-            // Add current user to map for sender username lookup
-            if (this.user && this.user.id) {
-                const currentUsername = this.user.user_metadata?.username || this.user.email || 'Unknown';
-                userMap.set(this.user.id, currentUsername);
-            }
-            
-            // Map private_messages entries to diary_entries-like format for compatibility
-            const mappedData = chronologicalData.map(msg => {
-                // Extract date from created_at (YYYY-MM-DD)
-                const date = new Date(msg.created_at).toISOString().split('T')[0];
-                // Determine if the message is edited
-                const isEdited = msg.edited || false;
-                const editDate = msg.edit_timestamp || null;
-                // Get sender username from user map
-                const senderUsername = userMap.get(msg.sender_id) || null;
-                
-                // For parent entry, we need to fetch its details if exists
-                let parentEntry = null;
-                if (msg.parent_entry_id) {
-                    // Find parent message in the same data array (since we fetched all messages between these users)
-                    const parentMsg = chronologicalData.find(m => m.id === msg.parent_entry_id);
-                    if (parentMsg) {
-                        const parentUsername = userMap.get(parentMsg.sender_id) || null;
-                        parentEntry = {
-                            id: parentMsg.id,
-                            username: parentUsername,
-                            text: this.truncateQuote(parentMsg.message_text) || null,
-                            createdAt: parentMsg.created_at
-                        };
-                    }
-                }
-                
-                return {
-                    id: msg.id,
-                    user_id: msg.sender_id,
-                    username: senderUsername,
-                    text: msg.message_text,
-                    images: msg.images || [],
-                    created_at: msg.created_at,
-                    updated_at: msg.edit_timestamp || msg.created_at,
-                    is_edited: isEdited,
-                    edit_date: editDate,
-                    date: date,
-                    contact_id: msg.contact_id,
-                    parent_entry: parentEntry
-                };
-            });
-            // Process entries using existing helper
-            const processed = mappedData.map(entry => this._processDiaryEntry(entry, null));
-            // Load like/dislike data for these entries
-            const entryIds = processed.map(e => e.id).filter(id => id && id.includes('-'));
-            if (entryIds.length > 0) {
-                await this.loadLikeDislikeDataForEntries(entryIds, processed);
-            }
-            return processed;
-        } catch (err) {
-            console.error('Failed to fetch private conversation:', err);
-            return [];
-        }
+        return this.conversationManager.fetchPrivateConversation(contactUserId, limit, beforeDate, beforeId);
     }
 
     // Helper to load like/dislike data for a list of entries (similar to loadLikeDislikeData but for arbitrary array)
@@ -4524,597 +4429,42 @@ class DiaryApp {
 
     // Load more conversation messages (for lazy loading)
     async loadMoreConversationMessages() {
-        if (!this.currentViewingUserId || this.isLoadingMoreMessages || !this.conversationHasMoreMessages) {
-            return;
-        }
-        
-        const conversationMessagesEl = document.getElementById('conversationMessages');
-        if (!conversationMessagesEl) return;
-        
-        // Show loading indicator at top
-        const loadingIndicator = document.createElement('div');
-        loadingIndicator.className = 'conversation-loading';
-        loadingIndicator.textContent = 'Загрузка более старых сообщений...';
-        conversationMessagesEl.insertBefore(loadingIndicator, conversationMessagesEl.firstChild);
-        
-        this.isLoadingMoreMessages = true;
-        
-        try {
-            // Fetch older messages (before the oldest loaded message)
-            const olderMessages = await this.fetchPrivateConversation(
-                this.currentViewingUserId,
-                20, // limit
-                this.conversationOldestDate, // beforeDate
-                this.conversationOldestId    // beforeId
-            );
-            
-            // Remove loading indicator
-            if (loadingIndicator.parentNode) {
-                loadingIndicator.remove();
-            }
-            
-            if (olderMessages.length === 0) {
-                // No more messages to load
-                this.conversationHasMoreMessages = false;
-                return;
-            }
-            
-            // Filter out any duplicates that might already be in conversationMessages
-            const existingIds = new Set(this.conversationMessages.map(msg => msg.id));
-            const newMessages = olderMessages.filter(msg => !existingIds.has(msg.id));
-            
-            if (newMessages.length === 0) {
-                // All fetched messages are duplicates (should not happen with proper cursor)
-                // Still update cursor to prevent infinite loop
-                if (olderMessages.length > 0) {
-                    const oldestMessage = olderMessages[0];
-                    this.conversationOldestDate = oldestMessage.created_at;
-                    this.conversationOldestId = oldestMessage.id;
-                }
-                return;
-            }
-            
-            // Prepend new messages to conversationMessages array
-            this.conversationMessages = [...newMessages, ...this.conversationMessages];
-            
-            // Update oldest date and id
-            if (newMessages.length > 0) {
-                const oldestMessage = newMessages[0]; // Already in chronological order
-                this.conversationOldestDate = oldestMessage.created_at;
-                this.conversationOldestId = oldestMessage.id;
-            }
-            
-            // If we received fewer messages than the limit, likely no more messages
-            if (olderMessages.length < 20) {
-                this.conversationHasMoreMessages = false;
-            }
-            
-            // Render older messages at the top
-            this.renderConversationMessages(newMessages, conversationMessagesEl, true);
-            
-        } catch (error) {
-            console.error('Failed to load more conversation messages:', error);
-            // Remove loading indicator on error
-            if (loadingIndicator.parentNode) {
-                loadingIndicator.remove();
-            }
-        } finally {
-            this.isLoadingMoreMessages = false;
-        }
+        return this.conversationManager.loadMoreConversationMessages();
     }
 
     // Render users into a given list element
     renderUserList(users, listElement, privateMessagesMap = null) {
-        if (!listElement) return;
-        listElement.innerHTML = '';
-        const dateOpts = { year: 'numeric', month: 'short', day: 'numeric' };
-        users.forEach(u => {
-            const li = document.createElement('li');
-            li.className = 'clickable-user-item';
-            li.dataset.userId = u.id || '';
-            li.dataset.username = u.username || 'Unknown';
-            
-            // Create container for username and preview
-            const container = document.createElement('div');
-            container.className = 'user-item-container';
-            
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'user-name';
-            nameSpan.textContent = u.username;
-            container.appendChild(nameSpan);
-            
-            // Add preview if private messages map is provided
-            if (privateMessagesMap && u.id) {
-                const previewSpan = document.createElement('span');
-                previewSpan.className = 'message-preview';
-                const entry = privateMessagesMap.get(u.id);
-                if (entry && entry.text) {
-                    // Extract first 5 words
-                    const words = entry.text.trim().split(/\s+/);
-                    const preview = words.slice(0, 5).join(' ');
-                    previewSpan.textContent = preview;
-                } else {
-                    previewSpan.textContent = 'Нет сообщений';
-                    previewSpan.classList.add('no-messages');
-                }
-                container.appendChild(previewSpan);
-            }
-            
-            li.appendChild(container);
-            
-            // Add click handler to show user entries or private conversation
-            li.addEventListener('click', () => {
-                if (privateMessagesMap) {
-                    // If we have a private messages map, show private conversation
-                    this.showPrivateConversation(u.id, u.username);
-                } else {
-                    // Otherwise show public entries
-                    this.showUserEntriesModal(u.id, u.username);
-                }
-            });
-            
-            listElement.appendChild(li);
-        });
+        return this.conversationManager.renderUserList(users, listElement, privateMessagesMap);
     }
 
     // Load contacts list (for contacts section)
     async loadContactsList(forceReload = false) {
-        const contactsList = document.getElementById('contactsPeopleList');
-        if (!contactsList) return;
-        
-        // Ensure contacts list section is visible, conversation section hidden
-        const contactsListSection = document.getElementById('contactsListSection');
-        const conversationSection = document.getElementById('conversationSection');
-        
-        // Deny access to contacts list for not authenticated users
-        if (!this.user || this.user.is_anonymous === true) {
-            // Keep contacts list section hidden
-            if (contactsListSection) contactsListSection.classList.add('hidden');
-            if (conversationSection) conversationSection.classList.add('hidden');
-            // Optionally show a message (could be implemented later)
-            return;
-        }
-        
-        if (contactsListSection) contactsListSection.classList.remove('hidden');
-        if (conversationSection) conversationSection.classList.add('hidden');
-        
-        // Reset current viewing contact
-        this.currentViewingUserId = null;
-        this.currentViewingUsername = null;
-        
-        // Only load once per session unless forced
-        if (this.contactsLoaded && !forceReload) {
-            return;
-        }
-
-        const users = await this.fetchUsers();
-        const privateMessagesMap = await this.fetchPrivateMessages();
-        this.renderUserList(users, contactsList, privateMessagesMap);
-        this.contactsLoaded = true;
+        return this.conversationManager.loadContactsList(forceReload);
     }
 
     // Show people modal
     async showPeopleModal() {
-        const users = await this.fetchUsers();
-        const peopleList = document.getElementById('peopleList');
-        this.renderUserList(users, peopleList);
-        this.modalManager.show('people');
+        return this.conversationManager.showPeopleModal();
     }
 
     // Hide people modal
     hidePeopleModal() {
-        this.modalManager.hide('people');
+        return this.conversationManager.hidePeopleModal();
     }
 
     // Show user entries modal
     async showUserEntriesModal(userId, username) {
-        // Store current viewing user
-        this.currentViewingUserId = userId;
-        this.currentViewingUsername = username;
-        
-        // Update modal title and user info
-        const titleElement = document.getElementById('userEntriesTitle');
-        const infoElement = document.getElementById('userEntriesInfo');
-        
-        if (titleElement) {
-            titleElement.textContent = `${this.t('userEntriesTitle') || 'Записи пользователя'}: ${username}`;
-        }
-        
-        if (infoElement) {
-            infoElement.textContent = `${this.t('viewingUserEntries') || 'Просмотр записей пользователя'}: ${username}`;
-        }
-        
-        // Show loading state
-        const loadingElement = document.getElementById('userEntriesLoading');
-        const emptyElement = document.getElementById('userEntriesEmpty');
-        const listElement = document.getElementById('userEntriesList');
-        const loadMoreBtn = document.getElementById('loadMoreEntriesBtn');
-        
-        if (loadingElement) loadingElement.classList.remove('hidden');
-        if (emptyElement) emptyElement.classList.add('hidden');
-        if (listElement) listElement.innerHTML = '';
-        if (loadMoreBtn) loadMoreBtn.classList.add('hidden');
-        
-        // Reset pagination
-        this.userEntriesOffset = 0;
-        this.userEntriesHasMore = true;
-        
-        try {
-            // Fetch user entries
-            const entries = await this.getUserEntries(userId, username, 20, 0);
-            
-            // Hide loading
-            if (loadingElement) loadingElement.classList.add('hidden');
-            
-            if (!entries || entries.length === 0) {
-                // Show empty state
-                if (emptyElement) emptyElement.classList.remove('hidden');
-                return;
-            }
-
-            // Render entries
-            this.renderUserEntries(entries, listElement);
-            
-            // Show load more button if there might be more entries
-            if (entries.length >= 20 && loadMoreBtn) {
-                loadMoreBtn.classList.remove('hidden');
-                this.userEntriesHasMore = true;
-            } else {
-                this.userEntriesHasMore = false;
-            }
-            
-            // Show the modal
-            this.modalManager.show('userEntries');
-            
-        } catch (error) {
-            console.error('Failed to load user entries:', error);
-            if (loadingElement) loadingElement.classList.add('hidden');
-            if (emptyElement) {
-                emptyElement.textContent = this.t('loadError') || 'Ошибка загрузки';
-                emptyElement.classList.remove('hidden');
-            }
-        }
+        return this.conversationManager.showUserEntriesModal(userId, username);
     }
 
     // Show private conversation in contacts tab (not modal)
     async showPrivateConversation(contactUserId, contactUsername) {
-        // Store current viewing contact
-        this.currentViewingUserId = contactUserId;
-        this.currentViewingUsername = contactUsername;
-        
-        // Reset conversation state
-        this.conversationMessages = [];
-        this.conversationOldestDate = null;
-        this.conversationOldestId = null;
-        this.isLoadingMoreMessages = false;
-        this.conversationHasMoreMessages = true;
-        
-        // Get DOM elements
-        const contactsListSection = document.getElementById('contactsListSection');
-        const conversationSection = document.getElementById('conversationSection');
-        const conversationContactName = document.getElementById('conversationContactName');
-        const conversationMessages = document.getElementById('conversationMessages');
-        const conversationInput = document.getElementById('conversationInput');
-        const conversationSendBtn = document.getElementById('conversationSendBtn');
-        
-        // Remove previous scroll handler if exists
-        if (this.conversationScrollHandler && conversationMessages) {
-            conversationMessages.removeEventListener('scroll', this.conversationScrollHandler);
-            this.conversationScrollHandler = null;
-        }
-        
-        const setupConversationSendHandlers = () => {
-            if (!conversationSendBtn || !conversationInput || !conversationSendBtn.parentNode || !conversationInput.parentNode) return;
-
-            const newSendBtn = conversationSendBtn.cloneNode(true);
-            conversationSendBtn.parentNode.replaceChild(newSendBtn, conversationSendBtn);
-            const newInput = conversationInput.cloneNode(true);
-            conversationInput.parentNode.replaceChild(newInput, conversationInput);
-            // Also clone the image button if it exists
-            const conversationImageBtn = document.getElementById('conversationImageBtn');
-            if (conversationImageBtn && conversationImageBtn.parentNode) {
-                const newImageBtn = conversationImageBtn.cloneNode(true);
-                conversationImageBtn.parentNode.replaceChild(newImageBtn, conversationImageBtn);
-            }
-
-            const freshSendBtn = document.getElementById('conversationSendBtn');
-            const freshInput = document.getElementById('conversationInput');
-            const freshImageBtn = document.getElementById('conversationImageBtn');
-            if (!freshSendBtn || !freshInput) return;
-
-            freshInput.addEventListener('input', function() {
-                this.style.height = 'auto';
-                this.style.height = (this.scrollHeight) + 'px';
-            });
-
-            const sendMessage = async () => {
-                const text = freshInput.value.trim();
-                if (!text || !this.user) return;
-
-                freshInput.disabled = true;
-                freshSendBtn.disabled = true;
-                if (freshImageBtn) freshImageBtn.disabled = true;
-
-                try {
-                    await this.saveConversationMessage(contactUserId, text);
-                    freshInput.value = '';
-                    freshInput.style.height = 'auto';
-                } catch (error) {
-                    console.error('Failed to send message:', error);
-                    this.showToast(this.t('errorSavingEntry'));
-                } finally {
-                    freshInput.disabled = false;
-                    freshSendBtn.disabled = false;
-                    if (freshImageBtn) freshImageBtn.disabled = false;
-                    freshInput.focus();
-                }
-            };
-
-            freshSendBtn.addEventListener('click', sendMessage.bind(this));
-            freshInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage.call(this);
-                }
-            });
-
-            // Add event listener for image button
-            if (freshImageBtn) {
-                freshImageBtn.addEventListener('click', () => {
-                    this.handlePrivateMessageImageUpload(contactUserId);
-                });
-            }
-
-            freshInput.focus();
-        };
-        
-        if (contactsListSection) contactsListSection.classList.add('hidden');
-        if (conversationSection) conversationSection.classList.remove('hidden');
-        if (conversationContactName) conversationContactName.textContent = contactUsername;
-        
-        // Clear previous messages
-        if (conversationMessages) conversationMessages.innerHTML = '';
-        
-        // Show loading state
-        conversationMessages.innerHTML = '<div class="conversation-empty">Загрузка сообщений...</div>';
-        
-        try {
-            // Fetch private conversation (last 20 messages)
-            const entries = await this.fetchPrivateConversation(contactUserId, 20);
-            
-            // Clear loading
-            conversationMessages.innerHTML = '';
-            
-            if (!entries || entries.length === 0) {
-                conversationMessages.innerHTML = '<div class="conversation-empty">Нет сообщений. Начните диалог!</div>';
-                // Focus input for new message
-                if (conversationInput) {
-                    conversationInput.focus();
-                }
-                setupConversationSendHandlers();
-                return;
-            }
-            
-            // Store loaded messages and oldest date/id
-            this.conversationMessages = entries;
-            if (entries.length > 0) {
-                const oldestMessage = entries[0]; // Messages are in chronological order
-                this.conversationOldestDate = oldestMessage.created_at;
-                this.conversationOldestId = oldestMessage.id;
-            }
-            
-            // Render conversation messages
-            this.renderConversationMessages(entries, conversationMessages);
-            
-            // Scroll to bottom
-            setTimeout(() => {
-                conversationMessages.scrollTop = conversationMessages.scrollHeight;
-            }, 100);
-            
-            // Add scroll event listener for lazy loading
-            this.conversationScrollHandler = () => {
-                // Load more messages when scrolled near the top
-                if (conversationMessages.scrollTop < 100 && !this.isLoadingMoreMessages && this.conversationHasMoreMessages) {
-                    this.loadMoreConversationMessages();
-                }
-            };
-            conversationMessages.addEventListener('scroll', this.conversationScrollHandler);
-            
-            // Attach send and image button handlers after messages are rendered
-            setupConversationSendHandlers();
-        } catch (error) {
-            console.error('Failed to load private conversation:', error);
-            conversationMessages.innerHTML = '<div class="conversation-empty">Ошибка загрузки сообщений</div>';
-            setupConversationSendHandlers();
-        }
-        
-        // Setup back button using event delegation on conversation section
-        const conversationSectionEl = document.getElementById('conversationSection');
-        if (conversationSectionEl) {
-            
-            // Remove any previous delegation handler
-            if (this._conversationDelegationHandler) {
-                conversationSectionEl.removeEventListener('click', this._conversationDelegationHandler, true);
-            }
-            
-            // Create new delegation handler
-            this._conversationDelegationHandler = (e) => {
-                const backBtn = e.target.closest('#conversationBackBtn');
-                if (backBtn) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    this._handleConversationBack();
-                }
-            };
-            
-            // Add event listener with capture phase to ensure we get the event first
-            conversationSectionEl.addEventListener('click', this._conversationDelegationHandler, true);
-        }
-        
-        // Setup browser/device back button handler using History API
-        // Remove any previous popstate handler for conversation
-        if (this._conversationPopStateHandler) {
-            window.removeEventListener('popstate', this._conversationPopStateHandler);
-        }
-        
-        // Create new popstate handler for conversation
-        this._conversationPopStateHandler = () => {
-            const conversationSection = document.getElementById('conversationSection');
-            if (conversationSection && !conversationSection.classList.contains('hidden')) {
-                this._handleConversationBack();
-                history.pushState({ view: 'contacts' }, '', location.href);
-            }
-        };
-        
-        // Add popstate listener for browser/device back button
-        window.addEventListener('popstate', this._conversationPopStateHandler);
-        
-        // Push state to history so back button will trigger popstate
-        history.pushState({ view: 'conversation', contactUserId, contactUsername }, '', location.href);
-        
-        // Also set up direct button handler as backup
-        const conversationBackBtn = document.getElementById('conversationBackBtn');
-        if (conversationBackBtn) {
-            conversationBackBtn.onclick = (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this._handleConversationBack();
-                return false;
-            };
-            
-            // Ensure button is clickable
-            conversationBackBtn.style.pointerEvents = 'auto';
-            conversationBackBtn.style.cursor = 'pointer';
-        }
-
-        // Make sure buttons are initialized with fresh handlers
-        setupConversationSendHandlers();
+        return this.conversationManager.showPrivateConversation(contactUserId, contactUsername);
     }
 
     // Render conversation messages
-    // prepend: if true, messages are inserted at the beginning; otherwise appended at the end
     renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
-        if (!container) return;
-        
-        // If replaceAll is true, clear the entire container before rendering
-        if (replaceAll) {
-            container.innerHTML = '';
-        }
-        
-        // Create document fragment for better performance
-        const fragment = document.createDocumentFragment();
-        
-        const existingBoundaryDateKey = (() => {
-            if (!container || !container.children || container.children.length === 0) {
-                return null;
-            }
-            if (prepend) {
-                for (let i = 0; i < container.children.length; i++) {
-                    const child = container.children[i];
-                    if (child.dataset.date) {
-                        return child.dataset.date;
-                    }
-                }
-            } else {
-                for (let i = container.children.length - 1; i >= 0; i--) {
-                    const child = container.children[i];
-                    if (child.dataset.date) {
-                        return child.dataset.date;
-                    }
-                }
-            }
-            return null;
-        })();
-        
-        let lastDateKey = existingBoundaryDateKey;
-        
-        entries.forEach(entry => {
-            // Extract date key (YYYY-MM-DD) from createdAt
-            const messageDate = new Date(entry.createdAt);
-            const dateKey = this.formatDateKey(messageDate);
-            
-            // If date changed, add a date header
-            if (dateKey !== lastDateKey) {
-                const dateHeader = document.createElement('div');
-                dateHeader.className = 'conversation-date-header';
-                dateHeader.dataset.date = dateKey; // Store date for reference
-                // Format date for display
-                dateHeader.textContent = this.formatDate(dateKey);
-                fragment.appendChild(dateHeader);
-                lastDateKey = dateKey;
-            }
-            
-            const messageDiv = document.createElement('div');
-            const isSent = entry.user_id === this.user?.id;
-            messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
-            messageDiv.dataset.date = dateKey; // Store date for later reference
-            messageDiv.dataset.entryId = entry.id; // Store entry ID for actions
-            
-            // Long press and right click handlers for private message actions
-            let longPressTimer;
-            messageDiv.addEventListener('touchstart', (e) => {
-                longPressTimer = setTimeout(() => {
-                    e.preventDefault();
-                    this.showPrivateMessageActionsModal(entry.id, dateKey);
-                }, 600);
-            });
-            
-            messageDiv.addEventListener('touchend', () => {
-                clearTimeout(longPressTimer);
-            });
-            
-            messageDiv.addEventListener('touchmove', () => {
-                clearTimeout(longPressTimer);
-            });
-            
-            messageDiv.addEventListener('contextmenu', (e) => {
-                e.preventDefault();
-                this.showPrivateMessageActionsModal(entry.id, dateKey);
-            });
-            
-            const authorSpan = document.createElement('div');
-            authorSpan.className = 'conversation-message-author';
-            authorSpan.textContent = entry.username || 'Unknown';
-            
-            const textSpan = document.createElement('div');
-            textSpan.className = 'conversation-message-text';
-            
-            // If there's text, show it
-            if (entry.text && entry.text.trim()) {
-                textSpan.textContent = entry.text;
-            }
-            
-            // If there are images, add them
-            if (entry.images && entry.images.length > 0) {
-                entry.images.forEach(imgUrl => {
-                    const imgWrapper = document.createElement('div');
-                    imgWrapper.className = 'conversation-image-wrapper';
-                    const img = document.createElement('img');
-                    img.src = imgUrl;
-                    img.className = 'conversation-image-thumbnail';
-                    img.loading = 'lazy';
-                    img.addEventListener('click', () => this.showImageModal(imgUrl));
-                    imgWrapper.appendChild(img);
-                    textSpan.appendChild(imgWrapper);
-                });
-            }
-            
-            const timeSpan = document.createElement('div');
-            timeSpan.className = 'conversation-message-time';
-            timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-            
-            // messageDiv.appendChild(authorSpan);
-            messageDiv.appendChild(textSpan);
-            messageDiv.appendChild(timeSpan);
-            
-            fragment.appendChild(messageDiv);
-        });
-        
-        if (prepend && container.firstChild) {
-            container.insertBefore(fragment, container.firstChild);
-        } else {
-            container.appendChild(fragment);
-        }
+        return this.conversationManager.renderConversationMessages(entries, container, prepend, replaceAll);
     }
 
     // Save conversation message (similar to saveEntry but with contact_id)
@@ -5206,42 +4556,7 @@ class DiaryApp {
 
     // Render user entries to the list
     renderUserEntries(entries, listElement) {
-        if (!listElement) return;
-        
-        entries.forEach(entry => {
-            let element;
-            if (entry.type === 'entry') {
-                element = this.createEntryElementModal(entry, entry.date);
-            } else if (entry.type === 'poll') {
-                element = this.createPollElement(entry, entry.date);
-            } else {
-                return;
-            }
-            
-            listElement.appendChild(element);
-        });
-
-        // Load images for entries that have them
-        entries.forEach(entry => {
-            if (entry.images && entry.images.length > 0) {
-                this.loadEntryImages(entry.id, entry.images);
-            }
-        });
-        
-        // Update like/dislike counts for diary entries
-        const diaryEntryIds = entries
-            .filter(e => e.type === 'entry')
-            .map(e => e.id);
-            
-        if (diaryEntryIds.length > 0) {
-            this.refreshLikeDislikeCounts(diaryEntryIds);
-        }
-        
-        // Update poll countdowns
-        const polls = entries.filter(e => e.type === 'poll');
-        if (polls.length > 0) {
-            this.updatePollCountdowns(polls);
-        }
+        return this.conversationManager.renderUserEntries(entries, listElement);
     }
 
     createEntryElementModal(entry, date) {

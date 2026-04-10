@@ -1,0 +1,425 @@
+export class ImageManager {
+    constructor(app) {
+        this.app = app;
+    }
+
+    handleImageUpload() {
+        const app = this.app;
+        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (isMobile) {
+            app.showMobileOptions();
+        } else {
+            app.fileInput.click();
+        }
+    }
+
+    handlePrivateMessageImageUpload(contactUserId) {
+        const app = this.app;
+        app.currentPrivateMessageContactId = contactUserId;
+        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (isMobile) {
+            app.showMobileOptions();
+        } else {
+            app.fileInput.click();
+        }
+    }
+
+    showMobileOptions() {
+        this.app.mobileImageOptions.classList.add('show');
+    }
+
+    hideMobileOptions() {
+        this.app.mobileImageOptions.classList.remove('show');
+    }
+
+    async processImageFile(file) {
+        const app = this.app;
+        if (!file) return;
+        if (!app.currentEntryDate) app.currentEntryDate = app.selectedDate;
+        if (!app.currentEntryDate) app.currentEntryDate = app.formatDateKey(new Date());
+        this.hideMobileOptions();
+
+        const entryDate = app.currentEntryDate;
+        const entry = app.currentEntryId && app.entries[entryDate]
+            ? app.entries[entryDate].find(e => e.id === app.currentEntryId)
+            : null;
+
+        if (file.size > 15 * 1024 * 1024) {
+            alert(app.t('imageTooLarge'));
+            return;
+        }
+
+        try {
+            const compressedBlob = await app.compressImage(file, 1920, 1920);
+            const imageUrl = await app.saveImage(compressedBlob);
+
+            if (app.currentPrivateMessageContactId) {
+                await this.attachImageToPrivateMessage(imageUrl, app.currentPrivateMessageContactId);
+                app.currentPrivateMessageContactId = null;
+            } else if (entry && entry.type === 'poll') {
+                await this.attachImageToPoll(imageUrl, entry);
+            } else {
+                await this.attachImageToEntry(imageUrl);
+            }
+
+            app.fileInput.value = '';
+            app.cameraInput.value = '';
+        } catch (error) {
+            console.error('Error processing image:', error);
+            alert(app.t('alertImageProcessingFailed'));
+        }
+    }
+
+    async attachImageToPoll(imageUrl, poll) {
+        const app = this.app;
+        if (!poll.images) poll.images = [];
+        poll.images.push(imageUrl);
+        await app.supabase
+            .from('polls')
+            .update({ images: poll.images })
+            .eq('id', poll.id);
+
+        const targetDate = app.currentEntryDate || poll.date || app.selectedDate;
+        app.loadEntriesForMonth(app.currentDate.getFullYear(), app.currentDate.getMonth(), true);
+        app.renderEntries(targetDate);
+        app.renderCalendar();
+        app.currentEntryDate = null;
+    }
+
+    async attachImageToPrivateMessage(imageUrl, contactUserId) {
+        const app = this.app;
+        if (!app.user || !contactUserId) return;
+
+        const payload = {
+            sender_id: app.user.id,
+            contact_id: contactUserId,
+            message_text: '',
+            images: [imageUrl],
+            created_at: new Date().toISOString(),
+            read: false,
+            edited: false
+        };
+
+        try {
+            const { data, error } = await app.supabase
+                .from('private_messages')
+                .insert(payload)
+                .select()
+                .single();
+            if (error) throw error;
+
+            const conversationContainer = document.getElementById('conversationMessages');
+            if (conversationContainer) {
+                const senderUsername = app.user.user_metadata?.username || null;
+                const tempEntry = {
+                    id: data.id,
+                    user_id: data.sender_id,
+                    username: senderUsername,
+                    text: data.message_text,
+                    images: data.images,
+                    createdAt: data.created_at,
+                    type: 'entry',
+                    contact_id: contactUserId
+                };
+
+                if (!Array.isArray(app.conversationMessages)) {
+                    app.conversationMessages = [];
+                }
+                app.conversationMessages.push(tempEntry);
+                app.renderConversationMessages([tempEntry], conversationContainer);
+                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+            }
+
+            await app.sendPushNotification('private_message', data.id, app.t('entryContainsImages'));
+        } catch (error) {
+            console.error('Error attaching image to private message:', error);
+            alert(app.t('alertImageProcessingFailed'));
+        }
+    }
+
+    async attachImageToEntry(imageUrl) {
+        const app = this.app;
+        const targetDate = app.currentEntryDate || app.selectedDate;
+        let entryRef;
+
+        if (app.currentEntryId) {
+            if (!app.entries[targetDate]) app.entries[targetDate] = [];
+            const entry = app.entries[targetDate].find(e => e.id === app.currentEntryId);
+            if (entry) {
+                if (!entry.images) entry.images = [];
+                entry.images.push(imageUrl);
+                entryRef = entry;
+            }
+            app.currentEntryId = null;
+        } else {
+            if (!app.entries[targetDate]) app.entries[targetDate] = [];
+            let existingEmptyEntry = app.entries[targetDate].find(e =>
+                e.type === 'entry' && (!e.text || e.text.trim() === '') && (!e.images || e.images.length === 0)
+            );
+            if (existingEmptyEntry) {
+                if (!existingEmptyEntry.images) existingEmptyEntry.images = [];
+                existingEmptyEntry.images.push(imageUrl);
+                entryRef = existingEmptyEntry;
+            } else {
+                const newEntry = {
+                    id: Date.now().toString(),
+                    user_id: app.user.id,
+                    username: app.user.user_metadata?.username || null,
+                    text: '',
+                    images: [imageUrl],
+                    type: 'entry',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                app.entries[targetDate].push(newEntry);
+                entryRef = newEntry;
+            }
+        }
+
+        await app.saveEntries();
+        app.renderEntries(targetDate);
+        app.renderCalendar();
+
+        if (entryRef && entryRef.id) {
+            await app.sendPushNotification('image', entryRef.id, app.t('entryContainsImages'));
+        }
+
+        app.currentEntryDate = null;
+    }
+
+    createEntryForImageUpload() {
+        const app = this.app;
+        if (app.currentEntryId) return;
+        if (!app.selectedDate) app.selectedDate = app.formatDateKey(new Date());
+        app.currentEntryDate = app.selectedDate;
+        if (!app.entries[app.selectedDate]) app.entries[app.selectedDate] = [];
+
+        let existingEmptyEntry = app.entries[app.selectedDate].find(e =>
+            e.type === 'entry' && (!e.text || e.text.trim() === '') && (!e.images || e.images.length === 0)
+        );
+
+        if (!existingEmptyEntry) {
+            const newEntry = {
+                id: Date.now().toString(),
+                user_id: app.user.id,
+                username: app.user.user_metadata?.username || null,
+                text: '',
+                images: [],
+                type: 'entry',
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+            app.entries[app.selectedDate].push(newEntry);
+            app.currentEntryId = newEntry.id;
+        } else {
+            app.currentEntryId = existingEmptyEntry.id;
+        }
+    }
+
+    async showImageModal(imageUrl) {
+        const app = this.app;
+        app.modalImage.src = imageUrl;
+        app.addModalCloseHandlers();
+        app.modalManager.show('image');
+    }
+
+    closeImageModal() {
+        const app = this.app;
+        app.modalManager.hide('image');
+    }
+
+    addModalCloseHandlers() {
+        const app = this.app;
+        app.handleEscKey = (e) => {
+            if (e.key === 'Escape') app.closeImageModal();
+        };
+        app.handlePopState = () => {
+            if (app.imageModal.classList.contains('show')) {
+                app.closeImageModal();
+                history.pushState(null, '', location.href);
+            }
+        };
+        document.addEventListener('keydown', app.handleEscKey);
+        window.addEventListener('popstate', app.handlePopState);
+        history.pushState(null, '', location.href);
+    }
+
+    removeModalCloseHandlers() {
+        const app = this.app;
+        if (app.handleEscKey) {
+            document.removeEventListener('keydown', app.handleEscKey);
+            app.handleEscKey = null;
+        }
+        if (app.handlePopState) {
+            window.removeEventListener('popstate', app.handlePopState);
+            app.handlePopState = null;
+        }
+    }
+
+    async loadEntryImages(entryId, imageUrls) {
+        const app = this.app;
+        const container = document.getElementById(`images-${entryId}`);
+        if (!container) return;
+
+        for (const imageUrl of imageUrls) {
+            const img = document.createElement('img');
+            img.className = 'image-thumbnail';
+            img.dataset.src = imageUrl;
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            img.alt = app.t('image') || 'image';
+            img.onclick = () => app.showImageModal(imageUrl);
+            this.addImageDeleteHandlers(img, imageUrl, entryId);
+            container.appendChild(img);
+
+            if (!app._imgObserver && 'IntersectionObserver' in window) {
+                app._imgObserver = new IntersectionObserver((entries, obs) => {
+                    entries.forEach(en => {
+                        if (en.isIntersecting) {
+                            const i = en.target;
+                            if (i.dataset && i.dataset.src) {
+                                i.src = i.dataset.src;
+                                i.removeAttribute('data-src');
+                                obs.unobserve(i);
+                            }
+                        }
+                    });
+                }, { rootMargin: '200px' });
+            }
+
+            if (app._imgObserver) {
+                app._imgObserver.observe(img);
+            } else {
+                img.src = imageUrl;
+            }
+        }
+    }
+
+    addImageDeleteHandlers(img, imageUrl, entryId) {
+        const app = this.app;
+        const entry = app.entries[app.selectedDate]?.find(e => e.id === entryId);
+        const isOwnEntry = app.user && entry && entry.user_id === app.user.id;
+
+        let longPressTimer;
+        img.addEventListener('touchstart', (e) => {
+            longPressTimer = setTimeout(() => {
+                e.preventDefault();
+                app.showImageActionsModal(imageUrl, entryId);
+            }, 600);
+        });
+        img.addEventListener('touchend', () => clearTimeout(longPressTimer));
+        img.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+        img.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            app.showImageActionsModal(imageUrl, entryId);
+        });
+        img.oncontextmenu = () => false;
+    }
+
+    showImageContextMenu(e, imageUrl, entryId) {
+        const app = this.app;
+        app.currentImageUrl = imageUrl;
+        app.currentImageEntryId = entryId;
+        const menu = app.imageContextMenu;
+        menu.style.left = `${e.pageX}px`;
+        menu.style.top = `${e.pageY}px`;
+        menu.classList.add('show');
+        e.stopPropagation();
+    }
+
+    hideImageContextMenu() {
+        this.app.imageContextMenu.classList.remove('show');
+    }
+
+    showImageActionsModal(imageUrl, entryId) {
+        const app = this.app;
+        app.currentImageUrl = imageUrl;
+        app.currentImageEntryId = entryId;
+        const entry = app.entries[app.selectedDate]?.find(e => e.id === entryId);
+        const isOwnEntry = app.user && entry && entry.user_id === app.user.id;
+        document.getElementById('deleteImageModalBtn').style.display = isOwnEntry ? 'block' : 'none';
+        app.modalManager.show('imageActions');
+    }
+
+    hideImageActionsModal() {
+        this.app.modalManager.hide('imageActions');
+    }
+
+    async shareImage(dateStr, entry) {
+        const app = this.app;
+        if (!app.currentImageUrl) return;
+        this.hideImageContextMenu();
+        this.hideImageActionsModal();
+        const readableDate = app.formatDate(dateStr);
+        const entryUrl = `${APP_URL}/?date=${dateStr}&entryId=${entry.id}`;
+        const shareData = {
+            title: `${app.t('appTitle')} • ${readableDate}`,
+            text: `${app.t('sharedImages')} ${app.t('appTitle')}. ${app.t('lookOnSite')}:\n\n${entryUrl}\n\n`
+        };
+
+        if (navigator.canShare && navigator.canShare(shareData)) {
+            try {
+                await navigator.share(shareData);
+            } catch (err) {
+                console.error('Share failed:', err.message);
+            }
+        } else {
+            console.log('File sharing not supported in this browser/OS combination.');
+        }
+    }
+
+    confirmImageDelete() {
+        const app = this.app;
+        if (!app.currentImageUrl) return;
+        this.hideImageContextMenu();
+        this.hideImageActionsModal();
+        if (confirm(app.t('deleteImageConfirm'))) {
+            app.deleteImage(app.currentImageUrl, app.currentImageEntryId);
+        }
+    }
+
+    async deleteImageFromStorage(imageUrl) {
+        const app = this.app;
+        const urlParts = imageUrl.split('/object/public/diary-images/');
+        if (urlParts.length > 1) {
+            const filePath = decodeURIComponent(urlParts[1]);
+            await app.supabase.storage.from('diary-images').remove([filePath]);
+        }
+    }
+
+    async deleteAllUserImages() {
+        const app = this.app;
+        const { data: files } = await app.supabase.storage.from('diary-images').list(app.user.id);
+        if (files && files.length > 0) {
+            const filePaths = files.map(file => `${app.user.id}/${file.name}`);
+            await app.supabase.storage.from('diary-images').remove(filePaths);
+        }
+    }
+
+    async deleteImage(imageUrl, entryId) {
+        const app = this.app;
+        await this.deleteImageFromStorage(imageUrl);
+        const entry = app.entries[app.selectedDate].find(e => e.id === entryId);
+        const table = entry.type === 'poll' ? 'polls' : 'diary_entries';
+
+        if (entry && entry.images) {
+            entry.images = entry.images.filter(img => img !== imageUrl);
+            if (entry.images.length === 0) delete entry.images;
+            await app.supabase.from(table)
+                .update({ images: entry.images || [], updated_at: new Date().toISOString() })
+                .eq('id', entryId);
+
+            if ((!entry.text || entry.text.trim() === '') && !entry.images && entry.type !== 'poll') {
+                await app.supabase.from('diary_entries').delete().eq('id', entryId);
+                app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== entryId);
+                if (app.entries[app.selectedDate].length === 0) {
+                    delete app.entries[app.selectedDate];
+                }
+            }
+        }
+
+        app.loadEntriesForMonth(app.currentDate.getFullYear(), app.currentDate.getMonth(), true);
+        app.renderEntries(app.selectedDate);
+        app.renderCalendar();
+    }
+}
