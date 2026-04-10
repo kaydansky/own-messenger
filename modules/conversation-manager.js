@@ -288,8 +288,18 @@ export class ConversationManager {
         const setupConversationSendHandlers = () => {
             const freshSendBtn = document.getElementById('conversationSendBtn');
             const freshInput = document.getElementById('conversationInput');
-            const freshImageBtn = document.getElementById('conversationImageBtn');
+            let freshImageBtn = document.getElementById('conversationImageBtn');
             if (!freshSendBtn || !freshInput) return;
+
+            // If image button exists, clone it to remove any existing event listeners
+            if (freshImageBtn) {
+                const clonedBtn = freshImageBtn.cloneNode(true);
+                freshImageBtn.parentNode.replaceChild(clonedBtn, freshImageBtn);
+                freshImageBtn = clonedBtn; // update reference to the new button
+                const imageClickListener = () => app.handlePrivateMessageImageUpload(contactUserId);
+                freshImageBtn.addEventListener('click', imageClickListener);
+                freshImageBtn._imageClickListener = imageClickListener;
+            }
 
             freshInput.addEventListener('input', function() {
                 this.style.height = 'auto';
@@ -324,9 +334,6 @@ export class ConversationManager {
                     sendMessage();
                 }
             };
-            if (freshImageBtn) {
-                freshImageBtn.addEventListener('click', () => app.handlePrivateMessageImageUpload(contactUserId));
-            }
             freshInput.focus();
         };
 
