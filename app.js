@@ -1,141 +1,6 @@
-// Modal manager to handle show/hide for all modals consistently
-class ModalManager {
-    constructor() {
-        this.modals = new Map();
-    }
-
-    // Register a modal with optional setup and cleanup callbacks
-    register(name, elementId, setupFn = null, cleanupFn = null) {
-        this.modals.set(name, { elementId, setupFn, cleanupFn });
-    }
-
-    // Show a modal, optionally executing setup callback
-    show(name) {
-        const modal = this.modals.get(name);
-        if (!modal) {
-            console.warn(`Modal "${name}" not registered`);
-            return;
-        }
-        const element = document.getElementById(modal.elementId);
-        if (element) {
-            element.classList.add('show');
-            if (modal.setupFn) modal.setupFn();
-        }
-    }
-
-    // Hide a modal, optionally executing cleanup callback
-    hide(name) {
-        const modal = this.modals.get(name);
-        if (!modal) {
-            console.warn(`Modal "${name}" not registered`);
-            return;
-        }
-        const element = document.getElementById(modal.elementId);
-        if (element) {
-            element.classList.remove('show');
-            if (modal.cleanupFn) modal.cleanupFn();
-        }
-    }
-
-    // Toggle modal visibility
-    toggle(name) {
-        const modal = this.modals.get(name);
-        if (!modal) return;
-        const element = document.getElementById(modal.elementId);
-        if (element) {
-            element.classList.toggle('show');
-            if (element.classList.contains('show') && modal.setupFn) {
-                modal.setupFn();
-            } else if (!element.classList.contains('show') && modal.cleanupFn) {
-                modal.cleanupFn();
-            }
-        }
-    }
-
-    // Check if modal is visible
-    isVisible(name) {
-        const modal = this.modals.get(name);
-        if (!modal) return false;
-        const element = document.getElementById(modal.elementId);
-        return element ? element.classList.contains('show') : false;
-    }
-}
-
-class LikeDislikeManager {
-    constructor(supabaseClient) {
-        this.supabase = supabaseClient;
-    }
-
-    async vote(entryId, isLike) {
-        const { data: { session } } = await this.supabase.auth.getSession();
-        if (!session) {
-            throw new Error('Authorization required');
-        }
-
-        const { error } = await this.supabase
-            .from('likes_dislikes')
-            .upsert({
-                entry_id: entryId,
-                user_id: session.user.id,
-                is_like: isLike
-            }, {
-                onConflict: 'entry_id, user_id'
-            });
-
-        if (error) throw error;
-    }
-
-    async removeVote(entryId) {
-        const { data: { session } } = await this.supabase.auth.getSession();
-        if (!session) return;
-
-        const { error } = await this.supabase
-            .from('likes_dislikes')
-            .delete()
-            .match({ entry_id: entryId, user_id: session.user.id });
-
-        if (error) console.error('Error removing vote:', error);
-    }
-
-    async getCounts(entryIds) {
-        if (!entryIds || !entryIds.length) return [];
-
-        const { data, error } = await this.supabase
-            .rpc('get_like_dislike_counts', { entry_ids: entryIds });
-
-        if (error) {
-            console.error('Error fetching counters:', error);
-            return [];
-        }
-
-        return data || [];
-    }
-
-    async getUserStatus(entryIds) {
-        const { data: { session } } = await this.supabase.auth.getSession();
-        if (!session || !entryIds || !entryIds.length) return [];
-
-        const { data, error } = await this.supabase
-            .rpc('get_user_like_dislike_status', { entry_ids: entryIds });
-
-        if (error) {
-            console.error('Error fetching user status:', error);
-            return [];
-        }
-
-        return data || [];
-    }
-
-    async toggleVote(entryId, currentStatus, isLike) {
-        if (currentStatus === isLike) {
-            await this.removeVote(entryId);
-            return null;
-        }
-
-        await this.vote(entryId, isLike);
-        return isLike;
-    }
-}
+import { ModalManager } from './modules/modal-manager.js';
+import { EventRegistry } from './modules/event-registry.js';
+import { LikeDislikeManager } from './modules/like-dislike-manager.js';
 
 class DiaryApp {
     constructor() {
@@ -143,6 +8,7 @@ class DiaryApp {
         this.currentDate = new Date();
         this.selectedDate = this.formatDateKey(new Date());
         this.modalManager = new ModalManager();
+        this.eventRegistry = new EventRegistry();
         this.likeDislikeManager = null;
         this.entries = {};
         this.editingEntryId = null;
@@ -200,10 +66,12 @@ class DiaryApp {
                 .then(console.log('Service worker registered'))
                 .catch(err => console.error('Service worker registration failed:', err));
 
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
+            const controllerChangeHandler = () => {
                 // New SW is controlling the page; reload once to use fresh files
                 window.location.reload();
-            });
+            };
+            this.eventRegistry.add(navigator.serviceWorker, 'controllerchange', controllerChangeHandler);
+            this.eventRegistry.add(window, 'beforeunload', () => this.eventRegistry.clear());
         }
     }
 
