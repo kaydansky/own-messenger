@@ -22,7 +22,8 @@
     --selected-bg: #e6a0a0;
     --add-btn-bg: #76a982;
     --add-btn-hover: #3f824e;
-    --save-btn-bg: #76a982;
+    --bg-msg-sent: #6d9576;
+    --save-btn-bg: #b1c8b6;
     --save-btn-hover: #3f824e;
     --clear-btn-bg: #6c757d;
     --clear-btn-hover: #5a6268;
@@ -52,6 +53,7 @@
     --selected-bg: #a77878;
     --add-btn-bg: #5a7466;
     --add-btn-hover: #43705a;
+    --bg-msg-sent: #3b5541;
     --save-btn-bg: #5a7466;
     --save-btn-hover: #43705a;
     --clear-btn-bg: #718096;
@@ -85,6 +87,7 @@
         --add-btn-hover: #43705a;
         --save-btn-bg: #5a7466;
         --save-btn-hover: #43705a;
+        --bg-msg-sent: #3b5541;
         --clear-btn-bg: #718096;
         --clear-btn-hover: #4a5568;
         --share-btn-color: #5ab581;
@@ -189,22 +192,24 @@ body {
     color: white;
 }
 
-/* Main Tabs */
+/* Main Tabs - Notepad/Browser Style */
 .main-tabs {
-    margin-bottom: 30px;
+    margin-bottom: 10px;
+    position: relative;
 }
 
 .main-tabs-nav {
     display: flex;
-    border-radius: 8px;
-    overflow: hidden;
-    border: 1px solid var(--border-color);
-    margin-bottom: 20px;
+    gap: 4px;
+    margin-bottom: 0;
+    padding: 0 4px;
+    position: relative;
+    z-index: 2;
 }
 
 .main-tab {
     flex: 1;
-    padding: 12px;
+    padding: 14px 12px 12px;
     border: none;
     background: var(--day-bg);
     color: var(--text-color);
@@ -213,15 +218,41 @@ body {
     font-size: 1rem;
     font-weight: 500;
     text-align: center;
+    border-radius: 12px 12px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    position: relative;
+    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.05);
+    margin-top: 4px;
+}
+
+.main-tab:not(.active):hover {
+    background: var(--day-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 -4px 8px rgba(0, 0, 0, 0.1);
 }
 
 .main-tab.active {
-    background: var(--add-btn-bg);
-    color: white;
+    background: var(--container-bg);
+    color: var(--text-color);
+    font-weight: 600;
+    margin-top: 0;
+    padding-top: 16px;
+    box-shadow: 0 -4px 8px rgba(0, 0, 0, 0.1);
+    border-bottom: 1px solid var(--container-bg);
+    z-index: 3;
+    transform: translateY(0);
 }
 
 .main-tabs-content {
     position: relative;
+    background: var(--container-bg);
+    border-radius: 8px 8px 8px 8px;
+    border: 1px solid var(--border-color);
+    padding: 20px;
+    margin-top: -1px;
+    z-index: 1;
+    box-shadow: 0 4px 12px var(--shadow);
 }
 
 .tab-pane {
@@ -1495,6 +1526,20 @@ label {
     .entries-header h3 {
         font-size: 1.5rem;
     }
+
+    /* Tab adjustments for tablet */
+    .main-tab {
+        padding: 12px 8px 10px;
+        font-size: 0.95rem;
+    }
+    
+    .main-tab.active {
+        padding-top: 14px;
+    }
+    
+    .main-tabs-content {
+        padding: 15px;
+    }
 }
 
 /* Mobile styles */
@@ -1598,6 +1643,27 @@ label {
     .save-btn, .clear-btn {
         padding: 12px;
         font-size: 1rem;
+    }
+
+    /* Tab adjustments for mobile */
+    .main-tab {
+        padding: 10px 6px 8px;
+        font-size: 0.9rem;
+        border-radius: 6px 6px 0 0;
+    }
+    
+    .main-tab.active {
+        padding-top: 12px;
+    }
+    
+    .main-tabs-content {
+        padding: 12px;
+        border-radius: 0 6px 6px 6px;
+    }
+    
+    .main-tabs-nav {
+        gap: 2px;
+        padding: 0 2px;
     }
 }
 
@@ -2054,7 +2120,7 @@ label {
     display: flex;
     align-items: center;
     padding: 15px;
-    background: var(--entry-bg);
+    /* background: var(--entry-bg); */
     border-bottom: 1px solid var(--border-color);
     gap: 10px;
 }
@@ -2116,7 +2182,7 @@ label {
 
 .conversation-message.sent {
     align-self: flex-end;
-    background: var(--add-btn-bg);
+    background: var(--bg-msg-sent);
     color: white;
     border-bottom-right-radius: 4px;
 }
@@ -2159,15 +2225,15 @@ label {
 
 .conversation-input-container {
     padding: 15px;
-    background: var(--entry-bg);
-    border-top: 1px solid var(--border-color);
+    /* background: var(--entry-bg); */
+    /* border-top: 1px solid var(--border-color); */
 }
 
 .conversation-input-wrapper {
     display: flex;
     align-items: flex-end;
     gap: 10px;
-    background: var(--container-bg);
+    background: var(--search-bg);
     border-radius: 14px;
     padding: 8px 15px;
     border: 1px solid var(--border-color);
@@ -2176,7 +2242,7 @@ label {
 .conversation-input {
     flex: 1;
     border: none;
-    background: transparent;
+    background: var(--search-bg);
     color: var(--text-color);
     font-size: 1rem;
     font-family: inherit;
