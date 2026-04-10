@@ -3471,6 +3471,15 @@ class DiaryApp {
         // Ensure messages are sorted chronologically before rendering
         this.conversationMessages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
 
+        // Update oldest message pointers
+        if (this.conversationMessages.length > 0) {
+            this.conversationOldestDate = this.conversationMessages[0].createdAt;
+            this.conversationOldestId = this.conversationMessages[0].id;
+        } else {
+            this.conversationOldestDate = null;
+            this.conversationOldestId = null;
+        }
+
         // Re-render conversation messages with complete replacement
         // Get fresh reference to container to avoid stale references
         const conversationMessagesEl = document.getElementById('conversationMessages');

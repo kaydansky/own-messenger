@@ -114,7 +114,7 @@ export class ConversationManager {
             if (newMessages.length === 0) {
                 if (olderMessages.length > 0) {
                     const oldestMessage = olderMessages[0];
-                    app.conversationOldestDate = oldestMessage.created_at;
+                    app.conversationOldestDate = oldestMessage.createdAt;
                     app.conversationOldestId = oldestMessage.id;
                 }
                 return;
@@ -123,7 +123,7 @@ export class ConversationManager {
             app.conversationMessages = [...newMessages, ...app.conversationMessages];
             if (newMessages.length > 0) {
                 const oldestMessage = newMessages[0];
-                app.conversationOldestDate = oldestMessage.created_at;
+                app.conversationOldestDate = oldestMessage.createdAt;
                 app.conversationOldestId = oldestMessage.id;
             }
             if (olderMessages.length < 20) app.conversationHasMoreMessages = false;
@@ -351,7 +351,7 @@ export class ConversationManager {
             app.conversationMessages = entries;
             if (entries.length > 0) {
                 const oldestMessage = entries[0];
-                app.conversationOldestDate = oldestMessage.created_at;
+                app.conversationOldestDate = oldestMessage.createdAt;
                 app.conversationOldestId = oldestMessage.id;
             }
             this.renderConversationMessages(entries, conversationMessages);
