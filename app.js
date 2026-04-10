@@ -4029,18 +4029,6 @@ class DiaryApp {
         img.oncontextmenu = () => false
     }
 
-    // Show image context menu
-    showImageContextMenu(e, imageUrl, entryId) {
-        this.currentImageUrl = imageUrl;
-        this.currentImageEntryId = entryId;
-        
-        const menu = this.imageContextMenu;
-        menu.style.left = `${e.pageX}px`;
-        menu.style.top = `${e.pageY}px`;
-        menu.classList.add('show');
-        e.stopPropagation();
-    }
-
     // Hide image context menu
     hideImageContextMenu() {
         this.imageContextMenu.classList.remove('show');
