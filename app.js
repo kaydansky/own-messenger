@@ -1,14 +1,16 @@
 import { ModalManager } from './modules/modal-manager.js';
 import { EventRegistry } from './modules/event-registry.js';
 import { LikeDislikeManager } from './modules/like-dislike-manager.js';
+import { CalendarManager } from './modules/calendar-manager.js';
 
 class DiaryApp {
     constructor() {
         this.supabase = null;
         this.currentDate = new Date();
-        this.selectedDate = this.formatDateKey(new Date());
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
+        this.calendarManager = new CalendarManager(this);
+        this.selectedDate = this.formatDateKey(new Date());
         this.likeDislikeManager = null;
         this.entries = {};
         this.editingEntryId = null;
@@ -2079,184 +2081,41 @@ class DiaryApp {
         if (main) main.removeAttribute('aria-hidden');
     }
 
-    // Navigate to previous or next month
+    // Delegate calendar operations to CalendarManager
     async changeMonth(direction) {
-        if (!this.canNavigateToFuture(direction)) return;
-        
-        this.currentDate.setMonth(this.currentDate.getMonth() + direction);
-        const lastEntryDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
-        if (lastEntryDate) {
-            this.selectedDate = lastEntryDate;
-            this.renderEntries(this.selectedDate);
-        }
-        this.renderCalendar();
+        return this.calendarManager.changeMonth(direction);
     }
 
-    // Jump to today's date
     async goToToday() {
-        this.currentDate = new Date();
-        this.selectedDate = this.formatDateKey(new Date());
-        await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
-        this.renderCalendar();
-        this.showEntries(this.selectedDate);
+        return this.calendarManager.goToToday();
     }
 
-    // Populate date selects
     populateDateSelects() {
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        const currentMonth = now.getMonth();
-        
-        for (let year = 1993; year <= currentYear; year++) {
-            const option = document.createElement('option');
-            option.value = year;
-            option.textContent = year;
-            this.yearSelect.appendChild(option);
-        }
-        this.yearSelect.value = currentYear;
-        
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = this.t('selectMonth');
-        placeholder.disabled = true;
-        placeholder.selected = true;
-        this.monthSelect.appendChild(placeholder);
-        
-        for (let month = 0; month < 12; month++) {
-            const option = document.createElement('option');
-            option.value = month;
-            option.textContent = this.t('months')[month];
-            this.monthSelect.appendChild(option);
-        }
-        this.monthSelect.value = currentMonth;
+        return this.calendarManager.populateDateSelects();
     }
 
-    // Update date selects
     updateDateSelects() {
-        if (this.selectedDate) {
-            const [year, month] = this.selectedDate.split('-').map(Number);
-            this.yearSelect.value = year;
-            this.monthSelect.value = month - 1;
-        }
+        return this.calendarManager.updateDateSelects();
     }
 
-    // Reset month select to placeholder
     resetMonthSelect() {
-        this.monthSelect.value = '';
+        return this.calendarManager.resetMonthSelect();
     }
 
-    // Jump to selected date
     async jumpToDate() {
-        if (this.monthSelect.value === '') return;
-        const year = parseInt(this.yearSelect.value);
-        const month = parseInt(this.monthSelect.value);
-        this.currentDate = new Date(year, month, 1);
-        await this.loadEntriesForMonth(year, month);
-        this.renderCalendar();
-        
-        // Find the first entry in the month and focus on that date
-        let firstEntryDate = null;
-        const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
-        
-        // Sort the dates to find the earliest one with entries
-        const sortedDates = Object.keys(this.entries)
-            .filter(date => date.startsWith(monthKey))
-            .sort();
-            
-        if (sortedDates.length > 0) {
-            firstEntryDate = sortedDates[0];
-        } else {
-            // If no entries, default to first day of month
-            firstEntryDate = this.formatDateKey(new Date(year, month, 1));
-        }
-        
-        this.selectedDate = firstEntryDate;
-        this.showEntries(this.selectedDate);
+        return this.calendarManager.jumpToDate();
     }
 
-    // Render the calendar grid
     renderCalendar() {
-        const year = this.currentDate.getFullYear();
-        const month = this.currentDate.getMonth();
-
-        this.currentMonthEl.textContent = `${this.t('months')[month]} ${year}`;
-        this.nextMonthBtn.disabled = !this.canNavigateToFuture(1);
-
-        const firstDay = new Date(year, month, 1).getDay();
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const daysInPrevMonth = new Date(year, month, 0).getDate();
-
-        const frag = document.createDocumentFragment();
-        const temp = document.createElement('div');
-        const today = new Date();
-        const todayStr = this.formatDateKey(today);
-
-        for (let i = firstDay - 1; i >= 0; i--) {
-            temp.innerHTML = `<div class="day other-month">${daysInPrevMonth - i}</div>`;
-            frag.appendChild(temp.firstElementChild);
-            temp.innerHTML = '';
-        }
-
-        for (let day = 1; day <= daysInMonth; day++) {
-            const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const isToday = dateKey === todayStr;
-            const isSelected = dateKey === this.selectedDate;
-            const hasEntries = this.entries[dateKey] && this.entries[dateKey].length > 0;
-            const isFuture = dateKey > todayStr;
-
-            let classes = 'day';
-            if (isFuture) {
-                classes += ' future';
-            } else {
-                if (isToday) classes += ' today';
-                if (isSelected) classes += ' selected';
-                if (hasEntries) classes += ' has-entries';
-            }
-
-            temp.innerHTML = `<div class="${classes}" data-date="${dateKey}">${day}</div>`;
-            frag.appendChild(temp.firstElementChild);
-            temp.innerHTML = '';
-        }
-
-        const remainingCells = 42 - (firstDay + daysInMonth);
-        for (let day = 1; day <= remainingCells; day++) {
-            temp.innerHTML = `<div class="day other-month">${day}</div>`;
-            frag.appendChild(temp.firstElementChild);
-            temp.innerHTML = '';
-        }
-
-        this.calendarDays.innerHTML = '';
-        this.calendarDays.appendChild(frag);
-
-        // Use delegated click handler on calendarDays to avoid re-adding listeners
-        if (!this._calendarClickHandler) {
-            this._calendarClickHandler = (e) => {
-                const day = e.target.closest('.day:not(.other-month):not(.future)');
-                if (!day) return;
-                const date = day.dataset.date;
-                this.selectedDate = date;
-                this.renderCalendar();
-                this.showEntries(date);
-            };
-            this.calendarDays.addEventListener('click', this._calendarClickHandler);
-        }
+        return this.calendarManager.renderCalendar();
     }
 
-    // Convert Date object to YYYY-MM-DD string
     formatDateKey(date) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        return this.calendarManager.formatDateKey(date);
     }
 
-    // Convert YYYY-MM-DD string to readable date
     formatDate(dateKey) {
-        const [year, month, day] = dateKey.split('-').map(Number);
-        const date = new Date(year, month - 1, day);
-        const weekday = this.t('weekdaysFull')[date.getDay()];
-        const monthName = this.t('months')[month - 1];
-        return `${weekday}, ${monthName} ${day}, ${year}`;
+        return this.calendarManager.formatDate(dateKey);
     }
     
     // Format time remaining until poll expiration as "days hours minutes seconds"
