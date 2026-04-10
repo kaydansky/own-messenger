@@ -317,13 +317,13 @@ export class ConversationManager {
                 }
             };
 
-            freshSendBtn.addEventListener('click', sendMessage);
-            freshInput.addEventListener('keydown', (e) => {
+            freshSendBtn.onclick = sendMessage;
+            freshInput.onkeydown = (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     sendMessage();
                 }
-            });
+            };
             if (freshImageBtn) {
                 freshImageBtn.addEventListener('click', () => app.handlePrivateMessageImageUpload(contactUserId));
             }
@@ -365,11 +365,9 @@ export class ConversationManager {
                 }
             };
             if (conversationMessages) conversationMessages.addEventListener('scroll', app.conversationScrollHandler);
-            setupConversationSendHandlers();
         } catch (error) {
             console.error('Failed to load private conversation:', error);
             if (conversationMessages) conversationMessages.innerHTML = '<div class="conversation-empty">Ошибка загрузки сообщений</div>';
-            setupConversationSendHandlers();
         }
 
         const conversationSectionEl = document.getElementById('conversationSection');
