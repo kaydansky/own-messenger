@@ -4402,10 +4402,6 @@ class DiaryApp {
     }
 
     // Fetch private conversation between logged-in user and a specific contact user
-    async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {
-        return this.conversationManager.fetchPrivateConversation(contactUserId, limit, beforeDate, beforeId);
-    }
-
     // Helper to load like/dislike data for a list of entries (similar to loadLikeDislikeData but for arbitrary array)
     async loadLikeDislikeDataForEntries(entryIds, entriesArray) {
         if (!entryIds || entryIds.length === 0) return;
@@ -4425,16 +4421,6 @@ class DiaryApp {
         } catch (error) {
             console.error('Error loading like/dislike data:', error);
         }
-    }
-
-    // Load more conversation messages (for lazy loading)
-    async loadMoreConversationMessages() {
-        return this.conversationManager.loadMoreConversationMessages();
-    }
-
-    // Render users into a given list element
-    renderUserList(users, listElement, privateMessagesMap = null) {
-        return this.conversationManager.renderUserList(users, listElement, privateMessagesMap);
     }
 
     // Load contacts list (for contacts section)
@@ -4458,10 +4444,6 @@ class DiaryApp {
     }
 
     // Show private conversation in contacts tab (not modal)
-    async showPrivateConversation(contactUserId, contactUsername) {
-        return this.conversationManager.showPrivateConversation(contactUserId, contactUsername);
-    }
-
     // Render conversation messages
     renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
         return this.conversationManager.renderConversationMessages(entries, container, prepend, replaceAll);
