@@ -1098,7 +1098,7 @@ class DiaryApp {
                 e.target.value = '';
             }
         });
-        document.getElementById('selectImageBtn').addEventListener('click', () => this.fileInput.click());
+
         document.getElementById('cameraBtn').addEventListener('click', () => this.cameraInput.click());
         document.getElementById('cancelImageBtn').addEventListener('click', () => this.hideMobileOptions());
         document.getElementById('shareImageBtn').addEventListener('click', () => this.shareImage());
