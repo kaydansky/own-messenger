@@ -2,3 +2,4 @@
 node_modules
 .env
 copilot-instructions.md
+duplicate_methods_analysis.md
