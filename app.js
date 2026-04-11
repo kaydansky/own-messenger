@@ -3541,7 +3541,7 @@ class DiaryApp {
             }
             
             // Send push notification for image
-            await this.sendPushNotification('private_message', data.id, this.t('entryContainsImages'));
+            await this.sendPushNotification('image', data.id, this.t('entryContainsImages'));
             
         } catch (error) {
             console.error('Error attaching image to private message:', error);

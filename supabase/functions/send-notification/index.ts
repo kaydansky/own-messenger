@@ -56,9 +56,9 @@ serve(async (req) => {
       return json({ error: 'Missing required fields: username, userId, type, date' }, 400)
     }
 
-    if (type !== 'entry' && type !== 'image' && type !== 'poll') {
+    if (type !== 'entry' && type !== 'image' && type !== 'poll' && type !== 'private_message') {
       console.warn('Invalid type:', type)
-      return json({ error: 'Invalid type. Must be: entry, image, or poll' }, 400)
+      return json({ error: 'Invalid type. Must be: entry, image, poll, or private_message' }, 400)
     }
 
     const supabaseClient = createClient(supabaseUrl, supabaseKey)
@@ -106,10 +106,12 @@ serve(async (req) => {
     // const titles = ["цинкует в чат", "тусует маляву", "пускает прогон по СНТ", "дает раскладку", "прикалывает", "разводит бадягу", "травит баланду", "крутит варганку", "базаргу толкает"];
     // const randomTitle = getRandomItem(titles);
 
-    const notificationTitle = type === 'entry'
+    const notificationTitle = type === 'entry' 
       ? `${username} сообщает: `
       : type === 'poll'
       ? `${username} добавляет опрос: `
+      : type === 'private_message'
+      ? `${username} пишет: `
       : `${username} добавляет картинку`
     console.log(`Preparing notification message: ${message}`);
     const payload = JSON.stringify({
