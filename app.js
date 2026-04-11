@@ -35,6 +35,7 @@ class DiaryApp {
         this.isNotificationsEnabled = false;
         this.broadcastChannel = null; // Track the broadcast channel
         this.parentEntry = null; // To hold parent entry data when replying
+        this.conversationQuoteDisplay = null; // Quote display for conversation replies
         this.currentEntryIsPrivate = false; // Whether the current entry action is for a private message
         this.currentPrivateMessageContactId = null; // Contact user ID for private message actions
         this.quoteMaxLength = 100; // Max length for quoted text
@@ -2489,6 +2490,74 @@ class DiaryApp {
         this.parentEntry = null;
         this.replyQuoteDisplay.classList.add('hidden');
     }
+
+    // Show conversation quote above input for replying to a private message
+    showConversationQuote(parentEntry) {
+        // Ensure we have a container for the quote
+        const inputContainer = document.querySelector('.conversation-input-container');
+        if (!inputContainer) return;
+
+        // Remove any existing quote
+        this.hideConversationQuote();
+
+        // Create quote element similar to reply-quote
+        const quoteDiv = document.createElement('div');
+        quoteDiv.className = 'reply-quote';
+        quoteDiv.id = 'conversationQuoteDisplay';
+        quoteDiv.innerHTML = `
+            <div class="reply-quote-header">
+                <span data-i18n="replyingTo">Reply to:</span>
+                <button class="reply-quote-close" id="cancelConversationQuoteBtn" title="Отменить ответ">&times;</button>
+            </div>
+            <div class="reply-quote-author" id="conversationQuoteAuthor"></div>
+            <div class="reply-quote-text" id="conversationQuoteText"></div>
+        `;
+        // Insert before the input wrapper
+        const inputWrapper = inputContainer.querySelector('.conversation-input-wrapper');
+        if (inputWrapper) {
+            inputContainer.insertBefore(quoteDiv, inputWrapper);
+        } else {
+            inputContainer.prepend(quoteDiv);
+        }
+
+        // Set content
+        document.getElementById('conversationQuoteAuthor').textContent = `— ${this.escapeHtml(parentEntry.username)}`;
+        document.getElementById('conversationQuoteText').textContent = parentEntry.text;
+
+        // Add click handler to navigate to parent message (click on quote)
+        quoteDiv.addEventListener('click', (e) => {
+            if (e.target.closest('.reply-quote-close')) return; // ignore close button
+            this.navigateToParentMessage(parentEntry.id);
+        });
+
+        // Close button handler
+        document.getElementById('cancelConversationQuoteBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.hideConversationQuote();
+        });
+
+        // Store reference
+        this.conversationQuoteDisplay = quoteDiv;
+    }
+
+    // Hide conversation quote
+    hideConversationQuote() {
+        if (this.conversationQuoteDisplay && this.conversationQuoteDisplay.parentNode) {
+            this.conversationQuoteDisplay.remove();
+        }
+        this.conversationQuoteDisplay = null;
+    }
+
+    // Navigate to parent message in conversation list
+    navigateToParentMessage(parentEntryId) {
+        const parentMsgEl = document.querySelector(`.conversation-message[data-entry-id="${parentEntryId}"]`);
+        if (parentMsgEl) {
+            parentMsgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // Highlight temporarily
+            parentMsgEl.classList.add('highlight');
+            setTimeout(() => parentMsgEl.classList.remove('highlight'), 2000);
+        }
+    }
         
     // Show poll form
     showPollForm() {
@@ -2941,12 +3010,15 @@ class DiaryApp {
                 text: this.truncateQuote(entry.text)
             };
             this.hideEntryActionsModal();
-            // Focus conversation input and prefill with quote?
+            // Focus conversation input and show quote above it
             const conversationInput = document.getElementById('conversationInput');
             if (conversationInput) {
                 conversationInput.focus();
-                conversationInput.value = `> ${entry.text}\n\n`;
-                conversationInput.dispatchEvent(new Event('input', { bubbles: true }));
+                // Clear any previous quote
+                this.hideConversationQuote();
+                // Create and show quote display
+                this.showConversationQuote(entry);
+                // Do NOT prefill textarea with quote
             }
         });
         

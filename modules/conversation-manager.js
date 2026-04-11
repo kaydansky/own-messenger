@@ -510,6 +510,28 @@ export class ConversationManager {
                 app.showPrivateMessageActionsModal(entry.id, dateKey);
             });
 
+            // Add parent quote if this message is a reply
+            if (entry.parentEntry && entry.parentEntry.id) {
+                const parentQuote = document.createElement('div');
+                parentQuote.className = 'conversation-parent-quote';
+                parentQuote.innerHTML = `
+                    <div class="conversation-parent-quote-text">${app.escapeHtml(entry.parentEntry.text)}</div>
+                    <div class="conversation-parent-quote-author">— ${app.escapeHtml(entry.parentEntry.username)}</div>
+                `;
+                parentQuote.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // Navigate to parent message in conversation list
+                    const parentMsgEl = document.querySelector(`.conversation-message[data-entry-id="${entry.parentEntry.id}"]`);
+                    if (parentMsgEl) {
+                        parentMsgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        // Highlight temporarily
+                        parentMsgEl.classList.add('highlight');
+                        setTimeout(() => parentMsgEl.classList.remove('highlight'), 2000);
+                    }
+                });
+                messageDiv.appendChild(parentQuote);
+            }
+
             const textSpan = document.createElement('div');
             textSpan.className = 'conversation-message-text';
             if (entry.text && entry.text.trim()) textSpan.textContent = entry.text;
@@ -579,11 +601,14 @@ export class ConversationManager {
             edited: false
         };
 
+        if (app.parentEntry) {
+            payload.parent_entry_id = app.parentEntry.id;
+        }
+
         try {
             let data;
-            console.log('Saving conversation message. Editing:', app.editingEntryId, 'Is private:', app.currentEntryIsPrivate);
+            
             if (app.editingEntryId && app.currentEntryIsPrivate) {
-                console.log('Updating existing private message with ID:', app.editingEntryId);
                 // Update existing private message
                 const updatePayload = {
                     message_text: text,
@@ -633,7 +658,8 @@ export class ConversationManager {
                         text: data.message_text,
                         createdAt: data.created_at,
                         type: 'entry',
-                        contact_id: contactUserId
+                        contact_id: contactUserId,
+                        parentEntry: app.parentEntry || null
                     };
                     if (!Array.isArray(app.conversationMessages)) app.conversationMessages = [];
                     app.conversationMessages.push(tempEntry);
@@ -650,6 +676,8 @@ export class ConversationManager {
                 conversationInput.value = '';
                 conversationInput.style.height = 'auto';
             }
+
+            app.hideConversationQuote();
 
             // If editing, we need to re-render the conversation to show edited indicator
             if (app.editingEntryId === null) {
