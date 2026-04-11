@@ -4112,7 +4112,7 @@ class DiaryApp {
         try {
             const { data, error } = await this.supabase
                 .from('private_messages')
-                .select('id, message_text, created_at, sender_id, contact_id')
+                .select('id, message_text, images, created_at, sender_id, contact_id')
                 .or(`sender_id.eq.${userId},contact_id.eq.${userId}`)
                 .order('created_at', { ascending: false });
 
@@ -4134,6 +4134,7 @@ class DiaryApp {
                     contactMap.set(otherUserId, {
                         id: msg.id,
                         text: msg.message_text,
+                        image: msg.images && msg.images.length > 0 ? true : false,
                         created_at: msg.created_at,
                         user_id: msg.sender_id,
                         contact_id: msg.contact_id

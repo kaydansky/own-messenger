@@ -194,6 +194,11 @@ export class ConversationManager {
                 if (entry && entry.text) {
                     const words = entry.text.trim().split(/\s+/);
                     previewSpan.textContent = words.slice(0, 5).join(' ');
+                } else if (entry && entry.image) {
+                    const imageIcon = document.createElement('i');
+                    imageIcon.className = 'bi bi-image';
+                    previewSpan.appendChild(imageIcon);
+                    imageIcon.textContent = ' Фото';
                 } else {
                     previewSpan.textContent = 'Нет сообщений';
                     previewSpan.classList.add('no-messages');
