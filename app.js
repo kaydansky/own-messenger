@@ -1,3 +1,4 @@
+import { AuthManager } from './modules/auth-manager.js';
 import { ModalManager } from './modules/modal-manager.js';
 import { EventRegistry } from './modules/event-registry.js';
 import { LikeDislikeManager } from './modules/like-dislike-manager.js';
@@ -11,6 +12,7 @@ class DiaryApp {
     constructor() {
         this.supabase = null;
         this.currentDate = new Date();
+        this.authManager = new AuthManager(this);
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
         this.calendarManager = new CalendarManager(this);
@@ -225,395 +227,70 @@ class DiaryApp {
 
     // Initialize authentication
     async initAuth() {
-        if (window.supabase?.createClient) {
-            this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        }
-        
-        if (!this.supabase) {
-            console.error('Supabase failed to initialize');
-            return;
-        }
-
-        this.likeDislikeManager = new LikeDislikeManager(this.supabase);
-
-        const { data: { session } } = await this.supabase.auth.getSession();
-        this.user = session?.user || null;
-        
-        this.supabase.auth.onAuthStateChange(async (event, session) => {
-            if (event === 'PASSWORD_RECOVERY') {
-                this.user = session.user;
-                this.cachedUsers = null; // Invalidate user cache
-                this.showUpdatePasswordModal();
-            } else if (event === 'SIGNED_IN') {
-                this.user = session.user;
-                this.cachedUsers = null; // Invalidate user cache
-                document.getElementById('authContainer').classList.add('hidden');
-                document.getElementById('mainContainer').classList.remove('hidden');
-                this.updateAuthUI();
-                // await this.broadcast();
-                
-                // Re-render entries when user signs in to update UI
-                if (this.selectedDate) {
-                    this.renderEntries(this.selectedDate);
-                }
-            } else if (event === 'SIGNED_OUT') {
-                this.user = null;
-                this.cachedUsers = null; // Invalidate user cache
-                // Clean up broadcast channel when user signs out
-                if (this.broadcastChannel) {
-                    this.supabase.removeChannel(this.broadcastChannel);
-                    this.broadcastChannel = null;
-                }
-                this.updateAuthUI();
-            }
-        });
-
-        // If URL has query parameter 'register', show sign-in form (with sign-up tab)
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has('register')) {
-            this.showSignIn();
-        } else {
-            this.showMainApp();
-        }
-        // await this.broadcast();
-        await this.init();
+        return this.authManager.initAuth();
     }
 
     async broadcast() {
-        if (!this.user || this.user.is_anonymous === true) return;
-
-        // Skip if channel already exists
-        if (this.broadcastChannel) return;
-
-        // Create a new channel with proper configuration for database changes
-        this.broadcastChannel = this.supabase.channel('diary:entries', {config: { private: true }})
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'diary_entries'
-            }, (payload) => {
-                const data = payload.new;
-                if (this.user.id === data.user_id) return;
-                
-                // Check if entry is scheduled for the future
-                if (data.fire_time && new Date(data.fire_time) > new Date()) return;
-
-                // Update UI: prepend or append new entry
-                const newEntry = {
-                    id: data.id,
-                    user_id: data.user_id,
-                    username: data.username,
-                    text: data.text,
-                    images: data.images || [],
-                    type: 'entry',
-                    createdAt: data.created_at,
-                    updatedAt: data.updated_at,
-                    isEdited: data.is_edited || false,
-                    editDate: data.edit_date || null
-                };
-                
-                // Ensure entries array exists for the date
-                if (!this.entries[data.date]) {
-                    this.entries[data.date] = [];
-                }
-                
-                this.entries[data.date].push(newEntry);
-                this.showEntries(this.selectedDate);
-            })
-            .on('postgres_changes', {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'diary_entries'
-            }, (payload) => {
-                const data = payload.old;
-                const deletedId = data.id;
-                
-                // Remove from entries array for that date
-                this.entries[this.selectedDate] = this.entries[this.selectedDate].filter(e => e.id !== deletedId);
-                this.showEntries(this.selectedDate);
-            })
-            .subscribe((status) => {
-                if (status === 'SUBSCRIBED') {
-                    console.log('Subscribed to diary realtime channel');
-                } else {
-                    console.log('Channel status:', status);
-                }
-            });
+        return this.authManager.broadcast();
     }
 
     // Update auth UI
     async updateAuthUI() {
-        const signInBtn = document.getElementById('signInBtn');
-        const signOutBtn = document.getElementById('signOutBtn');
-        const accountBtn = document.getElementById('accountBtn');
-        const notificationsBtn = document.getElementById('notificationsBtn');
-        const addEntryBtn = document.getElementById('addEntryBtn');
-        const addPollBtn = document.getElementById('addPollBtn');
-        const addImageBtn = document.getElementById('addImageBtn');
-        const peopleBtn = document.getElementById('peopleBtn');
-        const aiBtn = document.getElementById('aiBtn');
-
-        if (this.user && (this.user.email === 'kaydansky@gmail.com' || this.user.email === 'info@kaydansky.ru')) {
-            if (aiBtn) aiBtn.style.display = 'block';
-        } else {
-            if (aiBtn) aiBtn.style.display = 'none';
-        }
-        
-        if (this.user && this.user.is_anonymous === false) {
-            if (signInBtn) signInBtn.style.display = 'none';
-            if (footerText) footerText.style.display = 'none';
-            if (signOutBtn) signOutBtn.style.display = 'block';
-            if (accountBtn) accountBtn.style.display = 'block';
-            if (peopleBtn) peopleBtn.style.display = 'block';
-            if (notificationsBtn) notificationsBtn.style.display = 'block';
-            if (addEntryBtn) addEntryBtn.style.display = 'flex';
-            if (addPollBtn) addPollBtn.style.display = 'flex';
-            if (addImageBtn) addImageBtn.style.display = 'flex';
-            
-            if (notificationsBtn) await this.updateNotificationButtonState();
-            
-            let username = this.user.user_metadata?.username;
-            if (!username) {
-                const { data } = await this.supabase
-                    .from('diary_entries')
-                    .select('username')
-                    .eq('user_id', this.user.id)
-                    .limit(1)
-                    .single();
-                username = data?.username || 'User';
-            }
-            
-            if (accountBtn) {
-                const accountSpan = accountBtn.querySelector('span');
-                if (accountSpan) accountSpan.textContent = `${this.t('account')} | ${username}`;
-            }
-        } else {
-            if (signInBtn) signInBtn.style.display = 'block';
-            if (footerText) footerText.style.display = 'block';
-            if (signOutBtn) signOutBtn.style.display = 'none';
-            if (accountBtn) accountBtn.style.display = 'none';
-            if (peopleBtn) peopleBtn.style.display = 'none';
-            if (notificationsBtn) notificationsBtn.style.display = 'none';
-            if (addEntryBtn) addEntryBtn.style.display = 'none';
-            if (addImageBtn) addImageBtn.style.display = 'none';
-            if (addPollBtn) addPollBtn.style.display = 'none';
-        }
-
-        this.toggleAddPollBtn();
+        return this.authManager.updateAuthUI();
     }
 
     // Show authentication form
     showAuthForm() {
-        document.getElementById('authContainer').classList.remove('hidden');
-        document.querySelector('.auth-card:first-child').classList.remove('hidden');
-        document.getElementById('confirmationCard').classList.add('hidden');
-        this.initAuthEventListeners();
-        
-        // If URL has query parameter 'register', activate sign-up tab
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has('register')) {
-            const signupTab = document.getElementById('signupTab');
-            const authSubmit = document.getElementById('authSubmit');
-            if (signupTab) {
-                signupTab.click();
-                signupTab.classList.add('active');
-                // Wait for DOM update before changing textContent
-                setTimeout(() => {
-                    authSubmit.textContent = this.t('signUp');
-                }, 0);
-            }
-        }
+        return this.authManager.showAuthForm();
     }
 
     // Show confirmation
     showConfirmation() {
-        document.querySelector('.auth-card:first-child').classList.add('hidden');
-        document.getElementById('confirmationCard').classList.remove('hidden');
-        
-        document.getElementById('backToLoginBtn').addEventListener('click', () => {
-            this.showAuthForm();
-            document.getElementById('loginTab').click();
-        }, { once: true });
+        return this.authManager.showConfirmation();
     }
 
     // Show main app
     showMainApp() {
-        document.getElementById('authContainer').classList.add('hidden');
-        document.getElementById('mainContainer').classList.remove('hidden');
-        this.isAuthMode = false;
-        this.updateAuthUI();
+        return this.authManager.showMainApp();
     }
 
     // Initialize auth event listeners
     initAuthEventListeners() {
-        const loginTab = document.getElementById('loginTab');
-        const signupTab = document.getElementById('signupTab');
-        const authForm = document.getElementById('authForm');
-        const authSubmit = document.getElementById('authSubmit');
-        const usernameInput = document.getElementById('authUsername');
-        const passwordRepeat = document.getElementById('authPasswordRepeat');
-        const togglePassword = document.getElementById('togglePassword');
-        const togglePasswordRepeat = document.getElementById('togglePasswordRepeat');
-        const authPassword = document.getElementById('authPassword');
-
-        // Set up password reset link
-        const forgotPasswordLink = document.getElementById('forgotPasswordLink');
-        if (forgotPasswordLink) {
-            forgotPasswordLink.addEventListener('click', () => this.showResetPasswordModal());
-        }
-
-        togglePassword.addEventListener('click', () => {
-            const type = authPassword.type === 'password' ? 'text' : 'password';
-            authPassword.type = type;
-            togglePassword.querySelector('i').className = type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
-        });
-
-        togglePasswordRepeat.addEventListener('click', () => {
-            const type = passwordRepeat.type === 'password' ? 'text' : 'password';
-            passwordRepeat.type = type;
-            togglePasswordRepeat.querySelector('i').className = type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
-        });
-
-        loginTab.addEventListener('click', () => {
-            loginTab.classList.add('active');
-            signupTab.classList.remove('active');
-            authSubmit.textContent = this.t('signIn');
-            // usernameInput.removeAttribute('required');
-            passwordRepeat.removeAttribute('required');
-            // usernameInput.classList.add('hidden');
-            passwordRepeat.parentElement.classList.add('hidden');
-        });
-
-        signupTab.addEventListener('click', () => {
-            signupTab.classList.add('active');
-            loginTab.classList.remove('active');
-            authSubmit.textContent = this.t('signUp');
-            usernameInput.classList.remove('hidden');
-            usernameInput.setAttribute('required', '');
-            passwordRepeat.parentElement.classList.remove('hidden');
-            passwordRepeat.setAttribute('required', '');
-        });
-
-        authForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const oldUsers = ['kaydansky@gmail.com', 'info@kaydansky.ru', 'sidorin73@yandex.ru'];
-            // const email = document.getElementById('authEmail').value;
-            const password = document.getElementById('authPassword').value;
-            const username = usernameInput.value.trim();
-            const email = oldUsers.includes(username) ? username : this.compileEmailFromUsername(username);
-
-            const isLogin = loginTab.classList.contains('active');
-
-            if (!isLogin) {
-                const passwordRepeatValue = passwordRepeat.value;
-                if (password !== passwordRepeatValue) {
-                    this.showAuthError(this.t('passwordsDoNotMatch'));
-                    return;
-                }
-                if (!/^[a-zA-Zа-яА-Я0-9 ]+$/.test(username) || username.length < 3) {
-                    this.showAuthError(this.t('usernameInvalid'));
-                    return;
-                }
-                if (username.length > 20) {
-                    this.showAuthError(this.t('usernameTooLong'));
-                    return;
-                }
-            }
-
-            try {
-                if (isLogin) {
-                    await this.signIn(email, password);
-                } else {
-                    await this.signUp(email, password, username);
-                }
-                this.hideAuthError();
-            } catch (error) {
-                this.showAuthError(error.message);
-            }
-        });
+        return this.authManager.initAuthEventListeners();
     }
 
     compileEmailFromUsername(username) {
-        // DJB2 hash function
-        let hash = 5381;
-        const str = username.toLowerCase();
-        for (let i = 0; i < str.length; i++) {
-            hash = (hash * 33) ^ str.charCodeAt(i);
-        }
-        const hashHex = (hash >>> 0).toString(16);
-        return `${hashHex}@snt-tishinka.ru`;
+        return this.authManager.compileEmailFromUsername(username);
     }
 
     // Sign in user
     async signIn(email, password) {
-        const { error } = await this.supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        return this.authManager.signIn(email, password);
     }
 
     // Sign up user
     async signUp(email, password, username) {
-        const { data: existingUsers } = await this.supabase
-            .from('diary_entries')
-            .select('username')
-            .ilike('username', username)
-            .limit(1);
-        
-        if (existingUsers && existingUsers.length > 0) {
-            throw new Error(this.t('usernameTaken'));
-        }
-        
-        const { data, error } = await this.supabase.auth.signUp({
-            email,
-            password,
-            options: {
-                data: {
-                    username: username
-                }
-            }
-        });
-        if (error) throw error;
-        location.href = '/';
-        // this.showConfirmation();
+        return this.authManager.signUp(email, password, username);
     }
 
     // Sign in
     showSignIn() {
-        document.getElementById('mainContainer').classList.add('hidden');
-        this.showAuthForm();
+        return this.authManager.showSignIn();
     }
 
     // Sign out user
     async signOut() {
-        try {
-            await this.supabase.auth.signOut();
-        } catch (error) {
-            // Force local logout on session errors
-            if (error.code === 'session_not_found') {
-                localStorage.removeItem('supabase.auth.token');
-                sessionStorage.clear();
-            } else {
-                console.error('Logout error:', error);
-            }
-        }
-        // Always clear local state and update UI
-        this.user = null;
-        this.updateAuthUI();
-        document.getElementById('authContainer').classList.remove('hidden');
-        document.getElementById('mainContainer').classList.add('hidden');
-        this.hideHeaderMenu();
-        this.showToast(this.t('loggedOut'));
+        return this.authManager.signOut();
     }
 
     // Show auth error
     showAuthError(message) {
-        const errorEl = document.getElementById('authError');
-        errorEl.textContent = message;
-        errorEl.classList.remove('hidden');
+        return this.authManager.showAuthError(message);
     }
 
     // Hide auth error
     hideAuthError() {
-        document.getElementById('authError').classList.add('hidden');
+        return this.authManager.hideAuthError();
     }
 
     // Initialize app after authentication
