@@ -194,7 +194,7 @@ body {
 
 /* Main Tabs - Notepad/Browser Style */
 .main-tabs {
-    margin-bottom: 10px;
+    /* margin-bottom: 10px; */
     position: relative;
 }
 
@@ -249,7 +249,7 @@ body {
     background: var(--container-bg);
     border-radius: 8px 8px 8px 8px;
     border: 1px solid var(--border-color);
-    padding: 20px;
+    padding: 5px;
     margin-top: -1px;
     z-index: 1;
     box-shadow: 0 4px 12px var(--shadow);
@@ -264,7 +264,7 @@ body {
 }
 
 .contacts-section {
-    padding: 20px;
+    padding: 5px;
     background: var(--entry-bg);
     border-radius: 8px;
     border: 1px solid var(--border-color);
@@ -458,7 +458,7 @@ body {
 }
 
 .content {
-    padding: 30px;
+    padding: 5px;
 }
 
 .calendar {
@@ -1538,7 +1538,7 @@ label {
     }
     
     .main-tabs-content {
-        padding: 15px;
+        padding: 5px;
     }
 }
 
@@ -1657,8 +1657,8 @@ label {
     }
     
     .main-tabs-content {
-        padding: 12px;
-        border-radius: 0 6px 6px 6px;
+        padding: 5px;
+        border-radius: 0 8px 8px 8px;
     }
     
     .main-tabs-nav {
@@ -2088,11 +2088,11 @@ label {
 
 .user-name {
     font-weight: 500;
-    font-size: 1rem;
+    font-size: 1.2rem;
 }
 
 .message-preview {
-    font-size: 0.85rem;
+    font-size: 1rem;
     color: var(--text-color);
     opacity: 0.7;
     white-space: nowrap;
@@ -2155,7 +2155,7 @@ label {
 .conversation-messages {
     flex: 1;
     overflow-y: auto;
-    padding: 15px;
+    padding: 10px 0 30px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -2201,7 +2201,7 @@ label {
 }
 
 .conversation-message-text {
-    font-size: 1rem;
+    font-size: 1.2rem;
 }
 
 .conversation-message-time {
@@ -2234,7 +2234,7 @@ label {
 }
 
 .conversation-parent-quote-text {
-    font-size: 0.85rem;
+    font-size: 1rem;
     color: var(--text-color);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2242,7 +2242,7 @@ label {
 }
 
 .conversation-parent-quote-author {
-    font-size: 0.75rem;
+    font-size: 0.9rem;
     color: var(--secondary-text);
     font-style: italic;
     margin-top: 2px;
@@ -2266,7 +2266,7 @@ label {
 }
 
 .conversation-input-container {
-    padding: 15px;
+    padding: 1px;
     /* background: var(--entry-bg); */
     /* border-top: 1px solid var(--border-color); */
 }
