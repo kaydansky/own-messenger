@@ -3317,8 +3317,8 @@ class DiaryApp {
             this.copyEntryText(entry);
         } else if (action === 'edit') {
             if (this.currentEntryIsPrivate) {
-                // Edit private message (not implemented, button hidden)
-                console.warn('Editing private messages is not implemented');
+                // Edit private message
+                this.conversationManager.editPrivateMessage(this.currentEntryId);
             } else {
                 this.editEntry(this.currentEntryId);
             }
@@ -4446,92 +4446,6 @@ class DiaryApp {
         return this.conversationManager.renderConversationMessages(entries, container, prepend, replaceAll);
     }
 
-    // Save conversation message (similar to saveEntry but with contact_id)
-    async saveConversationMessage(contactUserId, text) {
-        if (!text) return;
-        if (text.length > 1000) {
-            alert(this.t('entryTextMaxLength'));
-            return;
-        }
-
-        // Get conversation send button and input
-        const conversationSendBtn = document.getElementById('conversationSendBtn');
-        const conversationInput = document.getElementById('conversationInput');
-        
-        // Show spinner and disable buttons if elements exist
-        if (conversationSendBtn) {
-            conversationSendBtn.disabled = true;
-            conversationSendBtn.classList.add('spinning');
-        }
-        if (conversationInput) {
-            conversationInput.disabled = true;
-        }
-
-        const payload = {
-            sender_id: this.user.id,
-            contact_id: contactUserId,
-            message_text: text,
-            images: [],
-            created_at: new Date().toISOString(),
-            read: false,
-            edited: false
-        };
-
-        try {
-            const { data, error } = await this.supabase
-                .from('private_messages')
-                .insert(payload)
-                .select()
-                .single();
-
-            if (error) throw error;
-
-            // Add to local conversation state if we have a conversation container
-            const conversationContainer = document.getElementById('conversationMessages');
-            if (conversationContainer) {
-                // Get sender username from user metadata
-                const senderUsername = this.user.user_metadata?.username || null;
-                // Create a temporary entry object for rendering (matching diary_entries format)
-                const tempEntry = {
-                    id: data.id,
-                    user_id: data.sender_id,
-                    username: senderUsername,
-                    text: data.message_text,
-                    createdAt: data.created_at,
-                    type: 'entry',
-                    contact_id: contactUserId
-                };
-
-                // Keep local conversation state in sync
-                if (!Array.isArray(this.conversationMessages)) {
-                    this.conversationMessages = [];
-                }
-                this.conversationMessages.push(tempEntry);
-
-                // Use the shared conversation renderer so the long-press/right-click handlers attach properly
-                this.renderConversationMessages([tempEntry], conversationContainer);
-                conversationContainer.scrollTop = conversationContainer.scrollHeight;
-            }
-
-            // Send push notification (using message_text for truncation)
-            await this.sendPushNotification('private_message', data.id, this.truncateMessage(data.message_text));
-            
-            return data;
-        } catch (error) {
-            console.error('Error saving conversation message:', error);
-            this.showToast(this.t('errorSavingEntry'));
-            throw error;
-        } finally {
-            // Restore buttons
-            if (conversationSendBtn) {
-                conversationSendBtn.classList.remove('spinning');
-                conversationSendBtn.disabled = false;
-            }
-            if (conversationInput) {
-                conversationInput.disabled = false;
-            }
-        }
-    }
 
     // Render user entries to the list
     renderUserEntries(entries, listElement) {

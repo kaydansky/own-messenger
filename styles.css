@@ -2211,6 +2211,14 @@ label {
     margin-top: 4px;
 }
 
+.conversation-message-edited {
+    font-size: 0.65rem;
+    opacity: 0.5;
+    text-align: right;
+    margin-top: 2px;
+    font-style: italic;
+}
+
 .conversation-image-wrapper {
     margin-top: 8px;
 }

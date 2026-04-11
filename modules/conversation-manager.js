@@ -347,7 +347,7 @@ export class ConversationManager {
                 freshSendBtn.disabled = true;
                 if (freshImageBtn) freshImageBtn.disabled = true;
                 try {
-                    await app.saveConversationMessage(contactUserId, text);
+                    await this.saveConversationMessage(contactUserId, text);
                     freshInput.value = '';
                     freshInput.style.height = 'auto';
                 } catch (err) {
@@ -531,6 +531,16 @@ export class ConversationManager {
             timeSpan.className = 'conversation-message-time';
             timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
+            // Add edited indicator if message was edited
+            if (entry.isEdited && entry.editDate) {
+                const editSpan = document.createElement('div');
+                editSpan.className = 'conversation-message-edited';
+                const editTime = new Date(entry.editDate);
+                const formattedTime = editTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                editSpan.textContent = ` ${app.t('editedAt')} ${formattedTime}`;
+                messageDiv.appendChild(editSpan);
+            }
+
             messageDiv.appendChild(textSpan);
             messageDiv.appendChild(timeSpan);
             fragment.appendChild(messageDiv);
@@ -570,32 +580,94 @@ export class ConversationManager {
         };
 
         try {
-            const { data, error } = await app.supabase
-                .from('private_messages')
-                .insert(payload)
-                .select()
-                .single();
-            if (error) throw error;
-
-            const conversationContainer = document.getElementById('conversationMessages');
-            if (conversationContainer) {
-                const senderUsername = app.user.user_metadata?.username || null;
-                const tempEntry = {
-                    id: data.id,
-                    user_id: data.sender_id,
-                    username: senderUsername,
-                    text: data.message_text,
-                    createdAt: data.created_at,
-                    type: 'entry',
-                    contact_id: contactUserId
+            let data;
+            console.log('Saving conversation message. Editing:', app.editingEntryId, 'Is private:', app.currentEntryIsPrivate);
+            if (app.editingEntryId && app.currentEntryIsPrivate) {
+                console.log('Updating existing private message with ID:', app.editingEntryId);
+                // Update existing private message
+                const updatePayload = {
+                    message_text: text,
+                    edited: true,
+                    edit_timestamp: new Date().toISOString()
                 };
-                if (!Array.isArray(app.conversationMessages)) app.conversationMessages = [];
-                app.conversationMessages.push(tempEntry);
-                app.renderConversationMessages([tempEntry], conversationContainer);
-                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+                const { data: updated, error } = await app.supabase
+                    .from('private_messages')
+                    .update(updatePayload)
+                    .eq('id', app.editingEntryId)
+                    .select()
+                    .single();
+                if (error) throw error;
+                data = updated;
+
+                // Update local conversationMessages entry
+                const messageIndex = app.conversationMessages.findIndex(msg => msg.id === app.editingEntryId);
+                if (messageIndex !== -1) {
+                    app.conversationMessages[messageIndex].text = text;
+                    app.conversationMessages[messageIndex].isEdited = true;
+                    app.conversationMessages[messageIndex].editDate = updatePayload.edit_timestamp;
+                }
+
+                // Revert send button text
+                // const conversationSendBtn = document.getElementById('conversationSendBtn');
+                // if (conversationSendBtn && conversationSendBtn.dataset.originalText) {
+                //     conversationSendBtn.textContent = conversationSendBtn.dataset.originalText;
+                //     delete conversationSendBtn.dataset.originalText;
+                // }
+            } else {
+                // Insert new message
+                const { data: inserted, error } = await app.supabase
+                    .from('private_messages')
+                    .insert(payload)
+                    .select()
+                    .single();
+                if (error) throw error;
+                data = inserted;
+
+                const conversationContainer = document.getElementById('conversationMessages');
+                if (conversationContainer) {
+                    const senderUsername = app.user.user_metadata?.username || null;
+                    const tempEntry = {
+                        id: data.id,
+                        user_id: data.sender_id,
+                        username: senderUsername,
+                        text: data.message_text,
+                        createdAt: data.created_at,
+                        type: 'entry',
+                        contact_id: contactUserId
+                    };
+                    if (!Array.isArray(app.conversationMessages)) app.conversationMessages = [];
+                    app.conversationMessages.push(tempEntry);
+                    this.renderConversationMessages([tempEntry], conversationContainer);
+                    conversationContainer.scrollTop = conversationContainer.scrollHeight;
+                }
+
+                await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text));
             }
 
-            await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text));
+            // Clear input and reset UI
+            const conversationInput = document.getElementById('conversationInput');
+            if (conversationInput) {
+                conversationInput.value = '';
+                conversationInput.style.height = 'auto';
+            }
+
+            // If editing, we need to re-render the conversation to show edited indicator
+            if (app.editingEntryId === null) {
+                // Not editing, we already rendered new message
+            } else {
+                console.log('Message edited, re-rendering conversation to show edited indicator');
+                // Should not happen because we reset editing flags above, but just in case
+                const conversationContainer = document.getElementById('conversationMessages');
+                if (conversationContainer) {
+                    // Re-render all messages to reflect edited indicator
+                    this.renderConversationMessages(app.conversationMessages, conversationContainer, false, true);
+                    conversationContainer.scrollTop = conversationContainer.scrollHeight;
+                }
+
+                // Reset editing flags
+                app.editingEntryId = null;
+            }
+
             return data;
         } catch (error) {
             console.error('Error saving conversation message:', error);
@@ -608,6 +680,40 @@ export class ConversationManager {
             }
             if (conversationInput) conversationInput.disabled = false;
         }
+    }
+
+    // Edit private message
+    editPrivateMessage(id) {
+        const app = this.app;
+        // Find the message in conversationMessages
+        const message = app.conversationMessages.find(msg => msg.id === id);
+        if (!message) {
+            console.warn('Private message not found:', id);
+            return;
+        }
+
+        // Set editing flags
+        app.editingEntryId = id;
+        app.currentEntryIsPrivate = true;
+        app.currentPrivateMessageContactId = message.contact_id;
+        console.log('Editing message ID:', id, 'Contact ID:', message.contact_id);
+
+        // Populate conversation input
+        const conversationInput = document.getElementById('conversationInput');
+        if (conversationInput) {
+            conversationInput.value = message.text || '';
+            conversationInput.focus();
+            // Trigger auto-resize
+            conversationInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        // Optionally change send button text to "Update"
+        // const conversationSendBtn = document.getElementById('conversationSendBtn');
+        // if (conversationSendBtn) {
+        //     const originalText = conversationSendBtn.dataset.originalText || conversationSendBtn.textContent;
+        //     conversationSendBtn.dataset.originalText = originalText;
+        //     conversationSendBtn.textContent = app.t('update') || 'Update';
+        // }
     }
 
     renderUserEntries(entries, listElement) {
