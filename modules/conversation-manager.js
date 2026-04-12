@@ -373,6 +373,11 @@ export class ConversationManager {
                 }
             };
             // freshInput.focus();
+            
+            // Ensure input is not focused when opening the conversation
+            setTimeout(() => {
+                freshInput.blur();
+            }, 50);
         };
 
         if (contactsListSection) contactsListSection.classList.add('hidden');
@@ -390,6 +395,9 @@ export class ConversationManager {
             if (!entries || entries.length === 0) {
                 if (conversationMessages) conversationMessages.innerHTML = '<div class="conversation-empty">Нет сообщений. Начните диалог!</div>';
                 setupConversationSendHandlers();
+                setTimeout(() => {
+                    if (conversationInput) conversationInput.blur();
+                }, 50);
                 return;
             }
             app.conversationMessages = entries;
@@ -456,9 +464,12 @@ export class ConversationManager {
         }
 
         setupConversationSendHandlers();
-        if (conversationInput) {
-            conversationInput.blur();
-        }
+        // Defer blur to ensure it happens after all focus events have settled
+        setTimeout(() => {
+            if (conversationInput) {
+                conversationInput.blur();
+            }
+        }, 50);
     }
 
     renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
