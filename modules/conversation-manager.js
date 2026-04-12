@@ -50,6 +50,7 @@ export class ConversationManager {
                             id: parentMsg.id,
                             username: parentUsername,
                             text: app.truncateQuote(parentMsg.message_text) || null,
+                            images: parentMsg.images || [],
                             createdAt: parentMsg.created_at
                         };
                     }
@@ -536,10 +537,49 @@ export class ConversationManager {
                 parentQuote.className = 'conversation-parent-quote';
                 parentQuote.style.userSelect = 'none';
                 parentQuote.style.webkitUserSelect = 'none';
-                parentQuote.innerHTML = `
-                    <div class="conversation-parent-quote-text">${app.escapeHtml(entry.parentEntry.text)}</div>
-                    <div class="conversation-parent-quote-author">— ${app.escapeHtml(entry.parentEntry.username)}</div>
-                `;
+                
+                // Build parent quote content
+                const quoteContent = document.createElement('div');
+                quoteContent.className = 'conversation-parent-quote-content';
+                
+                // Add text if present
+                if (entry.parentEntry.text && entry.parentEntry.text.trim()) {
+                    const textDiv = document.createElement('div');
+                    textDiv.className = 'conversation-parent-quote-text';
+                    textDiv.textContent = entry.parentEntry.text;
+                    quoteContent.appendChild(textDiv);
+                }
+                
+                // Add images if present
+                if (entry.parentEntry.images && entry.parentEntry.images.length > 0) {
+                    const imagesContainer = document.createElement('div');
+                    imagesContainer.className = 'conversation-parent-quote-images';
+                    entry.parentEntry.images.forEach(imgUrl => {
+                        const imgWrapper = document.createElement('div');
+                        imgWrapper.className = 'conversation-parent-quote-image-wrapper';
+                        const img = document.createElement('img');
+                        img.src = imgUrl;
+                        img.className = 'conversation-parent-quote-thumbnail';
+                        img.loading = 'lazy';
+                        img.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            // Open the image in modal
+                            app.showImageModal(imgUrl);
+                        });
+                        imgWrapper.appendChild(img);
+                        imagesContainer.appendChild(imgWrapper);
+                    });
+                    quoteContent.appendChild(imagesContainer);
+                }
+                
+                // Add author
+                const authorDiv = document.createElement('div');
+                authorDiv.className = 'conversation-parent-quote-author';
+                authorDiv.textContent = `— ${entry.parentEntry.username}`;
+                quoteContent.appendChild(authorDiv);
+                
+                parentQuote.appendChild(quoteContent);
+                
                 parentQuote.addEventListener('click', (e) => {
                     e.stopPropagation();
                     // Navigate to parent message in conversation list
@@ -629,8 +669,11 @@ export class ConversationManager {
             edited: false
         };
 
-        if (app.parentEntry) {
+        if (app.parentEntry && app.parentEntry.id) {
+            console.log('saveConversationMessage: parentEntry exists, id:', app.parentEntry.id, 'payload will include parent_entry_id');
             payload.parent_entry_id = app.parentEntry.id;
+        } else {
+            console.log('saveConversationMessage: parentEntry is null or undefined or missing id:', app.parentEntry);
         }
 
         try {

@@ -100,6 +100,13 @@ export class ImageManager {
             edited: false
         };
 
+        if (app.parentEntry && app.parentEntry.id) {
+            // console.log('attachImageToPrivateMessage: parentEntry exists, id:', app.parentEntry.id, 'payload will include parent_entry_id');
+            payload.parent_entry_id = app.parentEntry.id;
+        } else {
+            console.log('attachImageToPrivateMessage: parentEntry is null or undefined or missing id:', app.parentEntry);
+        }
+
         try {
             const { data, error } = await app.supabase
                 .from('private_messages')
@@ -119,7 +126,8 @@ export class ImageManager {
                     images: data.images,
                     createdAt: data.created_at,
                     type: 'entry',
-                    contact_id: contactUserId
+                    contact_id: contactUserId,
+                    parentEntry: app.parentEntry || null
                 };
 
                 if (!Array.isArray(app.conversationMessages)) {
@@ -131,6 +139,9 @@ export class ImageManager {
             }
 
             await app.sendPushNotification('private_message', data.id, app.t('entryContainsImages'));
+            
+            // Clear parent entry after sending
+            app.hideConversationQuote();
         } catch (error) {
             console.error('Error attaching image to private message:', error);
             alert(app.t('alertImageProcessingFailed'));

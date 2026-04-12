@@ -253,7 +253,8 @@ export class EntryManager {
                     id: entry.id,
                     username: entry.username || '',
                     createdAt: entry.createdAt || '',
-                    text: app.truncateQuote(entry.text)
+                    text: app.truncateQuote(entry.text),
+                    images: entry.images || []
                 };
                 app.showEntryForm();
             }, 600);

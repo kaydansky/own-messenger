@@ -2248,6 +2248,36 @@ label {
     margin-top: 2px;
 }
 
+.conversation-parent-quote-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.conversation-parent-quote-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.conversation-parent-quote-image-wrapper {
+    display: inline-block;
+}
+
+.conversation-parent-quote-thumbnail {
+    max-width: 60px;
+    max-height: 60px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    object-fit: cover;
+}
+
+.conversation-parent-quote-thumbnail:hover {
+    opacity: 0.8;
+}
+
 .conversation-message.highlight {
     background-color: rgba(102, 126, 234, 0.15);
     transition: background-color 0.5s ease;

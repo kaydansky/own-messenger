@@ -2131,7 +2131,8 @@ class DiaryApp {
                     id: entry.id,
                     username: entry.username || '',
                     createdAt: entry.createdAt || '',
-                    text: this.truncateQuote(entry.text)
+                    text: this.truncateQuote(entry.text),
+                    images: entry.images || []
                 };
                 this.showEntryForm();
             }, 600);
@@ -2497,8 +2498,8 @@ class DiaryApp {
         const inputContainer = document.querySelector('.conversation-input-container');
         if (!inputContainer) return;
 
-        // Remove any existing quote
-        this.hideConversationQuote();
+        // Remove any existing quote but don't clear parentEntry (we're setting a new one)
+        this.hideConversationQuote(false);
 
         // Create quote element similar to reply-quote
         const quoteDiv = document.createElement('div');
@@ -2522,7 +2523,41 @@ class DiaryApp {
 
         // Set content
         document.getElementById('conversationQuoteAuthor').textContent = `— ${this.escapeHtml(parentEntry.username)}`;
-        document.getElementById('conversationQuoteText').textContent = parentEntry.text;
+        
+        const quoteTextEl = document.getElementById('conversationQuoteText');
+        quoteTextEl.textContent = parentEntry.text;
+        
+        // Add images if present
+        if (parentEntry.images && parentEntry.images.length > 0) {
+            const imagesContainer = document.createElement('div');
+            imagesContainer.className = 'conversation-quote-images';
+            imagesContainer.style.display = 'flex';
+            imagesContainer.style.gap = '4px';
+            imagesContainer.style.marginTop = '4px';
+            imagesContainer.style.flexWrap = 'wrap';
+            
+            parentEntry.images.forEach(imgUrl => {
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'conversation-quote-image-wrapper';
+                const img = document.createElement('img');
+                img.src = imgUrl;
+                img.className = 'conversation-quote-thumbnail';
+                img.style.maxWidth = '60px';
+                img.style.maxHeight = '60px';
+                img.style.borderRadius = '4px';
+                img.style.cursor = 'pointer';
+                img.style.border = '1px solid var(--border-color)';
+                img.style.objectFit = 'cover';
+                img.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.showImageModal(imgUrl);
+                });
+                imgWrapper.appendChild(img);
+                imagesContainer.appendChild(imgWrapper);
+            });
+            
+            quoteTextEl.appendChild(imagesContainer);
+        }
 
         // Add click handler to navigate to parent message (click on quote)
         quoteDiv.addEventListener('click', (e) => {
@@ -2541,12 +2576,16 @@ class DiaryApp {
     }
 
     // Hide conversation quote
-    hideConversationQuote() {
+    hideConversationQuote(clearParentEntry = true) {
+        console.log('hideConversationQuote called, clearParentEntry:', clearParentEntry, 'current parentEntry:', this.parentEntry);
         if (this.conversationQuoteDisplay && this.conversationQuoteDisplay.parentNode) {
             this.conversationQuoteDisplay.remove();
         }
         this.conversationQuoteDisplay = null;
-        this.parentEntry = null;
+        if (clearParentEntry) {
+            this.parentEntry = null;
+            console.log('hideConversationQuote: parentEntry cleared');
+        }
     }
 
     // Navigate to parent message in conversation list
@@ -2941,7 +2980,8 @@ class DiaryApp {
                 id: entry.id,
                 username: entry.username || '',
                 createdAt: entry.createdAt || '',
-                text: this.truncateQuote(entry.text)
+                text: this.truncateQuote(entry.text),
+                images: entry.images || []
             };
             this.hideEntryActionsModal();
             this.showEntryForm();
@@ -2998,30 +3038,34 @@ class DiaryApp {
         document.getElementById('shareEntryModalBtn').style.display = 'none';
         
         // Set up reply button for private message (quote reply in conversation)
-        document.getElementById('replyEntryModalBtn').addEventListener('click', () => {
+        // Use onclick to replace any existing handler (avoid multiple listeners)
+        document.getElementById('replyEntryModalBtn').onclick = () => {
             if (!this.user || this.user.is_anonymous === true) {
                 alert(this.t('signInToAddEntries'));
                 return;
             }
             
-            this.parentEntry = {
-                id: entry.id,
-                username: entry.username || '',
-                createdAt: entry.createdAt || '',
-                text: this.truncateQuote(entry.text)
-            };
             this.hideEntryActionsModal();
             // Focus conversation input and show quote above it
             const conversationInput = document.getElementById('conversationInput');
             if (conversationInput) {
                 conversationInput.focus();
-                // Clear any previous quote
+                // Clear any previous quote BEFORE setting new parentEntry
                 this.hideConversationQuote();
+                // Set parentEntry AFTER clearing previous quote
+                this.parentEntry = {
+                    id: entry.id,
+                    username: entry.username || '',
+                    createdAt: entry.createdAt || '',
+                    text: this.truncateQuote(entry.text),
+                    images: entry.images || []
+                };
+                // console.log('Reply clicked: parentEntry set with id:', entry.id, 'parentEntry object:', this.parentEntry);
                 // Create and show quote display
                 this.showConversationQuote(entry);
                 // Do NOT prefill textarea with quote
             }
-        });
+        };
         
         // Store current entry info with private flag
         this.currentEntryId = entryId;
