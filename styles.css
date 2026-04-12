@@ -2255,6 +2255,7 @@ label {
 
 /* Disable text selection and touch callout for conversation messages */
 .conversation-message,
+.conversation-message *,
 .conversation-message-text,
 .conversation-message-time,
 .conversation-message-edited,
@@ -2266,6 +2267,7 @@ label {
     -moz-user-select: none;
     -ms-user-select: none;
     -webkit-touch-callout: none;
+    touch-action: manipulation;
 }
 
 .conversation-image-wrapper {

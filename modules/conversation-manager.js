@@ -456,6 +456,9 @@ export class ConversationManager {
         }
 
         setupConversationSendHandlers();
+        if (conversationInput) {
+            conversationInput.blur();
+        }
     }
 
     renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
@@ -510,6 +513,7 @@ export class ConversationManager {
             });
             messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer));
             messageDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+            messageDiv.addEventListener('selectstart', (e) => e.preventDefault());
             messageDiv.addEventListener('contextmenu', (e) => {
                 e.preventDefault();
                 app.showPrivateMessageActionsModal(entry.id, dateKey);
