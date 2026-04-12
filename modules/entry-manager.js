@@ -178,6 +178,30 @@ export class EntryManager {
             const cleanParentText = (entry.parentEntry.text || '').replace(/\[\d+\]/g, '');
             text.innerHTML = app.truncateText(cleanParentText);
 
+            // Add images if present
+            const parentImages = entry.parentEntry.images || [];
+            if (parentImages.length > 0) {
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'reply-quote-images';
+                
+                parentImages.forEach(imgUrl => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'reply-quote-image-wrapper';
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'reply-quote-thumbnail';
+                    img.loading = 'lazy';
+                    img.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        app.showImageModal(imgUrl);
+                    });
+                    imgWrapper.appendChild(img);
+                    imagesContainer.appendChild(imgWrapper);
+                });
+                
+                text.appendChild(imagesContainer);
+            }
+
             quote.appendChild(author);
             quote.appendChild(text);
             contentDiv.appendChild(quote);

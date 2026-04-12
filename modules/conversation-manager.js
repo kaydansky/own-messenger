@@ -551,25 +551,36 @@ export class ConversationManager {
                 }
                 
                 // Add images if present
-                if (entry.parentEntry.images && entry.parentEntry.images.length > 0) {
+                const parentImages = entry.parentEntry.images || [];
+                if (parentImages.length > 0) {
+                    console.log('Creating parent quote images for conversation entry', entry.id, 'images:', parentImages);
                     const imagesContainer = document.createElement('div');
                     imagesContainer.className = 'conversation-parent-quote-images';
-                    entry.parentEntry.images.forEach(imgUrl => {
+                    imagesContainer.setAttribute('data-debug', 'parent-images-container');
+                    parentImages.forEach((imgUrl, index) => {
                         const imgWrapper = document.createElement('div');
                         imgWrapper.className = 'conversation-parent-quote-image-wrapper';
+                        imgWrapper.setAttribute('data-debug', `parent-image-${index}`);
                         const img = document.createElement('img');
                         img.src = imgUrl;
                         img.className = 'conversation-parent-quote-thumbnail';
-                        img.loading = 'lazy';
+                        img.loading = 'eager'; // Force eager loading on mobile
+                        img.setAttribute('data-debug-url', imgUrl);
                         img.addEventListener('click', (e) => {
                             e.stopPropagation();
                             // Open the image in modal
                             app.showImageModal(imgUrl);
                         });
+                        img.addEventListener('error', (e) => {
+                            console.error('Failed to load parent image thumbnail:', imgUrl, e);
+                        });
                         imgWrapper.appendChild(img);
                         imagesContainer.appendChild(imgWrapper);
+                        console.log('Created conversation image thumbnail for URL:', imgUrl);
                     });
                     quoteContent.appendChild(imagesContainer);
+                } else {
+                    console.log('No parent images found for conversation entry', entry.id, 'parentEntry:', entry.parentEntry);
                 }
                 
                 // Add author

@@ -2259,6 +2259,8 @@ label {
     flex-wrap: wrap;
     gap: 4px;
     margin-top: 4px;
+    position: relative;
+    z-index: 1;
 }
 
 .conversation-parent-quote-image-wrapper {
@@ -2272,10 +2274,118 @@ label {
     cursor: pointer;
     border: 1px solid var(--border-color);
     object-fit: cover;
+    display: block;
+    visibility: visible;
 }
 
 .conversation-parent-quote-thumbnail:hover {
     opacity: 0.8;
+}
+
+/* Styles for conversation quote thumbnails (above input) */
+.conversation-quote-thumbnail {
+    max-width: 60px;
+    max-height: 60px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    object-fit: cover;
+    display: block;
+    visibility: visible;
+}
+
+.conversation-quote-thumbnail:hover {
+    opacity: 0.8;
+}
+
+.conversation-quote-images {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+}
+
+.conversation-quote-image-wrapper {
+    display: inline-block;
+}
+
+/* Styles for regular reply quote thumbnails (in entry form) */
+.reply-quote-thumbnail {
+    max-width: 60px;
+    max-height: 60px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    object-fit: cover;
+    display: block;
+    visibility: visible;
+}
+
+.reply-quote-thumbnail:hover {
+    opacity: 0.8;
+}
+
+.reply-quote-images {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+}
+
+.reply-quote-image-wrapper {
+    display: inline-block;
+}
+
+/* Ensure thumbnails are visible on mobile */
+@media (max-width: 768px) {
+    .conversation-parent-quote-thumbnail,
+    .conversation-quote-thumbnail,
+    .reply-quote-thumbnail {
+        max-width: 70px;
+        max-height: 70px;
+        min-width: 60px;
+        min-height: 60px;
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        border: 2px solid var(--border-color);
+        background-color: var(--day-bg);
+    }
+    
+    .conversation-parent-quote-images,
+    .conversation-quote-images,
+    .reply-quote-images {
+        display: flex !important;
+        flex-wrap: wrap;
+        gap: 6px;
+        visibility: visible !important;
+        opacity: 1 !important;
+        margin-top: 6px;
+        padding: 4px;
+        background-color: rgba(0, 0, 0, 0.05);
+        border-radius: 4px;
+    }
+    
+    /* Ensure parent quote container doesn't hide overflow */
+    .conversation-parent-quote,
+    .reply-quote {
+        overflow: visible !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+    
+    /* Force show any hidden thumbnail containers */
+    .conversation-parent-quote-images.hidden,
+    .conversation-quote-images.hidden,
+    .reply-quote-images.hidden {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
 }
 
 .conversation-message.highlight {

@@ -1266,6 +1266,7 @@ class DiaryApp {
                 id: entry.parent_entry.id,
                 username: entry.parent_entry.username || null,
                 text: this.truncateQuote(entry.parent_entry.text) || null,
+                images: entry.parent_entry.images || [],
                 createdAt: entry.parent_entry.created_at
             } : null
         };
@@ -2035,6 +2036,36 @@ class DiaryApp {
             const cleanParentText = (entry.parentEntry.text || '').replace(/\[\d+\]/g, '');
             text.innerHTML = this.truncateText(cleanParentText);
             
+            // Add images if present
+            const parentImages = entry.parentEntry.images || [];
+            if (parentImages.length > 0) {
+                console.log('Creating regular entry parent quote images for entry', entry.id, 'images:', parentImages);
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'reply-quote-images';
+                imagesContainer.setAttribute('data-debug', 'regular-parent-images-container');
+                parentImages.forEach((imgUrl, index) => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'reply-quote-image-wrapper';
+                    imgWrapper.setAttribute('data-debug', `regular-parent-image-${index}`);
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'reply-quote-thumbnail';
+                    img.loading = 'eager'; // Force eager loading on mobile
+                    img.setAttribute('data-debug-url', imgUrl);
+                    img.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.showImageModal(imgUrl);
+                    });
+                    imgWrapper.appendChild(img);
+                    imagesContainer.appendChild(imgWrapper);
+                    console.log('Created regular entry image thumbnail for URL:', imgUrl);
+                });
+                
+                text.appendChild(imagesContainer);
+            } else {
+                console.log('No parent images found for regular entry', entry.id, 'parentEntry:', entry.parentEntry);
+            }
+            
             quote.appendChild(author);
             quote.appendChild(text);
             contentDiv.appendChild(quote);
@@ -2468,7 +2499,36 @@ class DiaryApp {
         // Show parent entry quote if replying
         if (this.parentEntry) {
             this.replyQuoteAuthor.innerHTML = `— ${this.escapeHtml(this.parentEntry.username)}`;
-            this.replyQuoteText.textContent = this.parentEntry.text;
+            
+            // Clear existing content
+            this.replyQuoteText.innerHTML = '';
+            
+            // Add text
+            const textNode = document.createTextNode(this.parentEntry.text);
+            this.replyQuoteText.appendChild(textNode);
+            
+            // Add images if present
+            if (this.parentEntry.images && this.parentEntry.images.length > 0) {
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'reply-quote-images';
+                
+                this.parentEntry.images.forEach(imgUrl => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'reply-quote-image-wrapper';
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'reply-quote-thumbnail';
+                    img.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.showImageModal(imgUrl);
+                    });
+                    imgWrapper.appendChild(img);
+                    imagesContainer.appendChild(imgWrapper);
+                });
+                
+                this.replyQuoteText.appendChild(imagesContainer);
+            }
+            
             this.replyQuoteDisplay.classList.remove('hidden');
         } else {
             this.replyQuoteDisplay.classList.add('hidden');
@@ -2525,16 +2585,16 @@ class DiaryApp {
         document.getElementById('conversationQuoteAuthor').textContent = `— ${this.escapeHtml(parentEntry.username)}`;
         
         const quoteTextEl = document.getElementById('conversationQuoteText');
-        quoteTextEl.textContent = parentEntry.text;
+        // Clear existing content
+        quoteTextEl.innerHTML = '';
+        // Add text
+        const textNode = document.createTextNode(parentEntry.text);
+        quoteTextEl.appendChild(textNode);
         
         // Add images if present
         if (parentEntry.images && parentEntry.images.length > 0) {
             const imagesContainer = document.createElement('div');
             imagesContainer.className = 'conversation-quote-images';
-            imagesContainer.style.display = 'flex';
-            imagesContainer.style.gap = '4px';
-            imagesContainer.style.marginTop = '4px';
-            imagesContainer.style.flexWrap = 'wrap';
             
             parentEntry.images.forEach(imgUrl => {
                 const imgWrapper = document.createElement('div');
@@ -2542,12 +2602,6 @@ class DiaryApp {
                 const img = document.createElement('img');
                 img.src = imgUrl;
                 img.className = 'conversation-quote-thumbnail';
-                img.style.maxWidth = '60px';
-                img.style.maxHeight = '60px';
-                img.style.borderRadius = '4px';
-                img.style.cursor = 'pointer';
-                img.style.border = '1px solid var(--border-color)';
-                img.style.objectFit = 'cover';
                 img.addEventListener('click', (e) => {
                     e.stopPropagation();
                     this.showImageModal(imgUrl);
@@ -3061,8 +3115,8 @@ class DiaryApp {
                     images: entry.images || []
                 };
                 // console.log('Reply clicked: parentEntry set with id:', entry.id, 'parentEntry object:', this.parentEntry);
-                // Create and show quote display
-                this.showConversationQuote(entry);
+                // Create and show quote display - use the parentEntry we just created
+                this.showConversationQuote(this.parentEntry);
                 // Do NOT prefill textarea with quote
             }
         };
@@ -4276,6 +4330,30 @@ class DiaryApp {
             // Strip footnote references like [1] from the text
             const cleanParentText = (entry.parentEntry.text || '').replace(/\[\d+\]/g, '');
             text.innerHTML = this.truncateText(cleanParentText);
+            
+            // Add images if present
+            const parentImages = entry.parentEntry.images || [];
+            if (parentImages.length > 0) {
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'reply-quote-images';
+                
+                parentImages.forEach(imgUrl => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'reply-quote-image-wrapper';
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.className = 'reply-quote-thumbnail';
+                    img.loading = 'lazy';
+                    img.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.showImageModal(imgUrl);
+                    });
+                    imgWrapper.appendChild(img);
+                    imagesContainer.appendChild(imgWrapper);
+                });
+                
+                text.appendChild(imagesContainer);
+            }
             
             quote.appendChild(author);
             quote.appendChild(text);
