@@ -2220,7 +2220,7 @@ label {
 }
 
 .conversation-parent-quote {
-    background-color: var(--day-bg);
+    background-color: var(--clear-btn-hover);
     border-left: 3px solid var(--primary-color);
     border-radius: 5px;
     padding: 6px 8px;
