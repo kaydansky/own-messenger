@@ -2546,6 +2546,7 @@ class DiaryApp {
             this.conversationQuoteDisplay.remove();
         }
         this.conversationQuoteDisplay = null;
+        this.parentEntry = null;
     }
 
     // Navigate to parent message in conversation list
@@ -5286,6 +5287,9 @@ class DiaryApp {
         this.conversationOldestId = null;
         this.isLoadingMoreMessages = false;
         this.conversationHasMoreMessages = true;
+        
+        // Clear any pending reply quote
+        this.hideConversationQuote();
         
         // Clean up conversation-specific popstate handler
         if (this._conversationPopStateHandler) {
