@@ -248,7 +248,7 @@ body {
     position: relative;
     background: var(--container-bg);
     border-radius: 8px 8px 8px 8px;
-    border: 1px solid var(--border-color);
+    border-top: 1px solid var(--border-color);
     padding: 5px;
     margin-top: -1px;
     z-index: 1;
@@ -264,10 +264,10 @@ body {
 }
 
 .contacts-section {
-    padding: 5px;
+    padding: 10px;
     background: var(--entry-bg);
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
+    /* border-radius: 8px; */
+    /* border: 1px solid var(--border-color); */
 }
 
 .contacts-section h3 {
@@ -1490,7 +1490,7 @@ label {
     }
 
     .content {
-        padding: 20px;
+        padding: 5px;
     }
 
     .calendar-header {
@@ -1576,7 +1576,7 @@ label {
     }
 
     .content {
-        padding: 15px;
+        padding: 5px;
     }
 
     .calendar-header h2 {
@@ -2075,7 +2075,7 @@ label {
 
 .clickable-user-item {
     cursor: pointer;
-    padding: 5px;
+    padding: 3px;
     border-radius: 6px;
     transition: background-color 0.2s;
 }
@@ -2088,11 +2088,11 @@ label {
 
 .user-name {
     font-weight: 500;
-    font-size: 1.2rem;
+    font-size: 1.3rem;
 }
 
 .message-preview {
-    font-size: 1rem;
+    font-size: 1.1rem;
     color: var(--text-color);
     opacity: 0.7;
     white-space: nowrap;
@@ -2163,7 +2163,7 @@ label {
 
 .conversation-date-header {
     align-self: center;
-    font-size: 0.8rem;
+    font-size: 1rem;
     color: var(--text-color);
     opacity: 0.7;
     background: var(--day-bg);
@@ -2201,7 +2201,7 @@ label {
 }
 
 .conversation-message-text {
-    font-size: 1.2rem;
+    font-size: 1.3rem;
 }
 
 .conversation-message-time {
@@ -2212,7 +2212,7 @@ label {
 }
 
 .conversation-message-edited {
-    font-size: 0.65rem;
+    font-size: 0.85rem;
     opacity: 0.5;
     text-align: right;
     margin-top: 2px;
@@ -2251,6 +2251,21 @@ label {
 .conversation-message.highlight {
     background-color: rgba(102, 126, 234, 0.15);
     transition: background-color 0.5s ease;
+}
+
+/* Disable text selection and touch callout for conversation messages */
+.conversation-message,
+.conversation-message-text,
+.conversation-message-time,
+.conversation-message-edited,
+.conversation-parent-quote,
+.conversation-parent-quote-text,
+.conversation-parent-quote-author {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .conversation-image-wrapper {

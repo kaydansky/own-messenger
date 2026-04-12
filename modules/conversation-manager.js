@@ -362,7 +362,6 @@ export class ConversationManager {
                     freshInput.disabled = false;
                     freshSendBtn.disabled = false;
                     if (freshImageBtn) freshImageBtn.disabled = false;
-                    freshInput.focus();
                 }
             };
 
@@ -373,7 +372,7 @@ export class ConversationManager {
                     sendMessage();
                 }
             };
-            freshInput.focus();
+            // freshInput.focus();
         };
 
         if (contactsListSection) contactsListSection.classList.add('hidden');
@@ -390,7 +389,6 @@ export class ConversationManager {
             if (conversationMessages) conversationMessages.innerHTML = '';
             if (!entries || entries.length === 0) {
                 if (conversationMessages) conversationMessages.innerHTML = '<div class="conversation-empty">Нет сообщений. Начните диалог!</div>';
-                if (conversationInput) conversationInput.focus();
                 setupConversationSendHandlers();
                 return;
             }
@@ -498,6 +496,8 @@ export class ConversationManager {
             const messageDiv = document.createElement('div');
             const isSent = entry.user_id === app.user?.id;
             messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
+            messageDiv.style.userSelect = 'none';
+            messageDiv.style.webkitUserSelect = 'none';
             messageDiv.dataset.date = dateKey;
             messageDiv.dataset.entryId = entry.id;
 
@@ -519,6 +519,8 @@ export class ConversationManager {
             if (entry.parentEntry && entry.parentEntry.id) {
                 const parentQuote = document.createElement('div');
                 parentQuote.className = 'conversation-parent-quote';
+                parentQuote.style.userSelect = 'none';
+                parentQuote.style.webkitUserSelect = 'none';
                 parentQuote.innerHTML = `
                     <div class="conversation-parent-quote-text">${app.escapeHtml(entry.parentEntry.text)}</div>
                     <div class="conversation-parent-quote-author">— ${app.escapeHtml(entry.parentEntry.username)}</div>
@@ -539,6 +541,8 @@ export class ConversationManager {
 
             const textSpan = document.createElement('div');
             textSpan.className = 'conversation-message-text';
+            textSpan.style.userSelect = 'none';
+            textSpan.style.webkitUserSelect = 'none';
             if (entry.text && entry.text.trim()) textSpan.textContent = entry.text;
             if (entry.images && entry.images.length > 0) {
                 entry.images.forEach(imgUrl => {
@@ -556,12 +560,16 @@ export class ConversationManager {
 
             const timeSpan = document.createElement('div');
             timeSpan.className = 'conversation-message-time';
+            timeSpan.style.userSelect = 'none';
+            timeSpan.style.webkitUserSelect = 'none';
             timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
             // Add edited indicator if message was edited
             if (entry.isEdited && entry.editDate) {
                 const editSpan = document.createElement('div');
                 editSpan.className = 'conversation-message-edited';
+                editSpan.style.userSelect = 'none';
+                editSpan.style.webkitUserSelect = 'none';
                 const editTime = new Date(entry.editDate);
                 const formattedTime = editTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
                 editSpan.textContent = ` ${app.t('editedAt')} ${formattedTime}`;
@@ -735,7 +743,6 @@ export class ConversationManager {
         const conversationInput = document.getElementById('conversationInput');
         if (conversationInput) {
             conversationInput.value = message.text || '';
-            conversationInput.focus();
             // Trigger auto-resize
             conversationInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
