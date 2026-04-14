@@ -48,7 +48,7 @@ serve(async (req) => {
       return json({ error: 'Invalid JSON in request body' }, 400)
     }
 
-    const { username, userId, type, date, entryId, message } = body
+    const { username, userId, type, date, entryId, message, contactId } = body
 
     // Validate required fields
     if (!username || !userId || !type || !date) {
@@ -61,13 +61,33 @@ serve(async (req) => {
       return json({ error: 'Invalid type. Must be: entry, image, poll, or private_message' }, 400)
     }
 
+    // For private messages, contactId is required
+    if (type === 'private_message' && !contactId) {
+      console.warn('Missing contactId for private message:', { username, userId, type, date })
+      return json({ error: 'Missing contactId for private message' }, 400)
+    }
+
     const supabaseClient = createClient(supabaseUrl, supabaseKey)
 
-    // Fetch subscriptions for all users except author
-    const { data: subscriptionsData, error: subError } = await supabaseClient
-      .from('push_subscriptions')
-      .select('subscription, user_id')
-      .neq('user_id', userId)
+    let subscriptionsData
+    let subError
+    if (type === 'private_message') {
+      // Fetch subscription only for the contact user
+      const result = await supabaseClient
+        .from('push_subscriptions')
+        .select('subscription, user_id')
+        .eq('user_id', contactId)
+      subscriptionsData = result.data
+      subError = result.error
+    } else {
+      // Fetch subscriptions for all users except author
+      const result = await supabaseClient
+        .from('push_subscriptions')
+        .select('subscription, user_id')
+        .neq('user_id', userId)
+      subscriptionsData = result.data
+      subError = result.error
+    }
 
     if (subError) {
       console.error('Failed to fetch subscriptions:', subError)

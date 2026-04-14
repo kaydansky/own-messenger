@@ -701,8 +701,8 @@ class DiaryApp {
         return outputArray;
     }
 
-    // Send push notification to all users except author
-    async sendPushNotification(type, entryId = null, message = null) {
+    // Send push notification to all users except author (or to contact_id for private messages)
+    async sendPushNotification(type, entryId = null, message = null, contactId = null) {
         // return;
         if (!this.user || this.user.is_anonymous === true) return;
 
@@ -719,7 +719,8 @@ class DiaryApp {
                     type: type,
                     date: this.selectedDate,
                     entryId: entryId,
-                    message: message
+                    message: message,
+                    contactId: contactId
                 })
             });
         } catch (error) {

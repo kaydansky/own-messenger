@@ -138,7 +138,7 @@ export class ImageManager {
                 conversationContainer.scrollTop = conversationContainer.scrollHeight;
             }
 
-            await app.sendPushNotification('private_message', data.id, app.t('entryContainsImages'));
+            await app.sendPushNotification('private_message', data.id, app.t('entryContainsImages'), contactUserId);
             
             // Clear parent entry after sending
             app.hideConversationQuote();

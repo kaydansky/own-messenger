@@ -749,7 +749,7 @@ export class ConversationManager {
                     conversationContainer.scrollTop = conversationContainer.scrollHeight;
                 }
 
-                await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text));
+                await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text), contactUserId);
             }
 
             // Clear input and reset UI
