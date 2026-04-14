@@ -2373,9 +2373,14 @@ label {
     .conversation-parent-quote,
     .reply-quote {
         overflow: visible !important;
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
+    }
+    
+    /* Ensure hidden reply quotes stay hidden on mobile */
+    .conversation-parent-quote.hidden,
+    .reply-quote.hidden {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
     }
     
     /* Force show any hidden thumbnail containers */

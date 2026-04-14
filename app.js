@@ -364,7 +364,7 @@ class DiaryApp {
         const entryId = params.get('entryId');
         const type = params.get('type');
         
-        if (type !== 'private_message') {
+        if (type && type !== 'private_message') {
             const [year, month] = date.split('-').map(Number);
             this.currentDate = new Date(year, month - 1, 1);
             this.selectedDate = date;
@@ -377,7 +377,7 @@ class DiaryApp {
                 }
             });
             window.history.replaceState({}, '', '/');
-        } else {
+        } else if (type) {
             // Handle private message notification
             this.handlePrivateMessageNotification(entryId);
             window.history.replaceState({}, '', '/');
