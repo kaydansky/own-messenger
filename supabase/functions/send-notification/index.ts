@@ -122,7 +122,8 @@ serve(async (req) => {
       data: {
         url: '/',
         date: date,
-        entryId: entryId
+        entryId: entryId,
+        type: type
       }
     })
 

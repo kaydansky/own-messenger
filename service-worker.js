@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.5.6';
+const CACHE_NAME = 'diary-cloud-v1.5.7';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -148,8 +148,8 @@ self.addEventListener('notificationclick', event => {
     const data = event.notification.data || {};
     let url = '/';
     
-    if (data.date && data.entryId) {
-        url = `/?date=${data.date}&entryId=${data.entryId}`;
+    if (data.date && data.entryId && data.type) {
+        url = `/?date=${data.date}&entryId=${data.entryId}&type=${data.type}`;
     }
     
     event.waitUntil(

@@ -362,8 +362,9 @@ class DiaryApp {
         const params = new URLSearchParams(window.location.search);
         const date = params.get('date');
         const entryId = params.get('entryId');
+        const type = params.get('type');
         
-        if (date) {
+        if (type !== 'private_message') {
             const [year, month] = date.split('-').map(Number);
             this.currentDate = new Date(year, month - 1, 1);
             this.selectedDate = date;
@@ -376,30 +377,120 @@ class DiaryApp {
                 }
             });
             window.history.replaceState({}, '', '/');
+        } else {
+            // Handle private message notification
+            this.handlePrivateMessageNotification(entryId);
+            window.history.replaceState({}, '', '/');
         }
-        
-        // Listen for messages from service worker
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.addEventListener('message', (event) => {
-                if (event.data.type === 'OPEN_ENTRY') {
-                    const { date, entryId } = event.data;
+    }
 
-                    if (date) {
-                        const [year, month] = date.split('-').map(Number);
-                        this.currentDate = new Date(year, month - 1, 1);
-                        this.selectedDate = date;
-                        this.loadEntriesForMonth(year, month - 1).then(() => {
-                            this.renderCalendar();
-                            this.showEntries(date);
-                            this.entriesSection.classList.remove('hidden');
-                            if (entryId) {
-                                this.scrollToEntry(entryId);
-                            }
-                        });
-                    }
-                }
-            });
+    // Handle private message notification
+    async handlePrivateMessageNotification(messageId) {
+        if (!messageId || !this.user) {
+            console.warn('No message ID or user not logged in');
+            return;
         }
+
+        try {
+            // Fetch the private message from supabase
+            const { data: message, error } = await this.supabase
+                .from('private_messages')
+                .select('id, message_text, images, created_at, sender_id, contact_id')
+                .eq('id', messageId)
+                .single();
+
+            if (error) {
+                console.error('Error fetching private message:', error);
+                return;
+            }
+
+            if (!message) {
+                console.warn('Private message not found');
+                return;
+            }
+
+            // Check that the logged user has access to the message (their ID = contact_id)
+            if (message.contact_id !== this.user.id) {
+                console.warn('User does not have access to this message');
+                // Optionally show an alert to the user
+                this.showToast(this.t('accessDenied') || 'You do not have access to this message');
+                return;
+            }
+
+            // Determine the contact user (sender)
+            const contactUserId = message.sender_id;
+            
+            // Fetch contact username
+            const { data: contactUser } = await this.supabase
+                .from('users')
+                .select('username')
+                .eq('id', contactUserId)
+                .single();
+
+            const contactUsername = contactUser?.username || 'Unknown';
+
+            // Navigate to contactsTab
+            this.switchToContactsTab();
+
+            // Open conversation with the contact
+            await this.conversationManager.showPrivateConversation(contactUserId, contactUsername);
+
+            // Scroll to the specific message after conversation loads
+            setTimeout(() => {
+                this.scrollToPrivateMessage(messageId);
+            }, 500);
+
+        } catch (error) {
+            console.error('Error handling private message notification:', error);
+        }
+    }
+
+    // Switch to contacts tab
+    switchToContactsTab() {
+        const tabButtons = document.querySelectorAll('.main-tab');
+        const tabPanes = document.querySelectorAll('.tab-pane');
+
+        // Deny access to contacts tab for not authenticated users
+        if (!this.user || this.user.is_anonymous === true) {
+            alert(this.t('signInToViewContacts'));
+            return;
+        }
+
+        // Update active button
+        tabButtons.forEach(btn => {
+            if (btn.dataset.tab === 'contactsTab') {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        // Show active pane
+        tabPanes.forEach(pane => {
+            if (pane.id === 'contactsTab') {
+                pane.classList.add('active');
+            } else {
+                pane.classList.remove('active');
+            }
+        });
+
+        // Save selected tab to localStorage
+        localStorage.setItem('selectedTab', 'contactsTab');
+
+        // Load contacts list
+        this.loadContactsList();
+    }
+
+    // Scroll to a specific private message in the conversation
+    scrollToPrivateMessage(messageId) {
+        setTimeout(() => {
+            const messageEl = document.querySelector(`.conversation-message[data-entry-id="${messageId}"]`);
+            if (messageEl) {
+                messageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                messageEl.classList.add('highlight');
+                setTimeout(() => messageEl.classList.remove('highlight'), 2000);
+            }
+        }, 100);
     }
 
     // Check localStorage for navigation target (e.g., from quote click)

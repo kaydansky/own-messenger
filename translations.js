@@ -168,7 +168,9 @@ const translations = {
         loadMoreEntries: 'Load more entries',
         backToPeople: 'Back to people list',
         viewUserEntries: 'View user entries',
-        entryContainsImages: 'This entry contains images'
+        privateConversation: 'Private Conversation',
+        viewingPrivateConversation: 'Viewing private conversation with',
+        accessDenied: 'Access Denied'
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -339,7 +341,9 @@ const translations = {
         loadMoreEntries: 'Charger plus d\'entrées',
         backToPeople: 'Retour à la liste des personnes',
         viewUserEntries: 'Voir les entrées de l\'utilisateur',
-        entryContainsImages: 'L\'entrée contient des images'
+        privateConversation: 'Conversation privée',
+        viewingPrivateConversation: 'Affichage de la conversation privée avec',
+        accessDenied: 'Accès refusé'
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -511,9 +515,9 @@ const translations = {
         loadMoreEntries: 'Weitere Einträge laden',
         backToPeople: 'Zurück zur Personenliste',
         viewUserEntries: 'Benutzereinträge anzeigen',
-        entryContainsImages: 'Dieser Eintrag enthält Bilder',
         privateConversation: 'Private Conversation',
-        viewingPrivateConversation: 'Viewing private conversation with'
+        viewingPrivateConversation: 'Viewing private conversation with',
+        accessDenied: 'Access Denied'
     },
     ru: {
         appTitle: 'Тишинка',
@@ -686,6 +690,8 @@ const translations = {
         viewUserEntries: 'Посмотреть все записи пользователя',
         privateConversation: 'Личная переписка',
         viewingPrivateConversation: 'Просмотр личной переписки с',
-        entryContainsImages: 'Новое изображение'
+        accessDenied: 'Доступ запрещён',
+        message: 'Сообщение',
+        attachImage: 'Прикрепить изображение',
     }
 };

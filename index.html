@@ -14,7 +14,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=27">
+    <link rel="stylesheet" href="styles.css?v=28">
 </head>
 <body>
     <!-- Authentication Container -->
@@ -268,7 +268,8 @@
                                     <textarea
                                         class="conversation-input"
                                         id="conversationInput"
-                                        placeholder="Написать сообщение..."
+                                        placeholder="Сообщение"
+                                        data-i18n-placeholder="message"
                                         maxlength="1000"
                                     ></textarea>
                                     <button class="conversation-send-btn" id="conversationImageBtn" title="Прикрепить изображение">
@@ -479,7 +480,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=15"></script>
-    <script src="translations.js?v=23"></script>
-    <script type="module" src="app.js?v=38"></script>
+    <script src="translations.js?v=24"></script>
+    <script type="module" src="app.js?v=39"></script>
 </body>
 </html>
