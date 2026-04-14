@@ -27,6 +27,7 @@
     --save-btn-hover: #3f824e;
     --clear-btn-bg: #6c757d;
     --clear-btn-hover: #5a6268;
+    --bg-quoted: #c3c7dc;
     --share-btn-color: #28a745;
     --share-btn-hover: #218838;
     --edit-btn-color: #ffc107;
@@ -58,6 +59,7 @@
     --save-btn-hover: #43705a;
     --clear-btn-bg: #718096;
     --clear-btn-hover: #4a5568;
+    --bg-quoted: #4a5568;
     --share-btn-color: #5ab581;
     --share-btn-hover: #2f9e4f;
     --edit-btn-color: #d69e2e;
@@ -90,6 +92,7 @@
         --bg-msg-sent: #4f5f53;
         --clear-btn-bg: #718096;
         --clear-btn-hover: #4a5568;
+        --bg-quoted: #4a5568;
         --share-btn-color: #5ab581;
         --share-btn-hover: #2f9e4f;
         --edit-btn-color: #d69e2e;
@@ -2230,7 +2233,7 @@ label {
 }
 
 .conversation-parent-quote {
-    background-color: var(--clear-btn-hover);
+    background-color: var(--bg-quoted);
     border-left: 3px solid var(--primary-color);
     border-radius: 5px;
     padding: 6px 8px;
