@@ -869,6 +869,7 @@ class DiaryApp {
         });
 
         document.getElementById('cameraBtn').addEventListener('click', () => this.cameraInput.click());
+        document.getElementById('selectImageBtn').addEventListener('click', () => this.fileInput.click());
         document.getElementById('cancelImageBtn').addEventListener('click', () => this.hideMobileOptions());
         document.getElementById('shareImageBtn').addEventListener('click', () => this.shareImage());
         document.getElementById('deleteImageBtn').addEventListener('click', () => this.confirmImageDelete());
