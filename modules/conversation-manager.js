@@ -514,10 +514,11 @@ export class ConversationManager {
             const messageDiv = document.createElement('div');
             const isSent = entry.user_id === app.user?.id;
             // Mark received messages as read
+            console.log('Processing conversation message ID:', entry.id, 'read status:', entry.read, 'contact_id:', entry.contact_id, 'app.user?.id:', app.user?.id);
             if (entry.contact_id === app.user?.id && !entry.read) {
                 idsToMarkRead.push(entry.id);
-                entry.read = true;
-                entry.readTimestamp = new Date().toISOString();
+                // entry.read = true;
+                // entry.readTimestamp = new Date().toISOString();
             }
             messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
             messageDiv.style.userSelect = 'none';
@@ -671,6 +672,7 @@ export class ConversationManager {
         });
 
         // Mark messages as read in Supabase
+        console.log('Marking messages as read with IDs:', idsToMarkRead);
         if (idsToMarkRead.length > 0) {
             app.supabase
                 .from('private_messages')
