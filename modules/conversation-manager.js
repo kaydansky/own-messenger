@@ -66,6 +66,8 @@ export class ConversationManager {
                     updated_at: msg.edit_timestamp || msg.created_at,
                     is_edited: isEdited,
                     edit_date: editDate,
+                    read: msg.read || false,
+                    read_timestamp: msg.read_timestamp || null,
                     date,
                     contact_id: msg.contact_id,
                     parent_entry: parentEntry
@@ -496,6 +498,7 @@ export class ConversationManager {
         })();
 
         let lastDateKey = existingBoundaryDateKey;
+        const idsToMarkRead = [];
         entries.forEach(entry => {
             const messageDate = new Date(entry.createdAt);
             const dateKey = app.formatDateKey(messageDate);
@@ -510,6 +513,12 @@ export class ConversationManager {
 
             const messageDiv = document.createElement('div');
             const isSent = entry.user_id === app.user?.id;
+            // Mark received messages as read
+            if (entry.contact_id === app.user?.id && !entry.read) {
+                idsToMarkRead.push(entry.id);
+                entry.read = true;
+                entry.readTimestamp = new Date().toISOString();
+            }
             messageDiv.className = `conversation-message ${isSent ? 'sent' : 'received'}`;
             messageDiv.style.userSelect = 'none';
             messageDiv.style.webkitUserSelect = 'none';
@@ -553,7 +562,7 @@ export class ConversationManager {
                 // Add images if present
                 const parentImages = entry.parentEntry.images || [];
                 if (parentImages.length > 0) {
-                    console.log('Creating parent quote images for conversation entry', entry.id, 'images:', parentImages);
+                    // console.log('Creating parent quote images for conversation entry', entry.id, 'images:', parentImages);
                     const imagesContainer = document.createElement('div');
                     imagesContainer.className = 'conversation-parent-quote-images';
                     imagesContainer.setAttribute('data-debug', 'parent-images-container');
@@ -576,11 +585,11 @@ export class ConversationManager {
                         });
                         imgWrapper.appendChild(img);
                         imagesContainer.appendChild(imgWrapper);
-                        console.log('Created conversation image thumbnail for URL:', imgUrl);
+                        // console.log('Created conversation image thumbnail for URL:', imgUrl);
                     });
                     quoteContent.appendChild(imagesContainer);
                 } else {
-                    console.log('No parent images found for conversation entry', entry.id, 'parentEntry:', entry.parentEntry);
+                    // console.log('No parent images found for conversation entry', entry.id, 'parentEntry:', entry.parentEntry);
                 }
                 
                 // Add author
@@ -628,7 +637,21 @@ export class ConversationManager {
             timeSpan.className = 'conversation-message-time';
             timeSpan.style.userSelect = 'none';
             timeSpan.style.webkitUserSelect = 'none';
-            timeSpan.textContent = messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            const timeText = document.createTextNode(messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }));
+            timeSpan.appendChild(timeText);
+
+            // Add read status check mark for sent messages
+            if (isSent) {
+                const readSpan = document.createElement('span');
+                readSpan.className = 'conversation-message-read';
+                if (entry.read) {
+                    readSpan.classList.add('read');
+                }
+                const icon = document.createElement('i');
+                icon.className = entry.read ? 'bi bi-check-all' : 'bi bi-check';
+                readSpan.appendChild(icon);
+                timeSpan.appendChild(readSpan);
+            }
 
             // Add edited indicator if message was edited
             if (entry.isEdited && entry.editDate) {
@@ -646,6 +669,17 @@ export class ConversationManager {
             messageDiv.appendChild(timeSpan);
             fragment.appendChild(messageDiv);
         });
+
+        // Mark messages as read in Supabase
+        if (idsToMarkRead.length > 0) {
+            app.supabase
+                .from('private_messages')
+                .update({ read: true, read_timestamp: new Date().toISOString() })
+                .in('id', idsToMarkRead)
+                .then(({ error }) => {
+                    if (error) console.error('Failed to mark messages as read:', error);
+                });
+        }
 
         if (prepend && container.firstChild) {
             container.insertBefore(fragment, container.firstChild);

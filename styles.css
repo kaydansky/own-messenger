@@ -2205,10 +2205,20 @@ label {
 }
 
 .conversation-message-time {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     opacity: 0.6;
     text-align: right;
     margin-top: 4px;
+}
+
+.conversation-message-read {
+    margin-left: 4px;
+    opacity: 0.6;
+    font-size: 0.9rem;
+}
+.conversation-message-read.read {
+    opacity: 1;
+    color: #007bff;
 }
 
 .conversation-message-edited {
