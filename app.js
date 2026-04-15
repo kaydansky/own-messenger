@@ -4202,11 +4202,21 @@ class DiaryApp {
                 .order('created_at', { ascending: false });
 
             if (!error && data && data.length > 0) {
-                users = data.map(u => ({
-                    id: u.id,
-                    username: u?.username || u.email || 'Unknown',
-                    created_at: u.created_at
-                }));
+                // Deduplicate by user id to prevent duplicates while preserving order
+                const userMap = new Map();
+                const deduped = [];
+                data.forEach(u => {
+                    if (u.id && !userMap.has(u.id)) {
+                        const userObj = {
+                            id: u.id,
+                            username: u?.username || u.email || 'Unknown',
+                            created_at: u.created_at
+                        };
+                        userMap.set(u.id, userObj);
+                        deduped.push(userObj);
+                    }
+                });
+                users = deduped;
             }
         } catch (err) {
             // ignore and fallback

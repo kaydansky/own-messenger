@@ -184,7 +184,31 @@ export class ConversationManager {
             });
         }
         
-        sortedUsers.forEach(u => {
+        // Debug: Check for duplicates in sortedUsers and filter them out
+        console.log('[renderUserList] Total users before deduplication:', sortedUsers.length);
+        const seenIds = new Set();
+        const uniqueUsers = [];
+        const duplicates = [];
+        
+        sortedUsers.forEach((u, index) => {
+            if (u.id && seenIds.has(u.id)) {
+                duplicates.push({ index, id: u.id, username: u.username });
+            } else if (u.id) {
+                seenIds.add(u.id);
+                uniqueUsers.push(u);
+            } else {
+                // Users without id - include them but warn
+                console.warn('[renderUserList] User without id found:', u);
+                uniqueUsers.push(u);
+            }
+        });
+        
+        if (duplicates.length > 0) {
+            console.warn('[renderUserList] Found and removed duplicate users:', duplicates);
+            console.log('[renderUserList] Unique users count:', uniqueUsers.length);
+        }
+        
+        uniqueUsers.forEach(u => {
             const li = document.createElement('li');
             li.className = 'clickable-user-item';
             li.dataset.userId = u.id || '';
@@ -366,8 +390,28 @@ export class ConversationManager {
         const users = await app.fetchUsers();
         console.log('[ForwardModal] Users fetched:', users.length);
 
-        // Render list with checkboxes
-        users.forEach(u => {
+        // Debug: Check for duplicates and filter them out
+        console.log('[ForwardModal] Total users before deduplication:', users.length);
+        const seenIds = new Set();
+        const uniqueUsers = [];
+        const duplicates = [];
+        
+        users.forEach((u, index) => {
+            if (u.id && seenIds.has(u.id)) {
+                duplicates.push({ index, id: u.id, username: u.username });
+            } else if (u.id) {
+                seenIds.add(u.id);
+                uniqueUsers.push(u);
+            }
+        });
+        
+        if (duplicates.length > 0) {
+            console.warn('[ForwardModal] Found and removed duplicate users:', duplicates);
+            console.log('[ForwardModal] Unique users count:', uniqueUsers.length);
+        }
+        
+        // Render list with checkboxes using unique users
+        uniqueUsers.forEach(u => {
             if (u.id === app.user.id) return; // don't forward to self
             const li = document.createElement('li');
             const label = document.createElement('label');
