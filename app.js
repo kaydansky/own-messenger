@@ -1012,6 +1012,7 @@ class DiaryApp {
         
         document.getElementById('shareEntryModalBtn').addEventListener('click', () => this.handleEntryAction('share'));
         document.getElementById('copyEntryModalBtn').addEventListener('click', () => this.handleEntryAction('copy'));
+        document.getElementById('forwardEntryModalBtn').addEventListener('click', () => this.handleEntryAction('forward'));
         document.getElementById('imageEntryModalBtn').addEventListener('click', () => this.handleEntryAction('image'));
         document.getElementById('editEntryModalBtn').addEventListener('click', () => this.handleEntryAction('edit'));
         document.getElementById('deleteEntryModalBtn').addEventListener('click', () => this.handleEntryAction('delete'));
@@ -1038,6 +1039,10 @@ class DiaryApp {
         });
         document.getElementById('closeUserEntriesBtn').addEventListener('click', () => this.hideUserEntriesModal());
         document.getElementById('loadMoreEntriesBtn').addEventListener('click', () => this.loadMoreUserEntries());
+        
+        // Forward modal event listeners
+        document.getElementById('forwardCancelBtn').addEventListener('click', () => this.hideForwardModal());
+        document.getElementById('forwardSendBtn').addEventListener('click', () => this.handleForwardSend());
         
         // document.getElementById('clearCacheBtn').addEventListener('click', () => this.clearCache());
         document.addEventListener('click', () => this.hideHeaderMenu());
@@ -1128,7 +1133,13 @@ class DiaryApp {
             document.getElementById('userEntriesEmpty').classList.add('hidden');
             document.getElementById('loadMoreEntriesBtn').classList.add('hidden');
         });
-        this.modalManager.register('forward', 'forwardModal');
+        this.modalManager.register('forward', 'forwardModal', null, () => {
+            // Clear forward modal state
+            const forwardUsersList = document.getElementById('forwardUsersList');
+            const forwardLoading = document.getElementById('forwardLoading');
+            if (forwardUsersList) forwardUsersList.innerHTML = '';
+            if (forwardLoading) forwardLoading.classList.add('hidden');
+        });
     }
 
     // Load entries for specific month from Supabase
@@ -2138,7 +2149,6 @@ class DiaryApp {
             // Add images if present
             const parentImages = entry.parentEntry.images || [];
             if (parentImages.length > 0) {
-                console.log('Creating regular entry parent quote images for entry', entry.id, 'images:', parentImages);
                 const imagesContainer = document.createElement('div');
                 imagesContainer.className = 'reply-quote-images';
                 imagesContainer.setAttribute('data-debug', 'regular-parent-images-container');
@@ -3122,7 +3132,7 @@ class DiaryApp {
         document.getElementById('imageEntryModalBtn').style.display = isOwnEntry ? '' : 'none';
         document.getElementById('copyEntryModalBtn').style.display = this.user ? '' : 'none';
         document.getElementById('shareEntryModalBtn').style.display = this.user ? '' : 'none';
-        document.getElementById('forwardEntryModalBtn').style.display = 'none';
+        document.getElementById('forwardEntryModalBtn').style.display = 'none'; // Hidden for public entries
 
         document.getElementById('replyEntryModalBtn').addEventListener('click', () => {
             if (!this.user || this.user.is_anonymous === true) {
@@ -3204,6 +3214,10 @@ class DiaryApp {
             }
         } else if (action === 'copy' && entry) {
             this.copyEntryText(entry);
+        } else if (action === 'forward' && entry) {
+            if (this.currentEntryIsPrivate) {
+                this.showForwardMessageModal(this.currentEntryId);
+            }
         } else if (action === 'edit') {
             if (this.currentEntryIsPrivate) {
                 // Edit private message
@@ -4582,6 +4596,22 @@ class DiaryApp {
         this.currentViewingUsername = null;
         this.userEntriesOffset = 0;
         this.userEntriesHasMore = false;
+    }
+
+    // Show forward modal
+    showForwardMessageModal(entryId) {
+        return this.conversationManager.showForwardMessageModal(entryId);
+    }
+
+    // Hide forward modal
+    hideForwardModal() {
+        this.modalManager.hide('forward');
+    }
+
+    // Handle forward send
+    handleForwardSend() {
+        // This will be handled by the conversation manager's event handler
+        // The actual logic is in the showForwardMessageModal method
     }
 
     // Share app

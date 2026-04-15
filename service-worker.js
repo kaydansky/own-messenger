@@ -1,16 +1,12 @@
-const CACHE_NAME = 'diary-cloud-v1.7.3';
+const CACHE_NAME = 'diary-cloud-v1.7.4';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
 // Only critical app files — fail gracefully if unavailable
 const CRITICAL_ASSETS = [
-    '/',
-    '/index.html',
-    '/styles.css',
-    '/app.js',
-    '/config.js',
-    '/translations.js',
-    '/manifest.json'
+    './',
+    './index.html',
+    './manifest.json'
 ];
 
 // 3rd-party assets to cache at runtime (stale-while-revalidate)
@@ -50,71 +46,51 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
     
-    // 1. Skip cross-origin requests (CORS issues)
-    if (!url.origin.includes(self.location.origin) && !CDN_URLS.some(cdn => url.href.startsWith(cdn))) {
+    // Skip non-GET requests
+    if (event.request.method !== 'GET') {
+        return;
+    }
+    
+    // Skip cross-origin requests except known CDNs
+    if (url.origin !== self.location.origin && !CDN_URLS.some(cdn => url.href.startsWith(cdn))) {
         return;
     }
 
-    // 2. API calls to Supabase: network-first with fallback to cache
-    if (url.origin.includes('supabase') || url.pathname.includes('/rest/v1/')) {
-        return event.respondWith(
-            fetch(event.request)
-                .then(response => {
-                    // Cache successful API responses
-                    if (response && response.status === 200 && event.request.method === 'GET') {
+    // Handle Supabase API calls - network first
+    if (url.origin.includes('supabase')) {
+        event.respondWith(
+            fetch(event.request).catch(() => {
+                return caches.match(event.request).then(cached => {
+                    return cached || new Response('Offline', { status: 503 });
+                });
+            })
+        );
+        return;
+    }
+
+    // Handle CDN assets - cache first with network fallback
+    if (CDN_URLS.some(cdn => url.href.startsWith(cdn))) {
+        event.respondWith(
+            caches.match(event.request).then(cached => {
+                return cached || fetch(event.request).then(response => {
+                    if (response && response.status === 200) {
                         const clone = response.clone();
-                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+                        caches.open(CDN_CACHE_NAME).then(cache => cache.put(event.request, clone));
                     }
                     return response;
-                })
-                .catch(err => {
-                    // Network failed; try cache as fallback
-                    return caches.match(event.request)
-                        .then(cached => cached || new Response('Offline', { status: 503 }));
-                })
+                }).catch(() => new Response('Not available', { status: 503 }));
+            })
         );
+        return;
     }
 
-    // 3. CDN assets: stale-while-revalidate (serve cached, update in background)
-    if (CDN_URLS.some(cdn => url.href.startsWith(cdn))) {
-        return event.respondWith(
-            caches.match(event.request)
-                .then(cached => {
-                    const fetched = fetch(event.request).then(response => {
-                        if (response && response.status === 200) {
-                            const clone = response.clone();
-                            caches.open(CDN_CACHE_NAME).then(cache => cache.put(event.request, clone));
-                        }
-                        return response;
-                    }).catch(() => cached || new Response('Not cached', { status: 503 }));
-
-                    return cached || fetched;
-                })
-        );
-    }
-
-    // 4. Images: stale-while-revalidate (Supabase Storage)
-    if (url.href.includes('supabase') && (url.pathname.endsWith('.jpg') || url.pathname.endsWith('.png') || url.pathname.endsWith('.webp'))) {
-        return event.respondWith(
-            caches.match(event.request)
-                .then(cached => {
-                    const fetched = fetch(event.request).then(response => {
-                        if (response && response.status === 200) {
-                            const clone = response.clone();
-                            caches.open(IMAGE_CACHE_NAME).then(cache => cache.put(event.request, clone));
-                        }
-                        return response;
-                    }).catch(() => cached || new Response('Image not cached', { status: 503 }));
-
-                    return cached || fetched;
-                })
-        );
-    }
-
-    // 5. Default: cache-first for static assets (app.js, styles.css, etc.)
+    // Handle app assets - cache first
     event.respondWith(
-        caches.match(event.request)
-            .then(cached => cached || fetch(event.request).catch(err => new Response('Offline', { status: 503 })))
+        caches.match(event.request).then(cached => {
+            return cached || fetch(event.request).catch(() => {
+                return new Response('Offline', { status: 503 });
+            });
+        })
     );
 });
 

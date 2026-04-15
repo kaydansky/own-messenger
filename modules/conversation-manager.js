@@ -285,6 +285,7 @@ export class ConversationManager {
         document.getElementById('imageEntryModalBtn').style.display = 'none';
         document.getElementById('copyEntryModalBtn').style.display = 'none';
         document.getElementById('shareEntryModalBtn').style.display = 'none';
+        document.getElementById('forwardEntryModalBtn').style.display = app.user ? '' : 'none'; // Show forward for authenticated users
         
         // Set up reply button for private message (quote reply in conversation)
         // Use onclick to replace any existing handler (avoid multiple listeners)
@@ -344,9 +345,15 @@ export class ConversationManager {
         const cancelBtn = document.getElementById('forwardCancelBtn');
         const loading = document.getElementById('forwardLoading');
 
+        // Ensure modal exists
+        if (!modal) {
+            console.error('Forward modal not found');
+            return;
+        }
+
         // Clear previous
-        list.innerHTML = '';
-        loading.classList.add('hidden');
+        if (list) list.innerHTML = '';
+        if (loading) loading.classList.add('hidden');
 
         // Fetch users
         const users = await app.fetchUsers();
@@ -362,36 +369,50 @@ export class ConversationManager {
             label.appendChild(checkbox);
             label.appendChild(document.createTextNode(' ' + u.username));
             li.appendChild(label);
-            list.appendChild(li);
+            if (list) list.appendChild(li);
         });
 
         // Set up send button
-        sendBtn.onclick = async () => {
-            const selected = Array.from(list.querySelectorAll('input:checked')).map(cb => cb.value);
-            if (selected.length === 0) {
-                alert('Select at least one user');
-                return;
-            }
-            loading.classList.remove('hidden');
-            sendBtn.disabled = true;
-            try {
-                for (const recipientId of selected) {
-                    await this.forwardMessage(entry, recipientId);
+        if (sendBtn) {
+            sendBtn.onclick = async () => {
+                const selected = Array.from((list || document).querySelectorAll('#forwardUsersList input:checked')).map(cb => cb.value);
+                if (selected.length === 0) {
+                    alert('Select at least one user');
+                    return;
                 }
-                app.modalManager.hide('forward');
-                app.showToast('Message forwarded');
-            } catch (error) {
-                console.error('Failed to forward message:', error);
-                app.showToast('Failed to forward message');
-            } finally {
-                loading.classList.add('hidden');
-                sendBtn.disabled = false;
-            }
-        };
+                if (loading) loading.classList.remove('hidden');
+                sendBtn.disabled = true;
+                try {
+                    for (const recipientId of selected) {
+                        await this.forwardMessage(entry, recipientId);
+                    }
+                    app.modalManager.hide('forward');
+                    app.modalManager.hide('entryActions');
+                } catch (error) {
+                    console.error('Failed to forward message:', error);
+                    app.showToast('Failed to forward message');
+                } finally {
+                    if (loading) loading.classList.add('hidden');
+                    sendBtn.disabled = false;
+                }
+            };
+        }
 
-        cancelBtn.onclick = () => app.modalManager.hide('forward');
+        if (cancelBtn) {
+            cancelBtn.onclick = () => app.modalManager.hide('forward');
+        }
 
+        // Show modal with Android Chrome mobile fix
         app.modalManager.show('forward');
+        
+        // Force display for Android Chrome mobile
+        setTimeout(() => {
+            if (modal && !modal.classList.contains('show')) {
+                modal.classList.add('show');
+                modal.style.display = 'flex';
+                modal.style.zIndex = '2000';
+            }
+        }, 50);
     }
 
     async forwardMessage(originalEntry, recipientId) {
@@ -656,7 +677,7 @@ export class ConversationManager {
 
         let lastDateKey = existingBoundaryDateKey;
         const idsToMarkRead = [];
-        console.log(entries);
+
         entries.forEach(entry => {
             const messageDate = new Date(entry.createdAt);
             const dateKey = app.formatDateKey(messageDate);
