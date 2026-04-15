@@ -910,6 +910,21 @@ export class ConversationManager {
                 timeSpan.appendChild(readSpan);
             }
 
+            // Add 3 vertical dots menu icon
+            const menuIcon = document.createElement('button');
+            menuIcon.className = 'conversation-message-menu';
+            menuIcon.type = 'button';
+            menuIcon.setAttribute('aria-label', 'Message actions');
+            menuIcon.innerHTML = `
+                <i class="bi bi-three-dots-vertical"></i>
+            `;
+            menuIcon.addEventListener('click', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                this.showPrivateMessageActionsModal(entry.id, dateKey);
+            });
+            timeSpan.appendChild(menuIcon);
+
             // Add edited indicator if message was edited
             if (entry.isEdited && entry.editDate) {
                 const editSpan = document.createElement('div');

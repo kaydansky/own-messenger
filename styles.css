@@ -2183,6 +2183,7 @@ label {
     border-radius: 18px;
     word-wrap: break-word;
     line-height: 1.4;
+    position: relative;
 }
 
 .conversation-message.sent {
@@ -2419,6 +2420,14 @@ label {
 .conversation-message.highlight {
     background-color: rgba(102, 126, 234, 0.15);
     transition: background-color 0.5s ease;
+}
+
+/* 3 vertical dots menu icon for conversation messages */
+.conversation-message-menu {
+    margin-left: 4px;
+    background: none;
+    border: none;
+    cursor: pointer;
 }
 
 /* Disable text selection and touch callout for conversation messages */
