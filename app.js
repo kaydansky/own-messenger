@@ -1128,6 +1128,7 @@ class DiaryApp {
             document.getElementById('userEntriesEmpty').classList.add('hidden');
             document.getElementById('loadMoreEntriesBtn').classList.add('hidden');
         });
+        this.modalManager.register('forward', 'forwardModal');
     }
 
     // Load entries for specific month from Supabase
@@ -1356,7 +1357,7 @@ class DiaryApp {
             contact_id: entry.contact_id || null,
             originalText: entry.text,
             originalImages: [...(entry.images || [])],
-            type: 'entry',
+            type: entry.type || 'entry',
             date: entry.date,
             parentEntry: entry.parent_entry ? {
                 id: entry.parent_entry.id,
@@ -1364,7 +1365,9 @@ class DiaryApp {
                 text: this.truncateQuote(entry.parent_entry.text) || null,
                 images: entry.parent_entry.images || [],
                 createdAt: entry.parent_entry.created_at
-            } : null
+            } : null,
+            forwarded_from_id: entry.forwarded_from_id || null,
+            forwarded_from_username: entry.forwarded_from_username || null
         };
     }
 
@@ -2727,14 +2730,14 @@ class DiaryApp {
 
     // Hide conversation quote
     hideConversationQuote(clearParentEntry = true) {
-        console.log('hideConversationQuote called, clearParentEntry:', clearParentEntry, 'current parentEntry:', this.parentEntry);
+        // console.log('hideConversationQuote called, clearParentEntry:', clearParentEntry, 'current parentEntry:', this.parentEntry);
         if (this.conversationQuoteDisplay && this.conversationQuoteDisplay.parentNode) {
             this.conversationQuoteDisplay.remove();
         }
         this.conversationQuoteDisplay = null;
         if (clearParentEntry) {
             this.parentEntry = null;
-            console.log('hideConversationQuote: parentEntry cleared');
+            // console.log('hideConversationQuote: parentEntry cleared');
         }
     }
 
@@ -3119,6 +3122,7 @@ class DiaryApp {
         document.getElementById('imageEntryModalBtn').style.display = isOwnEntry ? '' : 'none';
         document.getElementById('copyEntryModalBtn').style.display = this.user ? '' : 'none';
         document.getElementById('shareEntryModalBtn').style.display = this.user ? '' : 'none';
+        document.getElementById('forwardEntryModalBtn').style.display = 'none';
 
         document.getElementById('replyEntryModalBtn').addEventListener('click', () => {
             if (!this.user || this.user.is_anonymous === true) {
@@ -3165,65 +3169,6 @@ class DiaryApp {
         this.currentEntryId = pollId;
         this.currentEntryDate = date;
         this.modalManager.show('pollActions');
-    }
-
-    // Show private message actions modal (delegated to modalManager)
-    showPrivateMessageActionsModal(entryId, date) {
-        // Find the private message in conversationMessages array
-        const entry = this.conversationMessages.find(msg => msg.id === entryId);
-        if (!entry) {
-            console.warn('Private message not found:', entryId);
-            return;
-        }
-        
-        // Determine if the message is owned by the current user
-        const isOwnMessage = this.user && entry.user_id === this.user.id;
-        const isToday = this.selectedDate === this.formatDateKey(new Date());
-        
-        // Show/hide buttons based on ownership and permissions
-        document.getElementById('editEntryModalBtn').style.display = isOwnMessage && isToday ? '' : 'none';
-        document.getElementById('deleteEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
-        document.getElementById('imageEntryModalBtn').style.display = 'none';
-        document.getElementById('copyEntryModalBtn').style.display = 'none';
-        document.getElementById('shareEntryModalBtn').style.display = 'none';
-        
-        // Set up reply button for private message (quote reply in conversation)
-        // Use onclick to replace any existing handler (avoid multiple listeners)
-        document.getElementById('replyEntryModalBtn').onclick = () => {
-            if (!this.user || this.user.is_anonymous === true) {
-                alert(this.t('signInToAddEntries'));
-                return;
-            }
-            
-            this.hideEntryActionsModal();
-            // Focus conversation input and show quote above it
-            const conversationInput = document.getElementById('conversationInput');
-            if (conversationInput) {
-                conversationInput.focus();
-                // Clear any previous quote BEFORE setting new parentEntry
-                this.hideConversationQuote();
-                // Set parentEntry AFTER clearing previous quote
-                this.parentEntry = {
-                    id: entry.id,
-                    username: entry.username || '',
-                    createdAt: entry.createdAt || '',
-                    text: this.truncateQuote(entry.text),
-                    images: entry.images || []
-                };
-                // console.log('Reply clicked: parentEntry set with id:', entry.id, 'parentEntry object:', this.parentEntry);
-                // Create and show quote display - use the parentEntry we just created
-                this.showConversationQuote(this.parentEntry);
-                // Do NOT prefill textarea with quote
-            }
-        };
-        
-        // Store current entry info with private flag
-        this.currentEntryId = entryId;
-        this.currentEntryDate = date;
-        this.currentEntryIsPrivate = true;
-        this.currentPrivateMessageContactId = entry.contact_id;
-        
-        this.modalManager.show('entryActions');
     }
 
     // Hide entry actions modal (delegated to modalManager)

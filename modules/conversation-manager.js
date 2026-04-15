@@ -41,6 +41,11 @@ export class ConversationManager {
                 const editDate = msg.edit_timestamp || null;
                 const senderUsername = userMap.get(msg.sender_id) || null;
 
+                let forwarded_from_username = null;
+                if (msg.forwarded_from) {
+                    forwarded_from_username = userMap.get(msg.forwarded_from) || 'Unknown';
+                }
+
                 let parentEntry = null;
                 if (msg.parent_entry_id) {
                     const parentMsg = chronologicalData.find(m => m.id === msg.parent_entry_id);
@@ -68,9 +73,12 @@ export class ConversationManager {
                     edit_date: editDate,
                     read: msg.read || false,
                     read_timestamp: msg.read_timestamp || null,
+                    type: 'private_message',
                     date,
                     contact_id: msg.contact_id,
-                    parent_entry: parentEntry
+                    parent_entry: parentEntry,
+                    forwarded_from_id: msg.forwarded_from || null,
+                    forwarded_from_username: forwarded_from_username
                 };
             });
 
@@ -255,6 +263,155 @@ export class ConversationManager {
 
     hidePeopleModal() {
         this.app.modalManager.hide('people');
+    }
+
+    // Show private message actions modal (delegated to modalManager)
+    showPrivateMessageActionsModal(entryId, date) {
+        const app = this.app;
+        // Find the private message in conversationMessages array
+        const entry = app.conversationMessages.find(msg => msg.id === entryId);
+        if (!entry) {
+            console.warn('Private message not found:', entryId);
+            return;
+        }
+        
+        // Determine if the message is owned by the current user
+        const isOwnMessage = app.user && entry.user_id === app.user.id;
+        const isToday = app.selectedDate === app.formatDateKey(new Date());
+        
+        // Show/hide buttons based on ownership and permissions
+        document.getElementById('editEntryModalBtn').style.display = isOwnMessage && isToday ? '' : 'none';
+        document.getElementById('deleteEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
+        document.getElementById('imageEntryModalBtn').style.display = 'none';
+        document.getElementById('copyEntryModalBtn').style.display = 'none';
+        document.getElementById('shareEntryModalBtn').style.display = 'none';
+        
+        // Set up reply button for private message (quote reply in conversation)
+        // Use onclick to replace any existing handler (avoid multiple listeners)
+        document.getElementById('replyEntryModalBtn').onclick = () => {
+            if (!app.user || app.user.is_anonymous === true) {
+                alert(app.t('signInToAddEntries'));
+                return;
+            }
+            
+            app.hideEntryActionsModal();
+            // Focus conversation input and show quote above it
+            const conversationInput = document.getElementById('conversationInput');
+            if (conversationInput) {
+                conversationInput.focus();
+                // Clear any previous quote BEFORE setting new parentEntry
+                app.hideConversationQuote();
+                // Set parentEntry AFTER clearing previous quote
+                app.parentEntry = {
+                    id: entry.id,
+                    username: entry.username || '',
+                    createdAt: entry.createdAt || '',
+                    text: app.truncateQuote(entry.text),
+                    images: entry.images || []
+                };
+                // console.log('Reply clicked: parentEntry set with id:', entry.id, 'parentEntry object:', app.parentEntry);
+                // Create and show quote display - use the parentEntry we just created
+                app.showConversationQuote(app.parentEntry);
+                // Do NOT prefill textarea with quote
+            }
+        };
+        
+        document.getElementById('forwardEntryModalBtn').onclick = () => {
+            if (!app.user || app.user.is_anonymous === true) {
+                return;
+            }
+            
+            this.showForwardMessageModal(entryId);
+        };
+
+        // Store current entry info with private flag
+        app.currentEntryId = entryId;
+        app.currentEntryDate = date;
+        app.currentEntryIsPrivate = true;
+        app.currentPrivateMessageContactId = entry.contact_id;
+        
+        app.modalManager.show('entryActions');
+    }
+
+    async showForwardMessageModal(entryId) {
+        const app = this.app;
+        const entry = app.conversationMessages.find(msg => msg.id === entryId);
+        if (!entry) return;
+
+        const modal = document.getElementById('forwardModal');
+        const list = document.getElementById('forwardUsersList');
+        const sendBtn = document.getElementById('forwardSendBtn');
+        const cancelBtn = document.getElementById('forwardCancelBtn');
+        const loading = document.getElementById('forwardLoading');
+
+        // Clear previous
+        list.innerHTML = '';
+        loading.classList.add('hidden');
+
+        // Fetch users
+        const users = await app.fetchUsers();
+
+        // Render list with checkboxes
+        users.forEach(u => {
+            if (u.id === app.user.id) return; // don't forward to self
+            const li = document.createElement('li');
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = u.id;
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(' ' + u.username));
+            li.appendChild(label);
+            list.appendChild(li);
+        });
+
+        // Set up send button
+        sendBtn.onclick = async () => {
+            const selected = Array.from(list.querySelectorAll('input:checked')).map(cb => cb.value);
+            if (selected.length === 0) {
+                alert('Select at least one user');
+                return;
+            }
+            loading.classList.remove('hidden');
+            sendBtn.disabled = true;
+            try {
+                for (const recipientId of selected) {
+                    await this.forwardMessage(entry, recipientId);
+                }
+                app.modalManager.hide('forward');
+                app.showToast('Message forwarded');
+            } catch (error) {
+                console.error('Failed to forward message:', error);
+                app.showToast('Failed to forward message');
+            } finally {
+                loading.classList.add('hidden');
+                sendBtn.disabled = false;
+            }
+        };
+
+        cancelBtn.onclick = () => app.modalManager.hide('forward');
+
+        app.modalManager.show('forward');
+    }
+
+    async forwardMessage(originalEntry, recipientId) {
+        const app = this.app;
+        const payload = {
+            sender_id: app.user.id,
+            contact_id: recipientId,
+            message_text: originalEntry.text,
+            images: originalEntry.images || [],
+            forwarded_from: originalEntry.user_id,
+            created_at: new Date().toISOString(),
+            read: false,
+            edited: false
+        };
+        if (originalEntry.parent_entry_id) payload.parent_entry_id = originalEntry.parent_entry_id;
+
+        const { data, error } = await app.supabase.from('private_messages').insert(payload).select().single();
+        if (error) throw error;
+
+        await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text), recipientId);
     }
 
     async showUserEntriesModal(userId, username) {
@@ -499,6 +656,7 @@ export class ConversationManager {
 
         let lastDateKey = existingBoundaryDateKey;
         const idsToMarkRead = [];
+        console.log(entries);
         entries.forEach(entry => {
             const messageDate = new Date(entry.createdAt);
             const dateKey = app.formatDateKey(messageDate);
@@ -514,7 +672,7 @@ export class ConversationManager {
             const messageDiv = document.createElement('div');
             const isSent = entry.user_id === app.user?.id;
             // Mark received messages as read
-            console.log('Processing conversation message ID:', entry.id, 'read status:', entry.read, 'contact_id:', entry.contact_id, 'app.user?.id:', app.user?.id);
+            // console.log('Processing conversation message ID:', entry.id, 'read status:', entry.read, 'contact_id:', entry.contact_id, 'app.user?.id:', app.user?.id);
             if (entry.contact_id === app.user?.id && !entry.read) {
                 idsToMarkRead.push(entry.id);
                 // entry.read = true;
@@ -530,7 +688,7 @@ export class ConversationManager {
             messageDiv.addEventListener('touchstart', (e) => {
                 longPressTimer = setTimeout(() => {
                     e.preventDefault();
-                    app.showPrivateMessageActionsModal(entry.id, dateKey);
+                    this.showPrivateMessageActionsModal(entry.id, dateKey);
                 }, 600);
             });
             messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer));
@@ -538,7 +696,7 @@ export class ConversationManager {
             messageDiv.addEventListener('selectstart', (e) => e.preventDefault());
             messageDiv.addEventListener('contextmenu', (e) => {
                 e.preventDefault();
-                app.showPrivateMessageActionsModal(entry.id, dateKey);
+                this.showPrivateMessageActionsModal(entry.id, dateKey);
             });
 
             // Add parent quote if this message is a reply
@@ -615,6 +773,14 @@ export class ConversationManager {
                 messageDiv.appendChild(parentQuote);
             }
 
+            // Add forwarded label if message is forwarded
+            if (entry.forwarded_from_username) {
+                const forwardedLabel = document.createElement('div');
+                forwardedLabel.className = 'conversation-message-forwarded';
+                forwardedLabel.textContent = `${app.t('forwardedFrom')} ${entry.forwarded_from_username}`;
+                messageDiv.appendChild(forwardedLabel);
+            }
+
             const textSpan = document.createElement('div');
             textSpan.className = 'conversation-message-text';
             textSpan.style.userSelect = 'none';
@@ -672,7 +838,7 @@ export class ConversationManager {
         });
 
         // Mark messages as read in Supabase
-        console.log('Marking messages as read with IDs:', idsToMarkRead);
+        // console.log('Marking messages as read with IDs:', idsToMarkRead);
         if (idsToMarkRead.length > 0) {
             app.supabase
                 .from('private_messages')

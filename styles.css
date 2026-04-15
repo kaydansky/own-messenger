@@ -2208,7 +2208,7 @@ label {
 }
 
 .conversation-message-time {
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     opacity: 0.6;
     text-align: right;
     margin-top: 4px;
@@ -2217,7 +2217,7 @@ label {
 .conversation-message-read {
     margin-left: 4px;
     opacity: 0.6;
-    font-size: 0.9rem;
+    font-size: 1rem;
 }
 .conversation-message-read.read {
     opacity: 1;
@@ -2230,6 +2230,14 @@ label {
     text-align: right;
     margin-top: 2px;
     font-style: italic;
+}
+
+.conversation-message-forwarded {
+    font-size: 0.85rem;
+    opacity: 0.7;
+    font-style: italic;
+    margin-bottom: 4px;
+    color: var(--secondary-text);
 }
 
 .conversation-parent-quote {

@@ -693,5 +693,9 @@ const translations = {
         accessDenied: 'Доступ запрещён',
         message: 'Сообщение',
         attachImage: 'Прикрепить изображение',
+        forwardBtn: 'Переслать',
+        forwardMessage: 'Переслать сообщение',
+        forwardSend: 'Переслать',
+        forwardedFrom: 'Переслано от',
     }
 };
