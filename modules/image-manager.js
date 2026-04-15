@@ -313,13 +313,14 @@ export class ImageManager {
 
         let longPressTimer;
         img.addEventListener('touchstart', (e) => {
+            // Prevent default immediately to block browser's default touch behavior
+            e.preventDefault();
             longPressTimer = setTimeout(() => {
-                e.preventDefault();
                 app.showImageActionsModal(imageUrl, entryId);
             }, 600);
-        });
-        img.addEventListener('touchend', () => clearTimeout(longPressTimer));
-        img.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+        }, { passive: false });
+        img.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: false });
+        img.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: false });
         img.addEventListener('contextmenu', (e) => {
             e.preventDefault();
             app.showImageActionsModal(imageUrl, entryId);

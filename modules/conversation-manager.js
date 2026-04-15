@@ -731,13 +731,14 @@ export class ConversationManager {
 
             let longPressTimer;
             messageDiv.addEventListener('touchstart', (e) => {
+                // Prevent default immediately to block browser's default touch behavior
+                e.preventDefault();
                 longPressTimer = setTimeout(() => {
-                    e.preventDefault();
                     this.showPrivateMessageActionsModal(entry.id, dateKey);
                 }, 600);
-            });
-            messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer));
-            messageDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+            }, { passive: false });
+            messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: false });
+            messageDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: false });
             messageDiv.addEventListener('selectstart', (e) => e.preventDefault());
             messageDiv.addEventListener('contextmenu', (e) => {
                 e.preventDefault();

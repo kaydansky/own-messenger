@@ -268,6 +268,8 @@ export class EntryManager {
 
         let longPressTimer;
         textDiv.addEventListener('touchstart', (e) => {
+            // Prevent default immediately to block browser's default touch behavior
+            e.preventDefault();
             longPressTimer = setTimeout(() => {
                 if (!app.user || app.user.is_anonymous === true) {
                     alert(app.t('signInToAddEntries'));
@@ -282,14 +284,14 @@ export class EntryManager {
                 };
                 app.showEntryForm();
             }, 600);
-        });
+        }, { passive: false });
 
         textDiv.addEventListener('touchend', () => {
             clearTimeout(longPressTimer);
-        });
+        }, { passive: false });
         textDiv.addEventListener('touchmove', () => {
             clearTimeout(longPressTimer);
-        });
+        }, { passive: false });
 
         const likeDislikeDiv = document.createElement('div');
         likeDislikeDiv.className = 'entry-votes';
