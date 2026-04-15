@@ -335,9 +335,14 @@ export class ConversationManager {
     }
 
     async showForwardMessageModal(entryId) {
+        console.log('[ForwardModal] showForwardMessageModal called with entryId:', entryId);
         const app = this.app;
         const entry = app.conversationMessages.find(msg => msg.id === entryId);
-        if (!entry) return;
+        if (!entry) {
+            console.warn('[ForwardModal] Entry not found in conversationMessages');
+            return;
+        }
+        console.log('[ForwardModal] Entry found:', entry.id);
 
         const modal = document.getElementById('forwardModal');
         const list = document.getElementById('forwardUsersList');
@@ -347,16 +352,19 @@ export class ConversationManager {
 
         // Ensure modal exists
         if (!modal) {
-            console.error('Forward modal not found');
+            console.error('[ForwardModal] Forward modal not found in DOM');
             return;
         }
+        console.log('[ForwardModal] Modal element found, current classes:', modal.className);
 
         // Clear previous
         if (list) list.innerHTML = '';
         if (loading) loading.classList.add('hidden');
 
         // Fetch users
+        console.log('[ForwardModal] Fetching users...');
         const users = await app.fetchUsers();
+        console.log('[ForwardModal] Users fetched:', users.length);
 
         // Render list with checkboxes
         users.forEach(u => {
@@ -402,17 +410,33 @@ export class ConversationManager {
             cancelBtn.onclick = () => app.modalManager.hide('forward');
         }
 
-        // Show modal with Android Chrome mobile fix
-        app.modalManager.show('forward');
+        // Hide entry actions modal before showing forward modal to avoid stacking issues
+        app.hideEntryActionsModal();
         
-        // Force display for Android Chrome mobile
+        // Show modal with Android Chrome mobile fix
+        console.log('[ForwardModal] Calling modalManager.show("forward")');
+        app.modalManager.show('forward');
+        console.log('[ForwardModal] After show, modal classes:', modal.className);
+        
+        // Immediate inline styles as fallback for Android Chrome rendering issues
+        modal.style.display = 'flex';
+        modal.style.zIndex = '2000';
+        
+        // Force display for Android Chrome mobile (increased timeout for slower devices)
         setTimeout(() => {
+            console.log('[ForwardModal] setTimeout executed, modal.classList.contains("show"):', modal.classList.contains('show'));
             if (modal && !modal.classList.contains('show')) {
+                console.log('[ForwardModal] Adding show class and inline styles');
                 modal.classList.add('show');
                 modal.style.display = 'flex';
                 modal.style.zIndex = '2000';
+            } else {
+                console.log('[ForwardModal] Modal already has show class');
             }
-        }, 50);
+            // Additional check for computed style
+            const computedDisplay = window.getComputedStyle(modal).display;
+            console.log('[ForwardModal] Computed display:', computedDisplay);
+        }, 100);
     }
 
     async forwardMessage(originalEntry, recipientId) {

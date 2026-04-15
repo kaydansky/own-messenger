@@ -1040,10 +1040,6 @@ class DiaryApp {
         document.getElementById('closeUserEntriesBtn').addEventListener('click', () => this.hideUserEntriesModal());
         document.getElementById('loadMoreEntriesBtn').addEventListener('click', () => this.loadMoreUserEntries());
         
-        // Forward modal event listeners
-        document.getElementById('forwardCancelBtn').addEventListener('click', () => this.hideForwardModal());
-        document.getElementById('forwardSendBtn').addEventListener('click', () => this.handleForwardSend());
-        
         // document.getElementById('clearCacheBtn').addEventListener('click', () => this.clearCache());
         document.addEventListener('click', () => this.hideHeaderMenu());
         this.yearSelect.addEventListener('change', () => this.resetMonthSelect());
@@ -1137,8 +1133,14 @@ class DiaryApp {
             // Clear forward modal state
             const forwardUsersList = document.getElementById('forwardUsersList');
             const forwardLoading = document.getElementById('forwardLoading');
+            const forwardModal = document.getElementById('forwardModal');
             if (forwardUsersList) forwardUsersList.innerHTML = '';
             if (forwardLoading) forwardLoading.classList.add('hidden');
+            // Clear inline styles that were set as Android Chrome mobile fix
+            if (forwardModal) {
+                forwardModal.style.display = '';
+                forwardModal.style.zIndex = '';
+            }
         });
     }
 
@@ -3392,7 +3394,7 @@ class DiaryApp {
             this.renderConversationMessages(this.conversationMessages, conversationMessagesEl);
         }
 
-        this.showToast(this.t('entryDeleted'));
+        // this.showToast(this.t('entryDeleted'));
     }
 
     // Share private message (text only, no public URL)

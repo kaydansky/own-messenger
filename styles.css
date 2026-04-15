@@ -922,6 +922,7 @@ body {
     width: 100%;
     max-width: 400px;
     animation: slideUp 0.3s ease-out;
+    transform: translateY(0); /* Ensure content is not stuck off-screen on Android Chrome */
 }
 
 .image-actions-content h3 {
