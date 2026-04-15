@@ -407,7 +407,8 @@ body {
 
 .search-container {
     padding: 20px 30px;
-    background: var(--search-bg);
+    margin-bottom: 8px;
+    /* background: var(--search-bg); */
     border-bottom: 1px solid var(--border-color);
 }
 
