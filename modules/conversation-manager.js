@@ -184,8 +184,6 @@ export class ConversationManager {
             });
         }
         
-        // Debug: Check for duplicates in sortedUsers and filter them out
-        console.log('[renderUserList] Total users before deduplication:', sortedUsers.length);
         const seenIds = new Set();
         const uniqueUsers = [];
         const duplicates = [];
@@ -198,15 +196,14 @@ export class ConversationManager {
                 uniqueUsers.push(u);
             } else {
                 // Users without id - include them but warn
-                console.warn('[renderUserList] User without id found:', u);
                 uniqueUsers.push(u);
             }
         });
         
-        if (duplicates.length > 0) {
-            console.warn('[renderUserList] Found and removed duplicate users:', duplicates);
-            console.log('[renderUserList] Unique users count:', uniqueUsers.length);
-        }
+        // if (duplicates.length > 0) {
+        //     console.warn('[renderUserList] Found and removed duplicate users:', duplicates);
+        //     console.log('[renderUserList] Unique users count:', uniqueUsers.length);
+        // }
         
         uniqueUsers.forEach(u => {
             const li = document.createElement('li');
@@ -301,10 +298,10 @@ export class ConversationManager {
         
         // Determine if the message is owned by the current user
         const isOwnMessage = app.user && entry.user_id === app.user.id;
-        const isToday = app.selectedDate === app.formatDateKey(new Date());
+        const isWithinOneHour = (new Date() - new Date(entry.createdAt)) < 60 * 60 * 1000;
         
         // Show/hide buttons based on ownership and permissions
-        document.getElementById('editEntryModalBtn').style.display = isOwnMessage && isToday ? '' : 'none';
+        document.getElementById('editEntryModalBtn').style.display = isOwnMessage && isWithinOneHour ? '' : 'none';
         document.getElementById('deleteEntryModalBtn').style.display = isOwnMessage ? '' : 'none';
         document.getElementById('imageEntryModalBtn').style.display = 'none';
         document.getElementById('copyEntryModalBtn').style.display = 'none';
@@ -1021,10 +1018,10 @@ export class ConversationManager {
         };
 
         if (app.parentEntry && app.parentEntry.id) {
-            console.log('saveConversationMessage: parentEntry exists, id:', app.parentEntry.id, 'payload will include parent_entry_id');
+            // console.log('saveConversationMessage: parentEntry exists, id:', app.parentEntry.id, 'payload will include parent_entry_id');
             payload.parent_entry_id = app.parentEntry.id;
         } else {
-            console.log('saveConversationMessage: parentEntry is null or undefined or missing id:', app.parentEntry);
+            // console.log('saveConversationMessage: parentEntry is null or undefined or missing id:', app.parentEntry);
         }
 
         try {
@@ -1105,7 +1102,6 @@ export class ConversationManager {
             if (app.editingEntryId === null) {
                 // Not editing, we already rendered new message
             } else {
-                console.log('Message edited, re-rendering conversation to show edited indicator');
                 // Should not happen because we reset editing flags above, but just in case
                 const conversationContainer = document.getElementById('conversationMessages');
                 if (conversationContainer) {
@@ -1146,7 +1142,6 @@ export class ConversationManager {
         app.editingEntryId = id;
         app.currentEntryIsPrivate = true;
         app.currentPrivateMessageContactId = message.contact_id;
-        console.log('Editing message ID:', id, 'Contact ID:', message.contact_id);
 
         // Populate conversation input
         const conversationInput = document.getElementById('conversationInput');
