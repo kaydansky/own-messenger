@@ -1040,7 +1040,7 @@ class DiaryApp {
         document.getElementById('closeUserEntriesBtn').addEventListener('click', () => this.hideUserEntriesModal());
         document.getElementById('loadMoreEntriesBtn').addEventListener('click', () => this.loadMoreUserEntries());
         
-        // document.getElementById('clearCacheBtn').addEventListener('click', () => this.clearCache());
+        document.getElementById('clearCacheBtn').addEventListener('click', () => this.clearCache());
         document.addEventListener('click', () => this.hideHeaderMenu());
         this.yearSelect.addEventListener('change', () => this.resetMonthSelect());
         this.monthSelect.addEventListener('change', () => this.jumpToDate());
@@ -4783,20 +4783,118 @@ class DiaryApp {
         this.hideHeaderMenu();
     }
 
-    // Clear cache and reload
+    // Clear cache and reload - completely clears all cached files and storage
     async clearCache() {
         this.hideHeaderMenu();
-        if ('serviceWorker' in navigator) {
-            const registrations = await navigator.serviceWorker.getRegistrations();
-            for (const registration of registrations) {
-                await registration.unregister();
+        
+        try {
+            // Show feedback to user
+            this.showToast(this.t('clearingCache'));
+            
+            // 1. Tell service worker to skip waiting and claim clients
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                try {
+                    navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+                } catch (e) {
+                    console.warn('Could not send SKIP_WAITING message:', e);
+                }
             }
+            
+            // 2. Unregister all service workers
+            if ('serviceWorker' in navigator) {
+                const registrations = await navigator.serviceWorker.getRegistrations();
+                for (const registration of registrations) {
+                    await registration.unregister();
+                    console.log('Service worker unregistered:', registration.scope);
+                }
+            }
+            
+            // 3. Delete all caches
+            if ('caches' in window) {
+                const cacheNames = await caches.keys();
+                console.log('Found caches to delete:', cacheNames);
+                await Promise.all(cacheNames.map(name => {
+                    console.log('Deleting cache:', name);
+                    return caches.delete(name);
+                }));
+                console.log('All caches deleted');
+            }
+            
+            // 4. Clear sessionStorage (temporary session data)
+            try {
+                sessionStorage.clear();
+                console.log('sessionStorage cleared');
+            } catch (e) {
+                console.warn('Could not clear sessionStorage:', e);
+            }
+            
+            // 5. Clear specific localStorage items that are cache-related
+            // Preserve: language, theme, selectedTab, auth tokens, notification banner state
+            // Clear: navigation targets and any other temporary/cached data
+            try {
+                const itemsToPreserve = [
+                    'language',
+                    'theme',
+                    'selectedTab',
+                    'supabase.auth.token',
+                    'notificationBannerDismissed'
+                ];
+                
+                // Get all localStorage keys
+                const allKeys = Object.keys(localStorage);
+                for (const key of allKeys) {
+                    // Only remove keys that are not in the preserve list
+                    if (!itemsToPreserve.some(preservedKey => key === preservedKey || key.startsWith(preservedKey))) {
+                        // Special handling: keep auth-related items
+                        if (key.includes('auth') || key.includes('token') || key.includes('user')) {
+                            continue;
+                        }
+                        localStorage.removeItem(key);
+                        console.log('Removed localStorage item:', key);
+                    }
+                }
+                
+                // Specifically remove navigation target as it's temporary
+                localStorage.removeItem('navigateTo');
+                console.log('LocalStorage cache items cleared');
+            } catch (e) {
+                console.warn('Could not clear localStorage cache items:', e);
+            }
+            
+            // 6. Clear any IndexedDB databases if they exist
+            // Note: This is a best-effort attempt since we need to know database names
+            try {
+                if ('indexedDB' in window && window.indexedDB.databases) {
+                    const databases = await window.indexedDB.databases();
+                    for (const db of databases) {
+                        if (db.name) {
+                            window.indexedDB.deleteDatabase(db.name);
+                            console.log('IndexedDB database deletion requested:', db.name);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not clear IndexedDB:', e);
+            }
+            
+            // 7. Force reload with cache busting
+            console.log('Cache cleared, reloading page...');
+            this.showToast(this.t('cacheCleared'));
+            
+            // Small delay to ensure toast is visible
+            setTimeout(() => {
+                // Force reload bypassing cache
+                window.location.reload(true);
+            }, 500);
+            
+        } catch (error) {
+            console.error('Error during cache clearing:', error);
+            this.showToast(this.t('cacheClearFailed'));
+            // Still reload even if there was an error
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
         }
-        if ('caches' in window) {
-            const cacheNames = await caches.keys();
-            await Promise.all(cacheNames.map(name => caches.delete(name)));
-        }
-        window.location.reload();
     }
 
     // Escape HTML

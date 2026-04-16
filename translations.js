@@ -343,7 +343,10 @@ const translations = {
         viewUserEntries: 'Voir les entrées de l\'utilisateur',
         privateConversation: 'Conversation privée',
         viewingPrivateConversation: 'Affichage de la conversation privée avec',
-        accessDenied: 'Accès refusé'
+        accessDenied: 'Accès refusé',
+        clearingCache: 'Nettoyage du cache...',
+        cacheCleared: 'Cache nettoyé avec succès',
+        cacheClearFailed: 'Échec du nettoyage du cache'
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -517,7 +520,10 @@ const translations = {
         viewUserEntries: 'Benutzereinträge anzeigen',
         privateConversation: 'Private Conversation',
         viewingPrivateConversation: 'Viewing private conversation with',
-        accessDenied: 'Access Denied'
+        accessDenied: 'Access Denied',
+        clearingCache: 'Cache wird geleert...',
+        cacheCleared: 'Cache erfolgreich geleert',
+        cacheClearFailed: 'Cache konnte nicht geleert werden'
     },
     ru: {
         appTitle: 'Тишинка',
@@ -697,5 +703,8 @@ const translations = {
         forwardMessage: 'Переслать сообщение',
         forwardSend: 'Переслать',
         forwardedFrom: 'Переслано от',
+        clearingCache: 'Очистка кэша...',
+        cacheCleared: 'Кэш успешно очищен',
+        cacheClearFailed: 'Не удалось очистить кэш'
     }
 };

@@ -776,17 +776,18 @@ export class ConversationManager {
             let longPressTimer;
             messageDiv.addEventListener('touchstart', (e) => {
                 // Prevent default immediately to block browser's default touch behavior
-                e.preventDefault();
+                // e.preventDefault();
+                // this.showPrivateMessageActionsModal(entry.id, dateKey);
                 longPressTimer = setTimeout(() => {
                     this.showPrivateMessageActionsModal(entry.id, dateKey);
                 }, 600);
-            }, { passive: false });
+            }, { passive: true });
             messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: false });
             messageDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: false });
-            messageDiv.addEventListener('selectstart', (e) => e.preventDefault());
+            // messageDiv.addEventListener('selectstart', (e) => e.preventDefault());
             messageDiv.addEventListener('contextmenu', (e) => {
                 e.preventDefault();
-                this.showPrivateMessageActionsModal(entry.id, dateKey);
+                // this.showPrivateMessageActionsModal(entry.id, dateKey);
             });
 
             // Add parent quote if this message is a reply
@@ -884,7 +885,11 @@ export class ConversationManager {
                     img.src = imgUrl;
                     img.className = 'conversation-image-thumbnail';
                     img.loading = 'lazy';
-                    img.addEventListener('click', () => app.showImageModal(imgUrl));
+                    img.addEventListener('click', (e) => { 
+                        e.preventDefault();
+                        app.hideEntryActionsModal();
+                        app.showImageModal(imgUrl);
+                    });
                     imgWrapper.appendChild(img);
                     textSpan.appendChild(imgWrapper);
                 });
@@ -911,19 +916,19 @@ export class ConversationManager {
             }
 
             // Add 3 vertical dots menu icon
-            const menuIcon = document.createElement('button');
-            menuIcon.className = 'conversation-message-menu';
-            menuIcon.type = 'button';
-            menuIcon.setAttribute('aria-label', 'Message actions');
-            menuIcon.innerHTML = `
-                <i class="bi bi-three-dots-vertical"></i>
-            `;
-            menuIcon.addEventListener('click', (e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                this.showPrivateMessageActionsModal(entry.id, dateKey);
-            });
-            timeSpan.appendChild(menuIcon);
+            // const menuIcon = document.createElement('button');
+            // menuIcon.className = 'conversation-message-menu';
+            // menuIcon.type = 'button';
+            // menuIcon.setAttribute('aria-label', 'Message actions');
+            // menuIcon.innerHTML = `
+            //     <i class="bi bi-three-dots-vertical"></i>
+            // `;
+            // menuIcon.addEventListener('click', (e) => {
+            //     e.stopPropagation();
+            //     e.preventDefault();
+            //     this.showPrivateMessageActionsModal(entry.id, dateKey);
+            // });
+            // timeSpan.appendChild(menuIcon);
 
             // Add edited indicator if message was edited
             if (entry.isEdited && entry.editDate) {

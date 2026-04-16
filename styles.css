@@ -2431,7 +2431,7 @@ label {
 }
 
 /* Disable text selection and touch callout for conversation messages */
-.conversation-message,
+/* .conversation-message,
 .conversation-message *,
 .conversation-message-text,
 .conversation-message-time,
@@ -2445,7 +2445,16 @@ label {
     -ms-user-select: none;
     -webkit-touch-callout: none;
     touch-action: manipulation;
-}
+} */
+
+/* .conversation-message-text {
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+} */
 
 .conversation-image-wrapper {
     margin-top: 8px;
