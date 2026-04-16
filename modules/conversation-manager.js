@@ -773,21 +773,49 @@ export class ConversationManager {
             messageDiv.dataset.date = dateKey;
             messageDiv.dataset.entryId = entry.id;
 
-            let longPressTimer;
-            messageDiv.addEventListener('touchstart', (e) => {
-                // Prevent default immediately to block browser's default touch behavior
-                // e.preventDefault();
-                // this.showPrivateMessageActionsModal(entry.id, dateKey);
+            // Store entry data for long press handling
+            messageDiv.dataset.longPressEntryId = entry.id;
+            messageDiv.dataset.longPressDateKey = dateKey;
+            
+            // Add touch/mouse event listeners for long press (consistent with app.js approach)
+            let longPressTimer = null;
+            
+            const startLongPress = (e) => {
                 longPressTimer = setTimeout(() => {
+                    // Check authentication like in app.js
+                    if (!app.user || app.user.is_anonymous === true) {
+                        return;
+                    }
                     this.showPrivateMessageActionsModal(entry.id, dateKey);
                 }, 600);
-            }, { passive: true });
-            messageDiv.addEventListener('touchend', () => clearTimeout(longPressTimer), { passive: false });
-            messageDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive: false });
-            // messageDiv.addEventListener('selectstart', (e) => e.preventDefault());
+            };
+            
+            const cancelLongPress = (e) => {
+                if (longPressTimer) {
+                    clearTimeout(longPressTimer);
+                    longPressTimer = null;
+                }
+            };
+            
+            // Touch events (same as app.js with additional touchcancel)
+            messageDiv.addEventListener('touchstart', startLongPress, { passive: true });
+            messageDiv.addEventListener('touchend', cancelLongPress, { passive: false });
+            messageDiv.addEventListener('touchmove', cancelLongPress, { passive: false });
+            messageDiv.addEventListener('touchcancel', cancelLongPress, { passive: false });
+            
+            // Mouse events for desktop testing (additional to app.js approach)
+            messageDiv.addEventListener('mousedown', startLongPress);
+            messageDiv.addEventListener('mouseup', cancelLongPress);
+            messageDiv.addEventListener('mouseleave', cancelLongPress);
+            
+            // Prevent context menu on long press (same as app.js)
             messageDiv.addEventListener('contextmenu', (e) => {
                 e.preventDefault();
-                // this.showPrivateMessageActionsModal(entry.id, dateKey);
+            });
+            
+            // Prevent text selection (additional to app.js approach)
+            messageDiv.addEventListener('selectstart', (e) => {
+                e.preventDefault();
             });
 
             // Add parent quote if this message is a reply
@@ -916,19 +944,19 @@ export class ConversationManager {
             }
 
             // Add 3 vertical dots menu icon
-            // const menuIcon = document.createElement('button');
-            // menuIcon.className = 'conversation-message-menu';
-            // menuIcon.type = 'button';
-            // menuIcon.setAttribute('aria-label', 'Message actions');
-            // menuIcon.innerHTML = `
-            //     <i class="bi bi-three-dots-vertical"></i>
-            // `;
-            // menuIcon.addEventListener('click', (e) => {
-            //     e.stopPropagation();
-            //     e.preventDefault();
-            //     this.showPrivateMessageActionsModal(entry.id, dateKey);
-            // });
-            // timeSpan.appendChild(menuIcon);
+            const menuIcon = document.createElement('button');
+            menuIcon.className = 'conversation-message-menu';
+            menuIcon.type = 'button';
+            menuIcon.setAttribute('aria-label', 'Message actions');
+            menuIcon.innerHTML = `
+                <i class="bi bi-three-dots-vertical"></i>
+            `;
+            menuIcon.addEventListener('click', (e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                this.showPrivateMessageActionsModal(entry.id, dateKey);
+            });
+            timeSpan.appendChild(menuIcon);
 
             // Add edited indicator if message was edited
             if (entry.isEdited && entry.editDate) {
