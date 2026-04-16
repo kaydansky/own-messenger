@@ -214,31 +214,8 @@ export class ConversationManager {
             const container = document.createElement('div');
             container.className = 'user-item-container';
 
-            // Create avatar element
-            const avatarContainer = document.createElement('div');
-            avatarContainer.className = 'user-avatar-container';
-            
-            if (u.avatar_url) {
-                const avatarImg = document.createElement('img');
-                avatarImg.className = 'user-avatar';
-                avatarImg.src = u.avatar_url;
-                avatarImg.alt = u.username;
-                avatarImg.loading = 'lazy';
-                avatarContainer.appendChild(avatarImg);
-                avatarContainer.classList.add('clickable');
-                avatarContainer.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    // Open the image in modal
-                    this.app.showImageModal(u.avatar_url);
-                });
-            } else {
-                const avatarPlaceholder = document.createElement('div');
-                avatarPlaceholder.className = 'user-avatar-placeholder';
-                // Get first letter of username or '?' if empty
-                const firstLetter = u.username && u.username.length > 0 ? u.username.charAt(0).toUpperCase() : '?';
-                avatarPlaceholder.textContent = firstLetter;
-                avatarContainer.appendChild(avatarPlaceholder);
-            }
+            // Create avatar element using separate function
+            const avatarContainer = this.createAvatarElement(u);
 
             const textContainer = document.createElement('div');
             textContainer.className = 'user-text-container';
@@ -274,7 +251,7 @@ export class ConversationManager {
             li.appendChild(container);
             li.addEventListener('click', () => {
                 if (privateMessagesMap) {
-                    this.showPrivateConversation(u.id, u.username);
+                    this.showPrivateConversation(u.id, u.username, u.avatar_url);
                 } else {
                     this.app.showUserEntriesModal(u.id, u.username);
                 }
@@ -581,7 +558,7 @@ export class ConversationManager {
         }
     }
 
-    async showPrivateConversation(contactUserId, contactUsername) {
+    async showPrivateConversation(contactUserId, contactUsername, contactAvatarUrl = null) {
         const app = this.app;
         app.currentViewingUserId = contactUserId;
         app.currentViewingUsername = contactUsername;
@@ -593,6 +570,7 @@ export class ConversationManager {
 
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
+        const conversationAvatar = document.getElementById('conversationAvatar');
         const conversationContactName = document.getElementById('conversationContactName');
         const conversationMessages = document.getElementById('conversationMessages');
         const conversationInput = document.getElementById('conversationInput');
@@ -658,6 +636,11 @@ export class ConversationManager {
                 freshInput.blur();
             }, 50);
         };
+
+        if (conversationAvatar) {
+            conversationAvatar.appendChild(this.createAvatarElement({ username: contactUsername, avatar_url: contactAvatarUrl }));
+        }
+
 
         if (contactsListSection) contactsListSection.classList.add('hidden');
         if (conversationSection) conversationSection.classList.remove('hidden');
@@ -1223,5 +1206,39 @@ export class ConversationManager {
         if (polls.length > 0) {
             app.updatePollCountdowns(polls);
         }
+    }
+
+    /**
+     * Creates an avatar element for a user
+     * @param {Object} user - User object with avatar_url and username
+     * @returns {HTMLElement} Avatar container element
+     */
+    createAvatarElement(user) {
+        const avatarContainer = document.createElement('div');
+        avatarContainer.className = 'user-avatar-container';
+
+        if (user.avatar_url) {
+            const avatarImg = document.createElement('img');
+            avatarImg.className = 'user-avatar';
+            avatarImg.src = user.avatar_url;
+            avatarImg.alt = user.username;
+            avatarImg.loading = 'lazy';
+            avatarContainer.appendChild(avatarImg);
+            avatarContainer.classList.add('clickable');
+            avatarContainer.addEventListener('click', (e) => {
+                e.stopPropagation();
+                // Open the image in modal
+                this.app.showImageModal(user.avatar_url);
+            });
+        } else {
+            const avatarPlaceholder = document.createElement('div');
+            avatarPlaceholder.className = 'user-avatar-placeholder';
+            // Get first letter of username or '?' if empty
+            const firstLetter = user.username && user.username.length > 0 ? user.username.charAt(0).toUpperCase() : '?';
+            avatarPlaceholder.textContent = firstLetter;
+            avatarContainer.appendChild(avatarPlaceholder);
+        }
+
+        return avatarContainer;
     }
 }
