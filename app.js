@@ -49,6 +49,8 @@ class DiaryApp {
         this._conversationBackHandler = null; // Handler for conversation back button
         this._conversationDelegationHandler = null; // Handler for event delegation
         
+        this.isAvatarUpload = false; // Flag to indicate avatar upload mode
+        
         // Conversation lazy loading state
         this.conversationMessages = []; // All loaded messages for current conversation
         this.conversationOldestDate = null; // Date of oldest loaded message for pagination
@@ -840,32 +842,44 @@ class DiaryApp {
             const file = e.target.files[0];
 
             if (file) {
-                // Only create a new entry if we're not attaching to an existing entry
-                if (!this.currentEntryId) {
-                    this.createEntryForImageUpload();
+                if (this.isAvatarUpload) {
+                    this.processAvatarFile(file);
+                    this.isAvatarUpload = false;
+                } else {
+                    // Only create a new entry if we're not attaching to an existing entry
+                    if (!this.currentEntryId) {
+                        this.createEntryForImageUpload();
+                    }
+                    this.processImageFile(file);
                 }
-                this.processImageFile(file);
             } else {
                 // User cancelled file selection or no file selected
                 this.hideMobileOptions();
                 // Reset file input value to allow re-selection
                 e.target.value = '';
+                this.isAvatarUpload = false;
             }
         });
         this.cameraInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
 
             if (file) {
-                // Only create a new entry if we're not attaching to an existing entry
-                if (!this.currentEntryId) {
-                    this.createEntryForImageUpload();
+                if (this.isAvatarUpload) {
+                    this.processAvatarFile(file);
+                    this.isAvatarUpload = false;
+                } else {
+                    // Only create a new entry if we're not attaching to an existing entry
+                    if (!this.currentEntryId) {
+                        this.createEntryForImageUpload();
+                    }
+                    this.processImageFile(file);
                 }
-                this.processImageFile(file);
             } else {
                 // User cancelled camera or no photo taken
                 this.hideMobileOptions();
                 // Reset camera input value to allow re-selection
                 e.target.value = '';
+                this.isAvatarUpload = false;
             }
         });
 
@@ -1031,6 +1045,11 @@ class DiaryApp {
         document.getElementById('deleteAccountBtn').addEventListener('click', () => this.deleteAccountConfirm());
         document.getElementById('cancelAccountBtn').addEventListener('click', () => this.hideAccountModal());
         document.getElementById('cancelPeopleBtn').addEventListener('click', () => this.hidePeopleModal());
+        document.getElementById('cancelAvatarBtn').addEventListener('click', () => this.hideChangeAvatarModal());
+        
+        // Avatar upload event listeners
+        document.getElementById('selectAvatarBtn').addEventListener('click', () => this.handleAvatarUpload());
+        document.getElementById('cameraAvatarBtn').addEventListener('click', () => this.handleCameraAvatar());
         
         // User entries modal event listeners
         document.getElementById('backToPeopleBtn').addEventListener('click', () => {
@@ -1050,6 +1069,7 @@ class DiaryApp {
         document.getElementById('updatePasswordBtn').addEventListener('click', () => this.updatePassword());
         document.getElementById('cancelUpdatePasswordBtn').addEventListener('click', () => this.hideUpdatePasswordModal());
         document.getElementById('changeUsernameBtn').addEventListener('click', () => this.showChangeUsernameModal());
+        document.getElementById('avatarBtn').addEventListener('click', () => this.showChangeAvatarModal());
         document.getElementById('updateUsernameBtn').addEventListener('click', () => this.updateUsername());
         document.getElementById('cancelUsernameBtn').addEventListener('click', () => this.hideChangeUsernameModal());
         document.getElementById('notificationsBtn').addEventListener('click', () => this.toggleNotifications());
@@ -1115,6 +1135,9 @@ class DiaryApp {
             document.getElementById('newUsername').focus();
         }, () => {
             document.getElementById('newUsername').value = '';
+        });
+        this.modalManager.register('changeAvatar', 'changeAvatarModal', () => {
+            this.hideAccountModal();
         });
 
         // Info modals
@@ -3559,6 +3582,32 @@ class DiaryApp {
         }
     }
 
+    // Handle avatar upload from gallery
+    handleAvatarUpload() {
+        this.isAvatarUpload = true;
+        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        if (isMobile) {
+            // For mobile, we need to show mobile options but we want to differentiate between gallery and camera
+            // We'll just trigger file input directly for simplicity
+            this.fileInput.click();
+        } else {
+            this.fileInput.click();
+        }
+    }
+
+    // Handle avatar upload from camera
+    handleCameraAvatar() {
+        this.isAvatarUpload = true;
+        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        if (isMobile) {
+            this.cameraInput.click();
+        } else {
+            this.cameraInput.click();
+        }
+    }
+
     // Show mobile options
     showMobileOptions() {
         this.mobileImageOptions.classList.add('show');
@@ -3620,6 +3669,69 @@ class DiaryApp {
             this.cameraInput.value = '';
         } catch (error) {
             console.error('Error processing image:', error);
+            alert(this.t('alertImageProcessingFailed'));
+        }
+    }
+
+    // Process avatar image file
+    async processAvatarFile(file) {
+        if (!file) return;
+        
+        if (!this.user) {
+            alert(this.t('signInToUploadAvatar'));
+            return;
+        }
+        
+        if (file.size > 15 * 1024 * 1024) {
+            alert(this.t('imageTooLarge'));
+            return;
+        }
+        
+        this.hideMobileOptions();
+        this.hideChangeAvatarModal();
+        
+        try {
+            // Compress image before upload
+            const compressedBlob = await this.compressImage(file, 800, 800); // Smaller dimensions for avatar
+            const fileName = `avatars/${this.user.id}/${Date.now()}.jpg`;
+            
+            // Upload to Supabase Storage
+            const { data, error } = await this.supabase.storage
+                .from('diary-images')
+                .upload(fileName, compressedBlob, {
+                    cacheControl: '3600',
+                    upsert: true // Overwrite existing avatar
+                });
+            
+            if (error) throw error;
+            
+            // Get public URL
+            const { data: { publicUrl } } = this.supabase.storage
+                .from('diary-images')
+                .getPublicUrl(fileName);
+            
+            // Update users table with avatar_url
+            const { error: updateError } = await this.supabase
+                .from('users')
+                .update({ avatar_url: publicUrl })
+                .eq('id', this.user.id);
+            
+            if (updateError) throw updateError;
+            
+            // Update local user metadata if needed
+            if (this.user.user_metadata) {
+                this.user.user_metadata.avatar_url = publicUrl;
+            }
+            
+            // Show success message
+            this.showToast(this.t('avatarUpdated'));
+            
+            // Reset file inputs
+            this.fileInput.value = '';
+            this.cameraInput.value = '';
+            
+        } catch (error) {
+            console.error('Error processing avatar:', error);
             alert(this.t('alertImageProcessingFailed'));
         }
     }
@@ -4175,6 +4287,14 @@ class DiaryApp {
         this.modalManager.hide('changeUsername');
     }
 
+    showChangeAvatarModal() {
+        this.modalManager.show('changeAvatar');
+    }
+
+    hideChangeAvatarModal() {
+        this.modalManager.hide('changeAvatar');
+    }
+
     // Show how it works modal
     showHowItWorksModal() {
         this.modalManager.show('howItWorks');
@@ -4195,7 +4315,7 @@ class DiaryApp {
         try {
             const { data, error } = await this.supabase
                 .from('users')
-                .select('id, email, username, created_at')
+                .select('id, email, username, created_at, avatar_url')
                 .not('username', 'is', null)
                 // .neq('email', 'info@kaydansky.ru')
                 .eq('ai_user', false)
@@ -4210,7 +4330,8 @@ class DiaryApp {
                         const userObj = {
                             id: u.id,
                             username: u?.username || u.email || 'Unknown',
-                            created_at: u.created_at
+                            created_at: u.created_at,
+                            avatar_url: u.avatar_url || null
                         };
                         userMap.set(u.id, userObj);
                         deduped.push(userObj);
@@ -4240,14 +4361,16 @@ class DiaryApp {
                             map.set(key, {
                                 id: e.user_id,
                                 username: e.username || 'Unknown',
-                                created_at: e.created_at
+                                created_at: e.created_at,
+                                avatar_url: null
                             });
                         } else if (created && new Date(seen.created_at) > created) {
                             // keep earliest seen date as registration proxy
                             map.set(key, {
                                 id: e.user_id,
                                 username: e.username || 'Unknown',
-                                created_at: e.created_at
+                                created_at: e.created_at,
+                                avatar_url: null
                             });
                         }
                     });

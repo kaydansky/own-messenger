@@ -214,10 +214,33 @@ export class ConversationManager {
             const container = document.createElement('div');
             container.className = 'user-item-container';
 
+            // Create avatar element
+            const avatarContainer = document.createElement('div');
+            avatarContainer.className = 'user-avatar-container';
+            
+            if (u.avatar_url) {
+                const avatarImg = document.createElement('img');
+                avatarImg.className = 'user-avatar';
+                avatarImg.src = u.avatar_url;
+                avatarImg.alt = u.username;
+                avatarImg.loading = 'lazy';
+                avatarContainer.appendChild(avatarImg);
+            } else {
+                const avatarPlaceholder = document.createElement('div');
+                avatarPlaceholder.className = 'user-avatar-placeholder';
+                // Get first letter of username or '?' if empty
+                const firstLetter = u.username && u.username.length > 0 ? u.username.charAt(0).toUpperCase() : '?';
+                avatarPlaceholder.textContent = firstLetter;
+                avatarContainer.appendChild(avatarPlaceholder);
+            }
+
+            const textContainer = document.createElement('div');
+            textContainer.className = 'user-text-container';
+
             const nameSpan = document.createElement('span');
             nameSpan.className = 'user-name';
             nameSpan.textContent = u.username;
-            container.appendChild(nameSpan);
+            textContainer.appendChild(nameSpan);
 
             if (privateMessagesMap && u.id) {
                 const previewSpan = document.createElement('span');
@@ -235,8 +258,12 @@ export class ConversationManager {
                     previewSpan.textContent = 'Нет сообщений';
                     previewSpan.classList.add('no-messages');
                 }
-                container.appendChild(previewSpan);
+                textContainer.appendChild(previewSpan);
             }
+
+            // Add avatar and text containers to main container
+            container.appendChild(avatarContainer);
+            container.appendChild(textContainer);
 
             li.appendChild(container);
             li.addEventListener('click', () => {

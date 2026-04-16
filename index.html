@@ -250,7 +250,7 @@
                     <div class="tab-pane" id="contactsTab">
                         <div class="contacts-section hidden" id="contactsListSection">
                             <h3>Контакты</h3>
-                            <ul class="how-it-works-list" id="contactsPeopleList">
+                            <ul class="user-list" id="contactsPeopleList">
                                 
                             </ul>
                         </div>
@@ -391,6 +391,9 @@
     <div class="image-actions-modal" id="accountModal">
         <div class="image-actions-content">
             <h3 data-i18n="accountOptions">Account Options</h3>
+            <button class="image-action-btn" id="avatarBtn">
+                <i class="bi bi-person-circle"></i> <span data-i18n="UserAvatar">Ваше фото</span>
+            </button>
             <button class="image-action-btn" id="changeUsernameBtn">
                 <i class="bi bi-person-badge"></i> <span data-i18n="changeUsername">Change Username</span>
             </button>
@@ -427,6 +430,16 @@
             <button class="image-action-btn cancel" id="cancelUsernameBtn" data-i18n="cancel">Cancel</button>
         </div>
     </div>
+
+    <div class="image-actions-modal" id="changeAvatarModal">
+        <div class="image-actions-content">
+            <h3 data-i18n="UserAvatar">Ваше фото</h3>
+            <button class="image-action-btn" id="selectAvatarBtn" data-i18n="selectFromGallery">Select from Gallery</button>
+            <button class="image-action-btn" id="cameraAvatarBtn" data-i18n="takePhoto">Take Photo</button>
+            <button class="image-action-btn cancel" id="cancelAvatarBtn" data-i18n="cancel">Cancel</button>
+        </div>
+    </div>
+
 
     <div class="image-actions-modal" id="howItWorksModal">
         <div class="image-actions-content">

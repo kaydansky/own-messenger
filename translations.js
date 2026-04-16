@@ -1,5 +1,4 @@
-// Translations
-const translations = {
+ translations = {
     en: {
         appTitle: 'Сhronicle',
         appSubtitle: 'Share your thoughts with the world',
@@ -63,6 +62,8 @@ const translations = {
         signInToAddEntries: 'Please sign in to add entries',
         signInToAddImages: 'Please sign in to add images',
         signInToViewContacts: 'Please sign in to view contacts',
+        signInToUploadAvatar: 'Please sign in to upload avatar',
+        avatarUpdated: 'Avatar updated successfully',
         passwordsDoNotMatch: 'Passwords do not match',
         usernameLettersNumbers: 'Username must contain only letters, numbers, and spaces',
         usernameMaxLength: 'Username must be 20 characters or less',
@@ -134,6 +135,7 @@ const translations = {
         alertNotificationsDenied: 'Notifications permission denied. Please enable notifications in your browser settings.',
         alertFailedToEnableNotifications: 'Failed to enable notifications. Please try again.',
         alertFailedToDisableNotifications: 'Failed to disable notifications. Please try again.',
+        alertImageProcessingFailed: 'Failed to process image. Please try again.',
         pollExpired: 'Expired',
         pollExpDate: 'Expires in ',
         usernameInvalid: 'Username must contain only letters and numbers and be 3 to 20 characters long',
@@ -170,7 +172,8 @@ const translations = {
         viewUserEntries: 'View user entries',
         privateConversation: 'Private Conversation',
         viewingPrivateConversation: 'Viewing private conversation with',
-        accessDenied: 'Access Denied'
+        accessDenied: 'Access Denied',
+        UserAvatar: 'Your Avatar'
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -307,6 +310,7 @@ const translations = {
         alertNotificationsDenied: 'Permission de notifications refusée. Veuillez activer les notifications dans les paramètres de votre navigateur.',
         alertFailedToEnableNotifications: 'Échec de l\'activation des notifications. Veuillez réessayer.',
         alertFailedToDisableNotifications: 'Échec de la désactivation des notifications. Veuillez réessayer.',
+        alertImageProcessingFailed: 'Échec du traitement de l\'image. Veuillez réessayer.',
         pollExpired: 'Expiré',
         pollExpDate: 'Expire ',
         usernameInvalid: "Le nom d'utilisateur ne doit contenir que des lettres et des chiffres de 3 à 20 caractères",
@@ -346,7 +350,8 @@ const translations = {
         accessDenied: 'Accès refusé',
         clearingCache: 'Nettoyage du cache...',
         cacheCleared: 'Cache nettoyé avec succès',
-        cacheClearFailed: 'Échec du nettoyage du cache'
+        cacheClearFailed: 'Échec du nettoyage du cache',
+        UserAvatar: 'Votre photo de profil'
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -482,6 +487,7 @@ const translations = {
         alertNotificationsDenied: 'Benachrichtigungsberechtigung verweigert. Bitte aktivieren Sie Benachrichtigungen in Ihren Browsereinstellungen.',
         alertFailedToEnableNotifications: 'Aktivieren der Benachrichtigungen fehlgeschlagen. Bitte versuchen Sie es erneut.',
         alertFailedToDisableNotifications: 'Deaktivieren der Benachrichtigungen fehlgeschlagen. Bitte versuchen Sie es erneut.',
+        alertImageProcessingFailed: 'Bildverarbeitung fehlgeschlagen. Bitte versuchen Sie es erneut.',
         alertFailedToGetNotifications: 'Fehler beim Abrufen der Benachrichtigungen. Bitte versuchen Sie es erneut.',
         alertFailedToSendNotification: 'Fehler beim Senden der Benachrichtigung. Bitte versuchen Sie es erneut.',
         pollExpired: 'Abgelaufen',
@@ -523,7 +529,8 @@ const translations = {
         accessDenied: 'Access Denied',
         clearingCache: 'Cache wird geleert...',
         cacheCleared: 'Cache erfolgreich geleert',
-        cacheClearFailed: 'Cache konnte nicht geleert werden'
+        cacheClearFailed: 'Cache konnte nicht geleert werden',
+        UserAvatar: 'Benutzeravatar'
     },
     ru: {
         appTitle: 'Тишинка',
@@ -587,6 +594,8 @@ const translations = {
         signInToAddEntries: 'Пожалуйста, войдите, чтобы добавлять записи',
         signInToAddImages: 'Пожалуйста, войдите, чтобы добавлять изображения',
         signInToViewContacts: 'Пожалуйста, войдите, чтобы просматривать контакты',
+        signInToUploadAvatar: 'Пожалуйста, войдите, чтобы загрузить аватар',
+        avatarUpdated: 'Аватар успешно обновлён',
         passwordsDoNotMatch: 'Пароли не совпадают',
         usernameLettersNumbers: 'Имя пользователя должно содержать только буквы, цифры и пробелы',
         usernameMaxLength: 'Имя пользователя должно быть не более 20 символов',
@@ -658,6 +667,7 @@ const translations = {
         alertNotificationsDenied: 'Разрешение на уведомления отклонено. Пожалуйста, включите уведомления в настройках вашего браузера.',
         alertFailedToEnableNotifications: 'Не удалось включить уведомления. Пожалуйста, попробуйте снова.',
         alertFailedToDisableNotifications: 'Не удалось отключить уведомления. Пожалуйста, попробуйте снова.',
+        alertImageProcessingFailed: 'Не удалось обработать изображение. Пожалуйста, попробуйте снова.',
         pollExpired: 'Опрос завершён',
         pollExpDate: 'Осталось ',
         usernameInvalid: 'Имя пользователя может содержать только буквы и цифры от 3 до 20 символов',
@@ -705,6 +715,7 @@ const translations = {
         forwardedFrom: 'Переслано от',
         clearingCache: 'Очистка кэша...',
         cacheCleared: 'Кэш успешно очищен',
-        cacheClearFailed: 'Не удалось очистить кэш'
+        cacheClearFailed: 'Не удалось очистить кэш',
+        UserAvatar: 'Ваше фото'
     }
 };
