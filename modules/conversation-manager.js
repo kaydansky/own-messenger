@@ -638,9 +638,9 @@ export class ConversationManager {
         };
 
         if (conversationAvatar) {
+            conversationAvatar.innerHTML = '';
             conversationAvatar.appendChild(this.createAvatarElement({ username: contactUsername, avatar_url: contactAvatarUrl }));
         }
-
 
         if (contactsListSection) contactsListSection.classList.add('hidden');
         if (conversationSection) conversationSection.classList.remove('hidden');
