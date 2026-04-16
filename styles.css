@@ -2102,6 +2102,15 @@ label {
     flex-shrink: 0;
     width: 40px;
     height: 40px;
+    transition: transform 0.2s ease;
+}
+
+.user-avatar-container.clickable {
+    cursor: pointer;
+}
+
+.user-avatar-container.clickable:hover {
+    transform: scale(1.05);
 }
 
 .user-avatar {

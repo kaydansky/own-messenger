@@ -225,6 +225,12 @@ export class ConversationManager {
                 avatarImg.alt = u.username;
                 avatarImg.loading = 'lazy';
                 avatarContainer.appendChild(avatarImg);
+                avatarContainer.classList.add('clickable');
+                avatarContainer.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    // Open the image in modal
+                    this.app.showImageModal(u.avatar_url);
+                });
             } else {
                 const avatarPlaceholder = document.createElement('div');
                 avatarPlaceholder.className = 'user-avatar-placeholder';
