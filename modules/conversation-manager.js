@@ -411,13 +411,32 @@ export class ConversationManager {
         uniqueUsers.forEach(u => {
             if (u.id === app.user.id) return; // don't forward to self
             const li = document.createElement('li');
-            const label = document.createElement('label');
+            const label = document.createElement('div');
+            const checkboxContainer = document.createElement('div');
             const checkbox = document.createElement('input');
+            const avatarContainer = this.createAvatarElement(u);
+            li.className = 'forward-user-item';
+            label.className = 'forward-user-label';
             checkbox.type = 'checkbox';
             checkbox.value = u.id;
-            label.appendChild(checkbox);
+            checkboxContainer.className = 'checkbox-container';
             label.appendChild(document.createTextNode(' ' + u.username));
+            li.appendChild(avatarContainer);
             li.appendChild(label);
+            li.appendChild(checkboxContainer);
+            checkboxContainer.appendChild(checkbox);
+            
+            // Make the entire list item clickable to toggle checkbox
+            li.addEventListener('click', (e) => {
+                // If the click is directly on the checkbox, let the default behavior handle it
+                if (e.target === checkbox) {
+                    return;
+                }
+                checkbox.checked = !checkbox.checked;
+                // Trigger change event for any listeners
+                checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            
             if (list) list.appendChild(li);
         });
 

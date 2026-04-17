@@ -2649,6 +2649,72 @@ label {
     overflow-y: hidden;
 }
 
+.forward-user-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.forward-user-item:hover {
+    background-color: var(--day-hover);
+}
+
+.forward-user-label {
+    font-size: 1.1rem;
+    color: var(--text-color);
+    white-space: nowrap;
+}
+
+.checkbox-container {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+/* Round checkbox styling */
+.checkbox-container input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--border-color);
+    border-radius: 50%;
+    background: var(--container-bg);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.checkbox-container input[type="checkbox"]:checked {
+    border-color: var(--add-btn-bg);
+    background: var(--add-btn-bg);
+}
+
+.checkbox-container input[type="checkbox"]:checked::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 10px;
+    height: 10px;
+    background: white;
+    border-radius: 50%;
+}
+
+.checkbox-container input[type="checkbox"]:focus {
+    outline: 2px solid var(--add-btn-bg);
+    outline-offset: 2px;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .conversation-section {
