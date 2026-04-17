@@ -213,6 +213,19 @@ export class BroadcastManager {
                     }, 300);
                 }
             })
+            .on('broadcast', { event: 'typing' }, (payload) => {
+                // Handle typing indicator events
+                const { userId, contactId, isTyping, username } = payload.payload;
+                const currentUserId = app.user.id;
+                
+                // Only process if the typing event is for the current conversation
+                if (contactId !== currentUserId) return;
+                
+                // If we're viewing a conversation with this user, show/hide typing indicator
+                if (app.currentViewingUserId === userId) {
+                    app.showTypingIndicator(userId, username, isTyping);
+                }
+            })
             .subscribe((status) => {
                 if (status === 'SUBSCRIBED') {
                     console.log('Subscribed to private messages realtime channel');
@@ -220,5 +233,33 @@ export class BroadcastManager {
                     console.log('Private messages channel status:', status);
                 }
             });
+    }
+
+    // Send typing indicator to a contact
+    async sendTypingIndicator(contactId, isTyping) {
+        const app = this.app;
+        if (!app.user || app.user.is_anonymous === true) return;
+        
+        // Ensure broadcast channel is initialized
+        if (!app.privateBroadcastChannel) {
+            await this.broadcastPrivate();
+            // If still not available after initialization, exit
+            if (!app.privateBroadcastChannel) return;
+        }
+
+        try {
+            await app.privateBroadcastChannel.send({
+                type: 'broadcast',
+                event: 'typing',
+                payload: {
+                    userId: app.user.id,
+                    contactId,
+                    isTyping,
+                    username: app.user.user_metadata?.username || app.user.email || 'Unknown'
+                }
+            });
+        } catch (error) {
+            console.error('Failed to send typing indicator:', error);
+        }
     }
 }    

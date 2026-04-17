@@ -173,7 +173,8 @@
         privateConversation: 'Private Conversation',
         viewingPrivateConversation: 'Viewing private conversation with',
         accessDenied: 'Access Denied',
-        UserAvatar: 'Your Avatar'
+        UserAvatar: 'Your Avatar',
+        isTyping: 'is typing...'
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -351,7 +352,8 @@
         clearingCache: 'Nettoyage du cache...',
         cacheCleared: 'Cache nettoyé avec succès',
         cacheClearFailed: 'Échec du nettoyage du cache',
-        UserAvatar: 'Votre photo de profil'
+        UserAvatar: 'Votre photo de profil',
+        isTyping: 'est en train d\'écrire...'
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -530,7 +532,8 @@
         clearingCache: 'Cache wird geleert...',
         cacheCleared: 'Cache erfolgreich geleert',
         cacheClearFailed: 'Cache konnte nicht geleert werden',
-        UserAvatar: 'Benutzeravatar'
+        UserAvatar: 'Benutzeravatar',
+        isTyping: 'schreibt...'
     },
     ru: {
         appTitle: 'Тишинка',
@@ -716,6 +719,7 @@
         clearingCache: 'Очистка кэша...',
         cacheCleared: 'Кэш успешно очищен',
         cacheClearFailed: 'Не удалось очистить кэш',
-        UserAvatar: 'Ваше фото'
+        UserAvatar: 'Ваше фото',
+        isTyping: 'печатает...'
     }
 };

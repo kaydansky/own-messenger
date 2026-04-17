@@ -3297,6 +3297,41 @@ class DiaryApp {
         }, 3000);
     }
 
+    // Show/hide typing indicator for a user in conversation
+    showTypingIndicator(userId, username, isTyping) {
+        const conversationContainer = document.getElementById('conversationMessages');
+        if (!conversationContainer) return;
+
+        const typingIndicatorId = `typing-indicator-${userId}`;
+        let typingIndicator = document.getElementById(typingIndicatorId);
+
+        if (isTyping) {
+            // Create or update typing indicator
+            if (!typingIndicator) {
+                typingIndicator = document.createElement('div');
+                typingIndicator.id = typingIndicatorId;
+                typingIndicator.className = 'typing-indicator';
+                typingIndicator.innerHTML = `
+                    <div class="typing-dots">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                    <span class="typing-text">${username} ${this.t('isTyping')}...</span>
+                `;
+                conversationContainer.appendChild(typingIndicator);
+            }
+            typingIndicator.style.display = 'flex';
+            // Scroll to bottom to show typing indicator
+            conversationContainer.scrollTop = conversationContainer.scrollHeight;
+        } else {
+            // Hide typing indicator
+            if (typingIndicator) {
+                typingIndicator.style.display = 'none';
+            }
+        }
+    }
+
     // Edit entry
     editEntry(id) {
         // Ensure entries for selectedDate exists
@@ -4442,6 +4477,8 @@ class DiaryApp {
             for (const [contactId, entry] of contactMap) {
                 entry.unreadCount = unreadCounts.get(contactId) || 0;
             }
+
+            await this.broadcastManager.broadcastPrivate();
             
             return contactMap;
         } catch (err) {

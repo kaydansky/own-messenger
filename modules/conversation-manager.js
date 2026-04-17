@@ -612,13 +612,68 @@ export class ConversationManager {
                 this.style.height = `${this.scrollHeight}px`;
             });
 
-            const sendMessage = async () => {
+            // Typing indicator logic
+            let typingTimeout = null;
+            let lastTypingSent = 0;
+            const TYPING_DEBOUNCE_MS = 1000; // Send typing start after 1s of inactivity
+            const TYPING_STOP_DELAY_MS = 3000; // Send typing stop after 3s of no input
+
+            const sendTypingEvent = (isTyping) => {
+                if (!app.user || !app.broadcastManager) return;
+                const now = Date.now();
+                // Throttle typing events to avoid flooding
+                if (isTyping && now - lastTypingSent < 500) return;
+                
+                app.broadcastManager.sendTypingIndicator(contactUserId, isTyping);
+                lastTypingSent = now;
+            };
+
+            const handleTypingStart = () => {
+                // Clear any existing stop timeout
+                if (typingTimeout) {
+                    clearTimeout(typingTimeout);
+                }
+                
+                // Send typing start if not already sent recently
+                sendTypingEvent(true);
+                
+                // Set timeout to send typing stop
+                typingTimeout = setTimeout(() => {
+                    sendTypingEvent(false);
+                    typingTimeout = null;
+                }, TYPING_STOP_DELAY_MS);
+            };
+
+            const handleTypingStop = () => {
+                if (typingTimeout) {
+                    clearTimeout(typingTimeout);
+                    typingTimeout = null;
+                }
+                sendTypingEvent(false);
+            };
+
+            // Debounced typing detection
+            let typingDebounceTimer = null;
+            freshInput.addEventListener('input', () => {
+                if (typingDebounceTimer) {
+                    clearTimeout(typingDebounceTimer);
+                }
+                
+                typingDebounceTimer = setTimeout(() => {
+                    handleTypingStart();
+                }, TYPING_DEBOUNCE_MS);
+            });
+
+            // Send typing stop when message is sent
+            const originalSendMessage = async () => {
                 const text = freshInput.value.trim();
                 if (!text || !app.user) return;
                 freshInput.disabled = true;
                 freshSendBtn.disabled = true;
                 if (freshImageBtn) freshImageBtn.disabled = true;
                 try {
+                    // Send typing stop before sending message
+                    handleTypingStop();
                     await this.saveConversationMessage(contactUserId, text);
                     freshInput.value = '';
                     freshInput.style.height = 'auto';
@@ -632,6 +687,8 @@ export class ConversationManager {
                 }
             };
 
+            const sendMessage = originalSendMessage;
+
             freshSendBtn.onclick = sendMessage;
             freshInput.onkeydown = (e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
@@ -639,8 +696,16 @@ export class ConversationManager {
                     sendMessage();
                 }
             };
-            // freshInput.focus();
-            
+
+            // Send typing stop when input loses focus
+            freshInput.addEventListener('blur', () => {
+                if (typingDebounceTimer) {
+                    clearTimeout(typingDebounceTimer);
+                    typingDebounceTimer = null;
+                }
+                handleTypingStop();
+            });
+
             // Ensure input is not focused when opening the conversation
             setTimeout(() => {
                 freshInput.blur();
@@ -702,7 +767,6 @@ export class ConversationManager {
             app._conversationDelegationHandler = (e) => {
                 const backBtn = e.target.closest('#conversationBackBtn');
                 if (backBtn) {
-                    console.log('[Conversation] Delegated back button clicked', backBtn);
                     e.preventDefault();
                     // Removed stopPropagation to allow other handlers to fire
                     app._handleConversationBack();
@@ -733,7 +797,6 @@ export class ConversationManager {
             
             // Unified click handler
             app._conversationDirectClickHandler = (e) => {
-                console.log('[Conversation] Direct back button click', conversationBackBtn);
                 e.preventDefault();
                 // Removed stopPropagation to allow other handlers to fire
                 app._handleConversationBack();
@@ -742,7 +805,6 @@ export class ConversationManager {
             
             // Touch handler for mobile
             app._conversationTouchHandler = (e) => {
-                console.log('[Conversation] Back button touch', conversationBackBtn);
                 e.preventDefault();
                 app._handleConversationBack();
                 return false;
@@ -765,7 +827,7 @@ export class ConversationManager {
         }, 50);
     }
 
-    renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
+    async renderConversationMessages(entries, container, prepend = false, replaceAll = false) {
         const app = this.app;
         if (!container) return;
         if (replaceAll) container.innerHTML = '';
@@ -1036,6 +1098,8 @@ export class ConversationManager {
         } else {
             container.appendChild(fragment);
         }
+
+        await app.broadcastManager.broadcastPublic();
     }
 
     async saveConversationMessage(contactUserId, text) {
