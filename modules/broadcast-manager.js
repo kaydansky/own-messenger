@@ -90,6 +90,28 @@ export class BroadcastManager {
                 // Determine the other user's ID
                 const otherUserId = data.sender_id === userId ? data.contact_id : data.sender_id;
 
+                // Compute forwarded_from_username if forwarded_from exists
+                let forwarded_from_username = null;
+                if (data.forwarded_from) {
+                    forwarded_from_username = userMap.get(data.forwarded_from) || null;
+                }
+
+                // Compute parent_entry if parent_entry_id exists
+                let parent_entry = null;
+                if (data.parent_entry_id) {
+                    // Try to find parent message in conversationMessages
+                    const parentMsg = app.conversationMessages?.find(msg => msg.id === data.parent_entry_id);
+                    if (parentMsg) {
+                        parent_entry = {
+                            id: parentMsg.id,
+                            username: parentMsg.username || null,
+                            text: app.truncateQuote(parentMsg.text) || null,
+                            images: parentMsg.images || [],
+                            createdAt: parentMsg.created_at
+                        };
+                    }
+                }
+
                 // Create a message object similar to fetchPrivateConversation format
                 const date = new Date(data.created_at).toISOString().split('T')[0];
                 const newMessage = {
@@ -107,9 +129,9 @@ export class BroadcastManager {
                     type: 'private_message',
                     date,
                     contact_id: data.contact_id,
-                    parent_entry: null, // TODO: could be populated if parent_entry_id exists
+                    parent_entry: parent_entry,
                     forwarded_from_id: data.forwarded_from || null,
-                    forwarded_from_username: null
+                    forwarded_from_username: forwarded_from_username
                 };
 
                 // If we have a conversation open with the other user, add the message

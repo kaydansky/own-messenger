@@ -355,6 +355,11 @@ class DiaryApp {
         
         // Load contacts list (non‑blocking)
         this.loadContactsList().catch(err => console.error('Failed to load contacts list:', err));
+        
+        // Start private messages broadcast channel
+        if (this.user && this.user.is_anonymous !== true) {
+            this.broadcastManager.broadcastPrivate().catch(err => console.error('Failed to start private broadcast:', err));
+        }
     }
 
     // Handle notification click from service worker

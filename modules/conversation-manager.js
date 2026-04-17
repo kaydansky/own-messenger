@@ -578,6 +578,11 @@ export class ConversationManager {
         app.isLoadingMoreMessages = false;
         app.conversationHasMoreMessages = true;
 
+        // Ensure private messages broadcast channel is active
+        if (app.user && app.user.is_anonymous !== true) {
+            app.broadcastManager.broadcastPrivate().catch(err => console.error('Failed to start private broadcast:', err));
+        }
+
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
         const conversationAvatar = document.getElementById('conversationAvatar');
@@ -613,10 +618,12 @@ export class ConversationManager {
             });
 
             // Typing indicator logic
-            let typingTimeout = null;
+            let typingStartTimer = null;      // Timer for sending typing start after 1s of continuous input
+            let typingStopTimer = null;       // Timer for sending typing stop after 3s of inactivity
             let lastTypingSent = 0;
-            const TYPING_DEBOUNCE_MS = 1000; // Send typing start after 1s of inactivity
-            const TYPING_STOP_DELAY_MS = 3000; // Send typing stop after 3s of no input
+            let isTypingActive = false;       // Track if we've sent typing start
+            const TYPING_START_DELAY_MS = 1000; // Send typing start after 1s of input
+            const TYPING_INACTIVITY_MS = 3000; // Send typing stop after 3s of inactivity
 
             const sendTypingEvent = (isTyping) => {
                 if (!app.user || !app.broadcastManager) return;
@@ -626,43 +633,60 @@ export class ConversationManager {
                 
                 app.broadcastManager.sendTypingIndicator(contactUserId, isTyping);
                 lastTypingSent = now;
+                isTypingActive = isTyping;
             };
 
-            const handleTypingStart = () => {
-                // Clear any existing stop timeout
-                if (typingTimeout) {
-                    clearTimeout(typingTimeout);
+            const handleInput = () => {
+                // If we haven't sent typing start yet and no timer is running, start a timer for 1 second
+                if (!isTypingActive && !typingStartTimer) {
+                    typingStartTimer = setTimeout(() => {
+                        sendTypingEvent(true);
+                        typingStartTimer = null;
+                        
+                        // After sending typing start, set up inactivity timer
+                        resetInactivityTimer();
+                    }, TYPING_START_DELAY_MS);
+                } else if (isTypingActive) {
+                    // We've already sent typing start, reset the inactivity timer
+                    resetInactivityTimer();
+                }
+                // If typingStartTimer is already running (user typing within 1s), do nothing
+                // Timer will fire after 1s of continuous typing
+            };
+
+            const resetInactivityTimer = () => {
+                // Clear any existing inactivity timer
+                if (typingStopTimer) {
+                    clearTimeout(typingStopTimer);
                 }
                 
-                // Send typing start if not already sent recently
-                sendTypingEvent(true);
-                
-                // Set timeout to send typing stop
-                typingTimeout = setTimeout(() => {
+                // Set new inactivity timer for 3 seconds
+                typingStopTimer = setTimeout(() => {
                     sendTypingEvent(false);
-                    typingTimeout = null;
-                }, TYPING_STOP_DELAY_MS);
+                    isTypingActive = false;
+                }, TYPING_INACTIVITY_MS);
             };
 
             const handleTypingStop = () => {
-                if (typingTimeout) {
-                    clearTimeout(typingTimeout);
-                    typingTimeout = null;
+                // Clear all timers
+                if (typingStartTimer) {
+                    clearTimeout(typingStartTimer);
+                    typingStartTimer = null;
                 }
-                sendTypingEvent(false);
-            };
-
-            // Debounced typing detection
-            let typingDebounceTimer = null;
-            freshInput.addEventListener('input', () => {
-                if (typingDebounceTimer) {
-                    clearTimeout(typingDebounceTimer);
+                if (typingStopTimer) {
+                    clearTimeout(typingStopTimer);
+                    typingStopTimer = null;
                 }
                 
-                typingDebounceTimer = setTimeout(() => {
-                    handleTypingStart();
-                }, TYPING_DEBOUNCE_MS);
-            });
+                // Send typing stop if we were typing
+                if (isTypingActive) {
+                    sendTypingEvent(false);
+                    isTypingActive = false;
+                }
+            };
+
+            // Handle input events for typing detection
+            freshInput.addEventListener('input', handleInput);
 
             // Send typing stop when message is sent
             const originalSendMessage = async () => {
@@ -699,10 +723,6 @@ export class ConversationManager {
 
             // Send typing stop when input loses focus
             freshInput.addEventListener('blur', () => {
-                if (typingDebounceTimer) {
-                    clearTimeout(typingDebounceTimer);
-                    typingDebounceTimer = null;
-                }
                 handleTypingStop();
             });
 
