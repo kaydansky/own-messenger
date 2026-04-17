@@ -225,10 +225,16 @@ export class ConversationManager {
             nameSpan.textContent = u.username;
             textContainer.appendChild(nameSpan);
 
+            // Add avatar and text containers to main container
+            container.appendChild(avatarContainer);
+            container.appendChild(textContainer);
+
             if (privateMessagesMap && u.id) {
+                console.log(privateMessagesMap);
                 const previewSpan = document.createElement('span');
                 previewSpan.className = 'message-preview';
                 const entry = privateMessagesMap.get(u.id);
+                
                 if (entry && entry.text) {
                     const words = entry.text.trim().split(/\s+/);
                     previewSpan.textContent = words.slice(0, 5).join(' ');
@@ -242,11 +248,14 @@ export class ConversationManager {
                     previewSpan.classList.add('no-messages');
                 }
                 textContainer.appendChild(previewSpan);
-            }
 
-            // Add avatar and text containers to main container
-            container.appendChild(avatarContainer);
-            container.appendChild(textContainer);
+                if (entry && entry.unreadCount > 0) {
+                    const badge = document.createElement('div');
+                    badge.className = 'unread-badge';
+                    badge.textContent = entry.unreadCount > 9 ? '9+' : entry.unreadCount.toString();
+                    container.appendChild(badge);
+                }
+            }
 
             li.appendChild(container);
             li.addEventListener('click', () => {

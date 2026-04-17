@@ -4401,7 +4401,7 @@ class DiaryApp {
         try {
             const { data, error } = await this.supabase
                 .from('private_messages')
-                .select('id, message_text, images, created_at, sender_id, contact_id')
+                .select('id, message_text, images, created_at, sender_id, contact_id, read')
                 .or(`sender_id.eq.${userId},contact_id.eq.${userId}`)
                 .order('created_at', { ascending: false });
 
@@ -4412,10 +4412,13 @@ class DiaryApp {
 
             // Group by the other user (contact)
             const contactMap = new Map();
+            const unreadCounts = new Map();
+            
             data.forEach(msg => {
                 // Determine the other user's ID
                 const otherUserId = msg.sender_id === userId ? msg.contact_id : msg.sender_id;
                 if (!otherUserId) return;
+                
                 // Keep only the most recent message per contact
                 if (!contactMap.has(otherUserId) ||
                     new Date(msg.created_at) > new Date(contactMap.get(otherUserId).created_at)) {
@@ -4426,10 +4429,22 @@ class DiaryApp {
                         image: msg.images && msg.images.length > 0 ? true : false,
                         created_at: msg.created_at,
                         user_id: msg.sender_id,
-                        contact_id: msg.contact_id
+                        contact_id: msg.contact_id,
+                        read: msg.read
                     });
                 }
+                
+                // Count unread messages where current user is recipient
+                if (msg.read === false && msg.contact_id === userId) {
+                    unreadCounts.set(otherUserId, (unreadCounts.get(otherUserId) || 0) + 1);
+                }
             });
+            
+            // Add unreadCount to each contact entry
+            for (const [contactId, entry] of contactMap) {
+                entry.unreadCount = unreadCounts.get(contactId) || 0;
+            }
+            
             return contactMap;
         } catch (err) {
             console.error('Failed to fetch private messages:', err);
@@ -5688,7 +5703,6 @@ class DiaryApp {
 
     // Handle conversation back button click
     _handleConversationBack() {
-        console.log('[App] _handleConversationBack called');
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
         const conversationMessages = document.getElementById('conversationMessages');

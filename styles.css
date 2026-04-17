@@ -2170,6 +2170,21 @@ label {
     opacity: 0.5;
 }
 
+.unread-badge {
+    margin-left: auto;
+    background-color: var(--delete-btn-color, #ff3b30);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: bold;
+    border-radius: 10px;
+    min-width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+}
+
 /* Conversation UI Styles */
 .conversation-section {
     display: flex;
