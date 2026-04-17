@@ -280,10 +280,21 @@ export class ConversationManager {
             return;
         }
 
-        if (contactsListSection) contactsListSection.classList.remove('hidden');
-        if (conversationSection) conversationSection.classList.add('hidden');
-        app.currentViewingUserId = null;
-        app.currentViewingUsername = null;
+        // Check if we're currently viewing a conversation
+        const isViewingConversation = app.currentViewingUserId !== null ||
+            (conversationSection && !conversationSection.classList.contains('hidden'));
+        
+        // Only switch to contacts list if we're not currently viewing a conversation
+        // or if this is a normal load (not a force reload from broadcast)
+        if (!isViewingConversation || !forceReload) {
+            if (contactsListSection) contactsListSection.classList.remove('hidden');
+            if (conversationSection) conversationSection.classList.add('hidden');
+            app.currentViewingUserId = null;
+            app.currentViewingUsername = null;
+        } else {
+            // console.log('[ConversationManager] loadContactsList: preserving conversation view', { isViewingConversation, forceReload, currentViewingUserId: app.currentViewingUserId });
+        }
+        
         if (app.contactsLoaded && !forceReload) return;
 
         const users = await app.fetchUsers();
@@ -1119,7 +1130,8 @@ export class ConversationManager {
             container.appendChild(fragment);
         }
 
-        await app.broadcastManager.broadcastPublic();
+        // No need to broadcast here - private messages are handled by broadcastPrivate
+        // await app.broadcastManager.broadcastPublic();
     }
 
     async saveConversationMessage(contactUserId, text) {

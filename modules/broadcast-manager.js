@@ -42,10 +42,9 @@ export class BroadcastManager {
                 schema: 'public',
                 table: 'diary_entries'
             }, (payload) => {
-                console.log('DELETE payload:', payload);
                 const data = payload.old;
                 const deletedId = data.id;
-                console.log('Deleting entry id:', deletedId, 'selectedDate:', app.selectedDate, 'entries:', app.entries);
+                
                 if (!app.entries || !app.selectedDate || !app.entries[app.selectedDate]) {
                     console.warn('Cannot delete entry: entries or selectedDate missing', { entries: app.entries, selectedDate: app.selectedDate });
                     return;
@@ -64,10 +63,16 @@ export class BroadcastManager {
 
     async broadcastPrivate() {
         const app = this.app;
-        if (!app.user || app.user.is_anonymous === true) return;
-        if (app.privateBroadcastChannel) return;
+        if (!app.user || app.user.is_anonymous === true) {
+            return;
+        }
+        if (app.privateBroadcastChannel) {
+            return;
+        }
 
-        app.privateBroadcastChannel = app.supabase.channel('private:messages', { config: { private: true } })
+        const channel = app.supabase.channel('private:messages', { config: { private: true } });
+        
+        app.privateBroadcastChannel = channel
             .on('postgres_changes', {
                 event: 'INSERT',
                 schema: 'public',
@@ -76,7 +81,9 @@ export class BroadcastManager {
                 const data = payload.new;
                 const userId = app.user.id;
                 // Check if the message involves the current user
-                if (data.sender_id !== userId && data.contact_id !== userId) return;
+                if (data.sender_id !== userId && data.contact_id !== userId) {
+                    return;
+                }
 
                 // Fetch sender username (we may need to get from user map)
                 const users = await app.fetchUsers();
@@ -114,7 +121,7 @@ export class BroadcastManager {
 
                 // Create a message object similar to fetchPrivateConversation format
                 const date = new Date(data.created_at).toISOString().split('T')[0];
-                const newMessage = {
+                const rawMessage = {
                     id: data.id,
                     user_id: data.sender_id,
                     username: senderUsername,
@@ -134,6 +141,9 @@ export class BroadcastManager {
                     forwarded_from_username: forwarded_from_username
                 };
 
+                // Process through app._processDiaryEntry to ensure consistent property names
+                const newMessage = app._processDiaryEntry(rawMessage, null);
+
                 // If we have a conversation open with the other user, add the message
                 if (app.currentViewingUserId === otherUserId) {
                     if (!Array.isArray(app.conversationMessages)) {
@@ -142,16 +152,26 @@ export class BroadcastManager {
                     // Check if message already exists (idempotency)
                     if (!app.conversationMessages.find(msg => msg.id === newMessage.id)) {
                         app.conversationMessages.push(newMessage);
-                        // Keep sorted chronologically
-                        app.conversationMessages.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+                        // Keep sorted chronologically (use createdAt property after processing)
+                        app.conversationMessages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
                         // Render the new message
                         const conversationContainer = document.getElementById('conversationMessages');
                         if (conversationContainer) {
-                            app.renderConversationMessages([newMessage], conversationContainer);
-                            // Scroll to bottom
-                            conversationContainer.scrollTop = conversationContainer.scrollHeight;
+                            try {
+                                await app.renderConversationMessages([newMessage], conversationContainer);
+                                // Scroll to bottom
+                                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+                            } catch (error) {
+                                console.error('[Broadcast] Error rendering message:', error);
+                            }
+                        } else {
+                            // console.log('[Broadcast] conversationContainer not found');
                         }
+                    } else {
+                        // console.log('[Broadcast] Message already exists in conversationMessages, skipping');
                     }
+                } else {
+                    // console.log('[Broadcast] Conversation not open with this user (currentViewingUserId:', app.currentViewingUserId, ')');
                 }
 
                 // Refresh contacts list to show updated preview and unread count
@@ -169,21 +189,45 @@ export class BroadcastManager {
             }, (payload) => {
                 const data = payload.old;
                 const userId = app.user.id;
-                if (data.sender_id !== userId && data.contact_id !== userId) return;
+
+                // Determine if user is involved in this message
+                // If sender_id/contact_id are missing (possible in DELETE payload), assume involvement due to RLS
+                let userInvolved = false;
+                if (data.sender_id !== undefined || data.contact_id !== undefined) {
+                    userInvolved = data.sender_id === userId || data.contact_id === userId;
+                } else {
+                    // Fields missing, assume user is involved (RLS ensures only relevant users receive the event)
+                    userInvolved = true;
+                }
+                if (!userInvolved) {
+                    return;
+                }
 
                 const deletedId = data.id;
                 // Remove from conversationMessages if present
                 if (Array.isArray(app.conversationMessages)) {
                     const index = app.conversationMessages.findIndex(msg => msg.id === deletedId);
+
                     if (index !== -1) {
                         app.conversationMessages.splice(index, 1);
+
                         // Re-render conversation
                         const conversationContainer = document.getElementById('conversationMessages');
                         if (conversationContainer) {
                             conversationContainer.innerHTML = '';
-                            app.renderConversationMessages(app.conversationMessages, conversationContainer);
+                            try {
+                                app.renderConversationMessages(app.conversationMessages, conversationContainer);
+                            } catch (error) {
+                                console.error('[Broadcast] Error re-rendering conversation:', error);
+                            }
+                        } else {
+                            // console.log('[Broadcast] conversationContainer not found');
                         }
+                    } else {
+                        // console.log('[Broadcast] Message not found in conversationMessages (maybe not loaded)');
                     }
+                } else {
+                    // console.log('[Broadcast] conversationMessages is not an array:', app.conversationMessages);
                 }
 
                 // Refresh contacts list
@@ -200,31 +244,38 @@ export class BroadcastManager {
             }, (payload) => {
                 const data = payload.new;
                 const userId = app.user.id;
-                if (data.sender_id !== userId && data.contact_id !== userId) return;
+                if (data.sender_id !== userId && data.contact_id !== userId) {
+                    return;
+                }
 
                 const updatedId = data.id;
                 // Update in conversationMessages if present
                 if (Array.isArray(app.conversationMessages)) {
                     const index = app.conversationMessages.findIndex(msg => msg.id === updatedId);
                     if (index !== -1) {
-                        // Merge updates
+                        // Merge updates with camelCase property names to match processed entries
                         const existing = app.conversationMessages[index];
                         app.conversationMessages[index] = {
                             ...existing,
                             text: data.message_text,
                             images: data.images || existing.images,
-                            is_edited: data.edited || existing.is_edited,
-                            edit_date: data.edit_timestamp || existing.edit_date,
+                            isEdited: data.edited || existing.isEdited,
+                            editDate: data.edit_timestamp || existing.editDate,
                             read: data.read || existing.read,
-                            read_timestamp: data.read_timestamp || existing.read_timestamp,
-                            updated_at: data.edit_timestamp || data.created_at
+                            readTimestamp: data.read_timestamp || existing.readTimestamp,
+                            updatedAt: data.edit_timestamp || data.created_at
                         };
+
                         // Re-render conversation
                         const conversationContainer = document.getElementById('conversationMessages');
                         if (conversationContainer) {
                             conversationContainer.innerHTML = '';
                             app.renderConversationMessages(app.conversationMessages, conversationContainer);
+                        } else {
+                            console.log('[Broadcast] conversationContainer not found for update');
                         }
+                    } else {
+                        console.log('[Broadcast] Message not found in conversationMessages for update');
                     }
                 }
 
@@ -248,11 +299,20 @@ export class BroadcastManager {
                     app.showTypingIndicator(userId, username, isTyping);
                 }
             })
-            .subscribe((status) => {
+            .on('error', (error) => {
+                console.error('[Broadcast] Private messages channel error:', error);
+            })
+            .on('close', () => {
+                console.log('[Broadcast] Private messages channel closed');
+            })
+            .subscribe((status, err) => {
+                if (err) {
+                    console.error('[Broadcast] Private messages channel subscription error:', err);
+                }
                 if (status === 'SUBSCRIBED') {
-                    console.log('Subscribed to private messages realtime channel');
+                    console.log('[Broadcast] Subscribed to private messages realtime channel');
                 } else {
-                    console.log('Private messages channel status:', status);
+                    console.log('[Broadcast] Private messages channel status:', status);
                 }
             });
     }
