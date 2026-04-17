@@ -1,4 +1,5 @@
 import { AuthManager } from './modules/auth-manager.js';
+import { BroadcastManager } from './modules/broadcast-manager.js';
 import { ModalManager } from './modules/modal-manager.js';
 import { EventRegistry } from './modules/event-registry.js';
 import { LikeDislikeManager } from './modules/like-dislike-manager.js';
@@ -13,6 +14,7 @@ class DiaryApp {
         this.supabase = null;
         this.currentDate = new Date();
         this.authManager = new AuthManager(this);
+        this.broadcastManager = new BroadcastManager(this);
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
         this.calendarManager = new CalendarManager(this);
@@ -231,10 +233,6 @@ class DiaryApp {
     // Initialize authentication
     async initAuth() {
         return this.authManager.initAuth();
-    }
-
-    async broadcast() {
-        return this.authManager.broadcast();
     }
 
     // Update auth UI
@@ -1235,7 +1233,7 @@ class DiaryApp {
             }
         } finally {
             this.hideLoadingOverlay();
-            await this.broadcast();
+            await this.broadcastManager.broadcastPublic();
         }
 
         // After loading, return the last date in the month that has a diary entry.
@@ -2621,7 +2619,7 @@ class DiaryApp {
             this.goToToday();
         }
 
-        await this.broadcast();
+        await this.broadcastManager.broadcastPublic();
         this.originalText = this.entryTextarea.value;
         this.autoSaveEntryId = null;
         this.entryForm.classList.remove('hidden');

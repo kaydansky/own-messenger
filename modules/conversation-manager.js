@@ -230,7 +230,6 @@ export class ConversationManager {
             container.appendChild(textContainer);
 
             if (privateMessagesMap && u.id) {
-                console.log(privateMessagesMap);
                 const previewSpan = document.createElement('span');
                 previewSpan.className = 'message-preview';
                 const entry = privateMessagesMap.get(u.id);

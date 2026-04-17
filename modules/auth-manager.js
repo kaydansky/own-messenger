@@ -54,59 +54,6 @@ export class AuthManager {
         await app.init();
     }
 
-    async broadcast() {
-        const app = this.app;
-        if (!app.user || app.user.is_anonymous === true) return;
-        if (app.broadcastChannel) return;
-
-        app.broadcastChannel = app.supabase.channel('diary:entries', { config: { private: true } })
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'diary_entries'
-            }, (payload) => {
-                const data = payload.new;
-                if (app.user.id === data.user_id) return;
-                if (data.fire_time && new Date(data.fire_time) > new Date()) return;
-
-                const newEntry = {
-                    id: data.id,
-                    user_id: data.user_id,
-                    username: data.username,
-                    text: data.text,
-                    images: data.images || [],
-                    type: 'entry',
-                    createdAt: data.created_at,
-                    updatedAt: data.updated_at,
-                    isEdited: data.is_edited || false,
-                    editDate: data.edit_date || null
-                };
-
-                if (!app.entries[data.date]) {
-                    app.entries[data.date] = [];
-                }
-                app.entries[data.date].push(newEntry);
-                app.showEntries(app.selectedDate);
-            })
-            .on('postgres_changes', {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'diary_entries'
-            }, (payload) => {
-                const data = payload.old;
-                const deletedId = data.id;
-                app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== deletedId);
-                app.showEntries(app.selectedDate);
-            })
-            .subscribe((status) => {
-                if (status === 'SUBSCRIBED') {
-                    console.log('Subscribed to diary realtime channel');
-                } else {
-                    console.log('Channel status:', status);
-                }
-            });
-    }
-
     async updateAuthUI() {
         const app = this.app;
         const signInBtn = document.getElementById('signInBtn');
