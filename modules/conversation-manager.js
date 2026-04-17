@@ -291,6 +291,8 @@ export class ConversationManager {
             if (conversationSection) conversationSection.classList.add('hidden');
             app.currentViewingUserId = null;
             app.currentViewingUsername = null;
+            // Update service worker that conversation is no longer being viewed
+            app.updateServiceWorkerConversationState(false, null);
         } else {
             // console.log('[ConversationManager] loadContactsList: preserving conversation view', { isViewingConversation, forceReload, currentViewingUserId: app.currentViewingUserId });
         }
@@ -588,6 +590,9 @@ export class ConversationManager {
         app.conversationOldestId = null;
         app.isLoadingMoreMessages = false;
         app.conversationHasMoreMessages = true;
+
+        // Update service worker with conversation state
+        app.updateServiceWorkerConversationState(true, contactUserId);
 
         // Ensure private messages broadcast channel is active
         if (app.user && app.user.is_anonymous !== true) {

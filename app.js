@@ -733,6 +733,23 @@ class DiaryApp {
         }
     }
 
+    // Update service worker with current conversation state
+    updateServiceWorkerConversationState(isViewingConversation = false, viewingUserId = null) {
+        if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+            return;
+        }
+        
+        try {
+            navigator.serviceWorker.controller.postMessage({
+                type: 'CONVERSATION_STATE_UPDATE',
+                isViewingConversation: isViewingConversation,
+                viewingUserId: viewingUserId
+            });
+        } catch (error) {
+            console.error('Failed to update service worker conversation state:', error);
+        }
+    }
+
     // Initialize theme
     initTheme() {
         const savedTheme = localStorage.getItem('theme');
@@ -5768,6 +5785,9 @@ class DiaryApp {
         this.conversationOldestId = null;
         this.isLoadingMoreMessages = false;
         this.conversationHasMoreMessages = true;
+        
+        // Update service worker that conversation is no longer being viewed
+        this.updateServiceWorkerConversationState(false, null);
         
         // Clear any pending reply quote
         this.hideConversationQuote();

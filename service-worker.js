@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.8.7';
+const CACHE_NAME = 'diary-cloud-v1.8.8';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -94,15 +94,41 @@ self.addEventListener('fetch', event => {
     );
 });
 
+// Global state for conversation view
+let conversationState = {
+    isViewingConversation: false,
+    viewingUserId: null,
+    lastUpdated: 0
+};
+
 self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
         self.skipWaiting();
+    }
+    
+    // Update conversation state from client
+    if (event.data && event.data.type === 'CONVERSATION_STATE_UPDATE') {
+        conversationState = {
+            isViewingConversation: event.data.isViewingConversation || false,
+            viewingUserId: event.data.viewingUserId || null,
+            lastUpdated: Date.now()
+        };
+        console.log('[Service Worker] Conversation state updated:', conversationState);
     }
 });
 
 // Push notification handler
 self.addEventListener('push', event => {
     const data = event.data ? event.data.json() : {};
+    const notificationType = data.data?.type;
+    
+    // Check if we should suppress this notification
+    if (notificationType === 'private_message' && conversationState.isViewingConversation) {
+        // User is viewing a conversation, suppress private message notification
+        console.log('[Service Worker] Suppressing private message notification - user is viewing conversation');
+        return;
+    }
+    
     const options = {
         body: data.body || 'Новое сообщение | PWA Чат',
         icon: data.icon || 'assets/icons/icon.svg',
