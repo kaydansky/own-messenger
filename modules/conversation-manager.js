@@ -366,14 +366,11 @@ export class ConversationManager {
     }
 
     async showForwardMessageModal(entryId) {
-        console.log('[ForwardModal] showForwardMessageModal called with entryId:', entryId);
         const app = this.app;
         const entry = app.conversationMessages.find(msg => msg.id === entryId);
         if (!entry) {
-            console.warn('[ForwardModal] Entry not found in conversationMessages');
             return;
         }
-        console.log('[ForwardModal] Entry found:', entry.id);
 
         const modal = document.getElementById('forwardModal');
         const list = document.getElementById('forwardUsersList');
@@ -383,22 +380,15 @@ export class ConversationManager {
 
         // Ensure modal exists
         if (!modal) {
-            console.error('[ForwardModal] Forward modal not found in DOM');
             return;
         }
-        console.log('[ForwardModal] Modal element found, current classes:', modal.className);
 
         // Clear previous
         if (list) list.innerHTML = '';
         if (loading) loading.classList.add('hidden');
 
         // Fetch users
-        console.log('[ForwardModal] Fetching users...');
         const users = await app.fetchUsers();
-        console.log('[ForwardModal] Users fetched:', users.length);
-
-        // Debug: Check for duplicates and filter them out
-        console.log('[ForwardModal] Total users before deduplication:', users.length);
         const seenIds = new Set();
         const uniqueUsers = [];
         const duplicates = [];
@@ -412,10 +402,10 @@ export class ConversationManager {
             }
         });
         
-        if (duplicates.length > 0) {
-            console.warn('[ForwardModal] Found and removed duplicate users:', duplicates);
-            console.log('[ForwardModal] Unique users count:', uniqueUsers.length);
-        }
+        // if (duplicates.length > 0) {
+        //     console.warn('[ForwardModal] Found and removed duplicate users:', duplicates);
+        //     console.log('[ForwardModal] Unique users count:', uniqueUsers.length);
+        // }
         
         // Render list with checkboxes using unique users
         uniqueUsers.forEach(u => {
@@ -465,9 +455,7 @@ export class ConversationManager {
         app.hideEntryActionsModal();
         
         // Show modal with Android Chrome mobile fix
-        console.log('[ForwardModal] Calling modalManager.show("forward")');
         app.modalManager.show('forward');
-        console.log('[ForwardModal] After show, modal classes:', modal.className);
         
         // Immediate inline styles as fallback for Android Chrome rendering issues
         modal.style.display = 'flex';
@@ -475,18 +463,13 @@ export class ConversationManager {
         
         // Force display for Android Chrome mobile (increased timeout for slower devices)
         setTimeout(() => {
-            console.log('[ForwardModal] setTimeout executed, modal.classList.contains("show"):', modal.classList.contains('show'));
             if (modal && !modal.classList.contains('show')) {
-                console.log('[ForwardModal] Adding show class and inline styles');
                 modal.classList.add('show');
                 modal.style.display = 'flex';
                 modal.style.zIndex = '2000';
-            } else {
-                console.log('[ForwardModal] Modal already has show class');
             }
             // Additional check for computed style
             const computedDisplay = window.getComputedStyle(modal).display;
-            console.log('[ForwardModal] Computed display:', computedDisplay);
         }, 100);
     }
 
@@ -692,8 +675,9 @@ export class ConversationManager {
             app._conversationDelegationHandler = (e) => {
                 const backBtn = e.target.closest('#conversationBackBtn');
                 if (backBtn) {
+                    console.log('[Conversation] Delegated back button clicked', backBtn);
                     e.preventDefault();
-                    e.stopPropagation();
+                    // Removed stopPropagation to allow other handlers to fire
                     app._handleConversationBack();
                 }
             };
@@ -715,12 +699,32 @@ export class ConversationManager {
 
         const conversationBackBtn = document.getElementById('conversationBackBtn');
         if (conversationBackBtn) {
-            conversationBackBtn.onclick = (e) => {
+            // Remove any existing handlers to avoid duplicates
+            conversationBackBtn.onclick = null;
+            conversationBackBtn.removeEventListener('click', app._conversationDirectClickHandler);
+            conversationBackBtn.removeEventListener('touchstart', app._conversationTouchHandler);
+            
+            // Unified click handler
+            app._conversationDirectClickHandler = (e) => {
+                console.log('[Conversation] Direct back button click', conversationBackBtn);
                 e.preventDefault();
-                e.stopPropagation();
+                // Removed stopPropagation to allow other handlers to fire
                 app._handleConversationBack();
                 return false;
             };
+            
+            // Touch handler for mobile
+            app._conversationTouchHandler = (e) => {
+                console.log('[Conversation] Back button touch', conversationBackBtn);
+                e.preventDefault();
+                app._handleConversationBack();
+                return false;
+            };
+            
+            // Add both click and touch listeners
+            conversationBackBtn.addEventListener('click', app._conversationDirectClickHandler);
+            conversationBackBtn.addEventListener('touchstart', app._conversationTouchHandler, { passive: false });
+            
             conversationBackBtn.style.pointerEvents = 'auto';
             conversationBackBtn.style.cursor = 'pointer';
         }

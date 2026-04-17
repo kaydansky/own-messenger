@@ -2210,6 +2210,25 @@ label {
     background: var(--day-hover);
 }
 
+.conversation-back-btn:active {
+    background: var(--day-selected);
+}
+
+/* Mobile touch enhancements */
+@media (max-width: 768px), (pointer: coarse) {
+    .conversation-back-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px;
+    }
+    
+    .conversation-back-btn:active {
+        background: var(--day-selected);
+        transform: scale(0.95);
+        transition: transform 0.1s;
+    }
+}
+
 .conversation-header h3 {
     margin: 0;
     font-size: 1.2rem;

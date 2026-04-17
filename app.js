@@ -1005,7 +1005,7 @@ class DiaryApp {
         if (conversationBackBtn) {
             conversationBackBtn.addEventListener('click', (e) => {
                 e.preventDefault();
-                e.stopPropagation();
+                // Removed stopPropagation to avoid conflicts with other handlers
                 this.goBackFromConversation();
             });
         }
@@ -5688,6 +5688,7 @@ class DiaryApp {
 
     // Handle conversation back button click
     _handleConversationBack() {
+        console.log('[App] _handleConversationBack called');
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
         const conversationMessages = document.getElementById('conversationMessages');
