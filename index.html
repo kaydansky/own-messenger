@@ -14,7 +14,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=52">
+    <link rel="stylesheet" href="styles.css?v=54">
 </head>
 <body>
     <!-- Authentication Container -->
@@ -120,7 +120,7 @@
             <div class="main-tabs">
                 <div class="main-tabs-nav">
                     <button class="main-tab active" data-tab="chatTab">Общий чат</button>
-                    <button class="main-tab" data-tab="contactsTab">Контакты</button>
+                    <button class="main-tab" data-tab="contactsTab">Контакты<span class="tab-badge hidden" id="contactsTabBadge"></span></button>
                 </div>
                 <div class="main-tabs-content">
                     <div class="tab-pane active" id="chatTab">
@@ -519,6 +519,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=15"></script>
     <script src="translations.js?v=28"></script>
-    <script type="module" src="app.js?v=56"></script>
+    <script type="module" src="app.js?v=58"></script>
 </body>
 </html>

@@ -237,7 +237,9 @@ class DiaryApp {
 
     // Update auth UI
     async updateAuthUI() {
-        return this.authManager.updateAuthUI();
+        await this.authManager.updateAuthUI();
+        // Update contacts tab badge when auth state changes
+        this.updateContactsTabBadge();
     }
 
     // Show authentication form
@@ -4533,7 +4535,39 @@ class DiaryApp {
 
     // Load contacts list (for contacts section)
     async loadContactsList(forceReload = false) {
-        return this.conversationManager.loadContactsList(forceReload);
+        const result = await this.conversationManager.loadContactsList(forceReload);
+        // Update tab badge after loading contacts
+        this.updateContactsTabBadge();
+        return result;
+    }
+
+    // Update contacts tab badge with total unread messages count
+    async updateContactsTabBadge() {
+        if (!this.user) return;
+        
+        try {
+            const privateMessagesMap = await this.fetchPrivateMessages();
+            let totalUnread = 0;
+            
+            // Sum up unread counts from all contacts
+            for (const [contactId, entry] of privateMessagesMap) {
+                if (entry.unreadCount && entry.unreadCount > 0) {
+                    totalUnread += entry.unreadCount;
+                }
+            }
+            
+            const badge = document.getElementById('contactsTabBadge');
+            if (!badge) return;
+            
+            if (totalUnread > 0) {
+                badge.textContent = totalUnread > 9 ? '9+' : totalUnread.toString();
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        } catch (error) {
+            console.error('Failed to update contacts tab badge:', error);
+        }
     }
 
     // Show people modal

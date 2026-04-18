@@ -2185,6 +2185,26 @@ label {
     padding: 0 6px;
 }
 
+.tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--delete-btn-color, #ff3b30);
+    color: white;
+    font-size: 0.7rem;
+    font-weight: bold;
+    border-radius: 10px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
+
+.tab-badge.hidden {
+    display: none;
+}
+
 /* Conversation UI Styles */
 .conversation-section {
     display: flex;
