@@ -3332,6 +3332,8 @@ class DiaryApp {
         if (isTyping) {
             // Create or update typing indicator
             if (!typingIndicator) {
+                // const typingText = this.t('isTyping');
+                const typingText = 'печатает...';
                 typingIndicator = document.createElement('div');
                 typingIndicator.id = typingIndicatorId;
                 typingIndicator.className = 'typing-indicator';
@@ -3341,7 +3343,7 @@ class DiaryApp {
                         <span></span>
                         <span></span>
                     </div>
-                    <span class="typing-text">${username} ${this.t('isTyping')}...</span>
+                    <span class="typing-text">${username} ${typingText}</span>
                 `;
                 conversationContainer.appendChild(typingIndicator);
             }
