@@ -397,7 +397,7 @@ body {
 .header {
     background: var(--header-bg);
     color: var(--header-text);
-    padding: 30px;
+    padding: 10px;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -1484,7 +1484,7 @@ label {
     }
 
     .header {
-        padding: 20px;
+        padding: 5px;
     }
 
     .header-menu {
@@ -1565,7 +1565,7 @@ label {
     }
 
     .header {
-        padding: 15px;
+        padding: 1px;
     }
 
     .header-menu {

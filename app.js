@@ -98,7 +98,7 @@ class DiaryApp {
         if (saved && translations[saved]) return saved;
         
         const browserLang = navigator.language.split('-')[0];
-        return translations[browserLang] ? browserLang : 'en';
+        return translations[browserLang] ? browserLang : 'ru';
     }
 
     // Get translation
@@ -1031,10 +1031,10 @@ class DiaryApp {
                 this.goBackFromConversation();
             });
         }
-        this.aiBtn.addEventListener('click', () => {
-            if (!this.user && this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru') return alert(this.t('Куды?..'));
-            this.showAiPromptForm();
-        });
+        // this.aiBtn.addEventListener('click', () => {
+        //     if (!this.user && this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru') return alert(this.t('Куды?..'));
+        //     this.showAiPromptForm();
+        // });
         this.clearPromptBtn.addEventListener('click', () => this.hideAiForm());
         this.savePromptBtn.addEventListener('click', () => this.generateAiEntry());
         
@@ -1057,7 +1057,7 @@ class DiaryApp {
         document.getElementById('deletePollModalBtn').addEventListener('click', () => this.handleEntryAction('delete'));
         document.getElementById('cancelEntryActionsBtn').addEventListener('click', () => this.hideEntryActionsModal());
         document.getElementById('cancelPollActionsBtn').addEventListener('click', () => this.hidePollActionsModal());
-        // document.getElementById('languageBtn').addEventListener('click', () => this.showLanguageModal());
+        document.getElementById('languageBtn').addEventListener('click', () => this.showLanguageModal());
         document.getElementById('cancelLanguageBtn').addEventListener('click', () => this.hideLanguageModal());
         document.querySelectorAll('#languageModal [data-lang]').forEach(btn => {
             btn.addEventListener('click', () => this.changeLanguage(btn.dataset.lang));
@@ -2723,7 +2723,7 @@ class DiaryApp {
         quoteDiv.id = 'conversationQuoteDisplay';
         quoteDiv.innerHTML = `
             <div class="reply-quote-header">
-                <span data-i18n="replyingTo">Reply to:</span>
+                <span data-i18n="replyingTo">В ответ на:</span>
                 <button class="reply-quote-close" id="cancelConversationQuoteBtn" title="Отменить ответ">&times;</button>
             </div>
             <div class="reply-quote-author" id="conversationQuoteAuthor"></div>
