@@ -1340,11 +1340,6 @@ export class ConversationManager {
         }
     }
 
-    /**
-     * Creates an avatar element for a user
-     * @param {Object} user - User object with avatar_url and username
-     * @returns {HTMLElement} Avatar container element
-     */
     createAvatarElement(user) {
         const avatarContainer = document.createElement('div');
         avatarContainer.className = 'user-avatar-container';
@@ -1365,6 +1360,9 @@ export class ConversationManager {
         } else {
             const avatarPlaceholder = document.createElement('div');
             avatarPlaceholder.className = 'user-avatar-placeholder';
+            avatarPlaceholder.style.backgroundColor = user.avatar_color || '#4a5568';
+            // avatarPlaceholder.style.color = '#fff';
+
             // Get first letter of username or '?' if empty
             const firstLetter = user.username && user.username.length > 0 ? user.username.charAt(0).toUpperCase() : '?';
             avatarPlaceholder.textContent = firstLetter;

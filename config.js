@@ -11,4 +11,4 @@ const APP_URL = 'https://chat.snt-tishinka.ru';
 // Poll lifetime in seconds (e.g., 7 days)
 const POLL_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 
-const REGISTER_LINK_LIFETIME_SECONDS = 24 * 60 * 60; // 1 day
+const REGISTER_LINK_LIFETIME_SECONDS = 3 * 24 * 60 * 60; // 1 day

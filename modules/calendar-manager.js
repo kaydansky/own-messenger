@@ -33,7 +33,7 @@ export class CalendarManager {
         for (let year = 1993; year <= currentYear; year++) {
             const option = document.createElement('option');
             option.value = year;
-            option.textContent = app.t('year', year) || year;
+            option.textContent = year;
             app.yearSelect.appendChild(option);
         }
         app.yearSelect.value = currentYear;

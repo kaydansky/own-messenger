@@ -182,7 +182,8 @@ class DiaryApp {
             // Deny access to contacts tab for not authenticated users
             if (tabId === 'contactsTab' && (!this.user || this.user.is_anonymous === true)) {
                 // Show alert and switch to chat tab instead
-                alert(this.t('signInToViewContacts'));
+                // alert(this.t('signInToViewContacts'));
+                this.authManager.showSignIn();
                 tabId = 'chatTab';
             }
             // Update active button
@@ -259,16 +260,6 @@ class DiaryApp {
 
     compileEmailFromUsername(username) {
         return this.authManager.compileEmailFromUsername(username);
-    }
-
-    // Sign in user
-    async signIn(email, password) {
-        return this.authManager.signIn(email, password);
-    }
-
-    // Sign up user
-    async signUp(email, password, username) {
-        return this.authManager.signUp(email, password, username);
     }
 
     // Sign in
@@ -4369,7 +4360,7 @@ class DiaryApp {
         try {
             const { data, error } = await this.supabase
                 .from('users')
-                .select('id, email, username, created_at, avatar_url')
+                .select('id, email, username, created_at, avatar_url, avatar_color')
                 .not('username', 'is', null)
                 // .neq('email', 'info@kaydansky.ru')
                 .eq('ai_user', false)
@@ -4385,7 +4376,8 @@ class DiaryApp {
                             id: u.id,
                             username: u?.username || u.email || 'Unknown',
                             created_at: u.created_at,
-                            avatar_url: u.avatar_url || null
+                            avatar_url: u.avatar_url || null,
+                            avatar_color: u.avatar_color || null
                         };
                         userMap.set(u.id, userObj);
                         deduped.push(userObj);

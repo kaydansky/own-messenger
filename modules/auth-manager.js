@@ -4,6 +4,7 @@ export class AuthManager {
     constructor(app) {
         this.app = app;
         this.urlParams = new URLSearchParams(window.location.search);
+        this.initAuthEventListeners();
     }
 
     async initAuth() {
@@ -146,7 +147,6 @@ export class AuthManager {
         document.getElementById('authContainer').classList.remove('hidden');
         document.querySelector('.auth-card:first-child').classList.remove('hidden');
         document.getElementById('confirmationCard').classList.add('hidden');
-        this.initAuthEventListeners();
     }
 
     showConfirmation() {
@@ -352,6 +352,7 @@ export class AuthManager {
         }
         app.user = null;
         app.updateAuthUI();
+        this.showSignIn();
         document.getElementById('authContainer').classList.remove('hidden');
         document.getElementById('mainContainer').classList.add('hidden');
         app.hideHeaderMenu();
