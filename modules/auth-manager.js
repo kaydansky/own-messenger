@@ -3,10 +3,12 @@ import { LikeDislikeManager } from './like-dislike-manager.js';
 export class AuthManager {
     constructor(app) {
         this.app = app;
+        this.urlParams = new URLSearchParams(window.location.search);
     }
 
     async initAuth() {
         const app = this.app;
+        
         if (window.supabase?.createClient) {
             app.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
         }
@@ -45,14 +47,39 @@ export class AuthManager {
             }
         });
 
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has('register')) {
-            app.showSignIn();
+        if (this.urlParams.has('code')) {
+            if (app.user) {
+                app.showMainApp();
+            }
+
+            const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
+
+            if (!valid) {
+                document.getElementById('subtitleLinkExpired').classList.remove('hidden');
+                this.showSignIn();
+            } else {
+                this.showSignUp();
+            }
         } else {
             app.showMainApp();
         }
         await app.init();
     }
+
+    async checkRegistrationLink(code) {
+        const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
+        const { data, error } = await this.app.supabase
+            .from('signup_codes')
+            .select('id')
+            .eq('hash_code', code)
+            .gt('created_at', cutoff)
+            .maybeSingle();
+
+        if (error) throw error;
+
+        return !!data;
+    }
+
 
     async updateAuthUI() {
         const app = this.app;
@@ -119,20 +146,7 @@ export class AuthManager {
         document.getElementById('authContainer').classList.remove('hidden');
         document.querySelector('.auth-card:first-child').classList.remove('hidden');
         document.getElementById('confirmationCard').classList.add('hidden');
-        app.initAuthEventListeners();
-
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has('register')) {
-            const signupTab = document.getElementById('signupTab');
-            const authSubmit = document.getElementById('authSubmit');
-            if (signupTab) {
-                signupTab.click();
-                signupTab.classList.add('active');
-                setTimeout(() => {
-                    authSubmit.textContent = app.t('signUp');
-                }, 0);
-            }
-        }
+        this.initAuthEventListeners();
     }
 
     showConfirmation() {
@@ -153,16 +167,18 @@ export class AuthManager {
 
     initAuthEventListeners() {
         const app = this.app;
+        const subtitleSignUp = document.getElementById('subtitleSignUp');
+        const subtitleSignIn = document.getElementById('subtitleSignIn');
         const loginTab = document.getElementById('loginTab');
-        const signupTab = document.getElementById('signupTab');
         const authForm = document.getElementById('authForm');
         const authSubmit = document.getElementById('authSubmit');
-        const usernameInput = document.getElementById('authUsername');
         const passwordRepeat = document.getElementById('authPasswordRepeat');
         const togglePassword = document.getElementById('togglePassword');
         const togglePasswordRepeat = document.getElementById('togglePasswordRepeat');
         const authPassword = document.getElementById('authPassword');
         const forgotPasswordLink = document.getElementById('forgotPasswordLink');
+        const authSubmitSignIn = document.getElementById('authSubmitSignIn');
+        const authSubmitSignUp = document.getElementById('authSubmitSignUp');
 
         if (forgotPasswordLink) {
             forgotPasswordLink.addEventListener('click', () => app.showResetPasswordModal());
@@ -180,33 +196,14 @@ export class AuthManager {
             togglePasswordRepeat.querySelector('i').className = type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
         });
 
-        loginTab.addEventListener('click', () => {
-            loginTab.classList.add('active');
-            signupTab.classList.remove('active');
-            authSubmit.textContent = app.t('signIn');
-            passwordRepeat.removeAttribute('required');
-            passwordRepeat.parentElement.classList.add('hidden');
-        });
-
-        signupTab.addEventListener('click', () => {
-            signupTab.classList.add('active');
-            loginTab.classList.remove('active');
-            authSubmit.textContent = app.t('signUp');
-            usernameInput.classList.remove('hidden');
-            usernameInput.setAttribute('required', '');
-            passwordRepeat.parentElement.classList.remove('hidden');
-            passwordRepeat.setAttribute('required', '');
-        });
-
         authForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const oldUsers = ['kaydansky@gmail.com', 'info@kaydansky.ru', 'sidorin73@yandex.ru', 'yul.rom.vk@gmail.com', 'youra@snt-tishinka.ru'];
+            const username = document.getElementById('authUsername').value;
             const password = document.getElementById('authPassword').value;
-            const username = usernameInput.value.trim();
             const email = oldUsers.includes(username) ? username : this.compileEmailFromUsername(username);
-            const isLogin = loginTab.classList.contains('active');
 
-            if (!isLogin) {
+            if (authSubmitSignUp.hasAttribute('active')) {
                 const passwordRepeatValue = passwordRepeat.value;
                 if (password !== passwordRepeatValue) {
                     app.showAuthError(app.t('passwordsDoNotMatch'));
@@ -223,7 +220,7 @@ export class AuthManager {
             }
 
             try {
-                if (isLogin) {
+                if (authSubmitSignIn.hasAttribute('active')) {
                     await this.signIn(email, password);
                 } else {
                     await this.signUp(email, password, username);
@@ -233,6 +230,10 @@ export class AuthManager {
                 app.showAuthError(error.message);
             }
         });
+    }
+
+    generateRandomColor() {
+        return '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
     }
 
     compileEmailFromUsername(username) {
@@ -253,30 +254,86 @@ export class AuthManager {
 
     async signUp(email, password, username) {
         const app = this.app;
-        const { data: existingUsers } = await app.supabase
-            .from('diary_entries')
-            .select('username')
-            .ilike('username', username)
-            .limit(1);
-
-        if (existingUsers && existingUsers.length > 0) {
-            throw new Error(app.t('usernameTaken'));
+        const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
+        if (!valid) {
+            throw new Error(app.t('linkExpired'));
         }
+
+        // const { data: existingUsers } = await app.supabase
+        //     .from('diary_entries')
+        //     .select('username')
+        //     .ilike('username', username)
+        //     .limit(1);
+
+        // if (existingUsers && existingUsers.length > 0) {
+        //     throw new Error(app.t('usernameTaken'));
+        // }
+
+        const avatarColor = this.generateRandomColor();
 
         const { data, error } = await app.supabase.auth.signUp({
             email,
             password,
             options: {
                 data: {
-                    username: username
+                    username: username,
+                    avatar_color: avatarColor
                 }
             }
         });
+        
         if (error) throw error;
-        location.href = '/';
+
+        if (data?.user) {
+            await app.supabase
+                .from('users')
+                .update({ avatar_color: avatarColor })
+                .eq('id', data.user.id);
+
+            await app.supabase
+                .from('signup_codes')
+                .delete()
+                .eq('hash_code', this.urlParams.get('code'));
+
+            location.href = '/';
+        }
     }
 
     showSignIn() {
+        const subtitleSignUp = document.getElementById('subtitleSignUp');
+        const subtitleSignIn = document.getElementById('subtitleSignIn');
+        const passwordRepeat = document.getElementById('authPasswordRepeat');
+        const authSubmit = document.getElementById('authSubmit');
+        const authSubmitSignIn = document.getElementById('authSubmitSignIn');
+        const authSubmitSignUp = document.getElementById('authSubmitSignUp');
+
+        subtitleSignUp.classList.add('hidden');
+        subtitleSignIn.classList.remove('hidden');
+        passwordRepeat.removeAttribute('required');
+        passwordRepeat.parentElement.classList.add('hidden');
+        authSubmitSignIn.classList.remove('hidden');
+        authSubmitSignIn.setAttribute('active', '');
+        authSubmitSignUp.classList.add('hidden');
+        document.getElementById('mainContainer').classList.add('hidden');
+        this.showAuthForm();
+    }
+
+    showSignUp() {
+        const subtitleSignUp = document.getElementById('subtitleSignUp');
+        const subtitleSignIn = document.getElementById('subtitleSignIn');
+        const passwordRepeat = document.getElementById('authPasswordRepeat');
+        const authSubmitSignIn = document.getElementById('authSubmitSignIn');
+        const authSubmitSignUp = document.getElementById('authSubmitSignUp');
+        const forgotPasswordLink = document.getElementById('forgotPasswordLink');
+        
+        subtitleSignIn.classList.add('hidden');
+        subtitleSignUp.classList.remove('hidden');
+        authSubmitSignIn.classList.add('hidden');
+        authSubmitSignUp.classList.remove('hidden');
+        authSubmitSignUp.setAttribute('active', '');
+        forgotPasswordLink.classList.add('hidden');
+        passwordRepeat.parentElement.classList.remove('hidden');
+        passwordRepeat.setAttribute('required', '');
         document.getElementById('mainContainer').classList.add('hidden');
         this.showAuthForm();
     }

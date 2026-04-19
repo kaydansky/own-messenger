@@ -5,11 +5,10 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // VAPID public key for push notifications (generate with: npx web-push generate-vapid-keys)
 const VAPID_PUBLIC_KEY = 'BCLXLvNmnL-Zs6JsqSm5D0nDU_ZZH4BfKXEne06bPrDNfbXEUdMdZ-pXWDM2GQvPj6s32Da7szWWDehbM88AOOk';
 
-// App share URL
-const APP_SHARE_URL = 'https://chat.snt-tishinka.ru/?register';
-
 // App URL
 const APP_URL = 'https://chat.snt-tishinka.ru';
 
 // Poll lifetime in seconds (e.g., 7 days)
 const POLL_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
+
+const REGISTER_LINK_LIFETIME_SECONDS = 24 * 60 * 60; // 1 day

@@ -257,11 +257,6 @@ class DiaryApp {
         return this.authManager.showMainApp();
     }
 
-    // Initialize auth event listeners
-    initAuthEventListeners() {
-        return this.authManager.initAuthEventListeners();
-    }
-
     compileEmailFromUsername(username) {
         return this.authManager.compileEmailFromUsername(username);
     }
@@ -1144,7 +1139,7 @@ class DiaryApp {
         this.modalManager.register('language', 'languageModal', () => this.hideHeaderMenu());
         this.modalManager.register('account', 'accountModal', () => this.hideHeaderMenu());
         this.modalManager.register('resetPassword', 'resetPasswordModal', null, () => {
-            this.resetEmail.value = '';
+            // this.resetEmail.value = '';
         });
         this.modalManager.register('updatePassword', 'updatePasswordModal', null, () => {
             document.getElementById('newPassword').value = '';
@@ -4855,6 +4850,22 @@ class DiaryApp {
         return result;
     }
 
+    async cleanUpRegistrationCodes() {
+        try {
+            const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
+            const { error: error_delete } = await this.supabase
+                .from('signup_codes')
+                .delete()
+                .lt('created_at', cutoff);
+            
+            if (error_delete) {
+                console.warn('Failed to cleanup old signup codes (non-critical):', error_delete.message);
+            }
+        } catch (cleanupError) {
+            console.warn('Signup codes cleanup failed (non-critical):', cleanupError.message);
+        }
+    }
+
     // Share app
     async shareApp() {
         this.hideHeaderMenu();
@@ -4863,20 +4874,8 @@ class DiaryApp {
             try {
                 let hash = this.signUpHash();
                 
-                // Clean up old signup codes (older than 24 hours) - non-blocking
-                try {
-                    const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-                    const { error: error_delete } = await this.supabase
-                        .from('signup_codes')
-                        .delete()
-                        .lt('created_at', cutoff);
-                    
-                    if (error_delete) {
-                        console.warn('Failed to cleanup old signup codes (non-critical):', error_delete.message);
-                    }
-                } catch (cleanupError) {
-                    console.warn('Signup codes cleanup failed (non-critical):', cleanupError.message);
-                }
+                // Clean up old signup codes - non-blocking
+                this.cleanUpRegistrationCodes();
                 
                 // Insert new signup code - if this fails, share without referral code
                 try {
@@ -4897,7 +4896,7 @@ class DiaryApp {
                 const shareData = {
                     title: this.t('appTitle'),
                     text: this.t('appSubtitle'),
-                    url: hash ? `${APP_SHARE_URL}&ref=${hash}` : APP_SHARE_URL
+                    url: hash ? `${APP_URL}/?code=${hash}` : APP_URL
                 };
                 
                 await navigator.share(shareData);

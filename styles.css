@@ -329,7 +329,7 @@ body {
     background: transparent !important;
     border: none !important;
     cursor: pointer;
-    color: var(--text-color);
+    color: var(--text-color) !important;
     font-size: 1.2rem;
     padding: 4px;
     opacity: 0.7;
@@ -2801,6 +2801,10 @@ label {
 
 .typing-text {
     font-style: italic;
+}
+
+.styleLinkExpired {
+    color:#b8414d !important;
 }
 
 /* Responsive adjustments */

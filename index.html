@@ -14,23 +14,19 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=55">
+    <link rel="stylesheet" href="styles.css?v=57">
 </head>
 <body>
     <!-- Authentication Container -->
     <div class="auth-container" id="authContainer">
         <div class="auth-card">
             <h1 data-i18n="appTitle">Тишинка</h1>
-            <p data-i18n="appSubtitle">Чат СНТ Тишинка</p>
-            
-            <div class="auth-tabs">
-                <!-- <button class="hidden active" id="loginTab"></button> -->
-                <button data-i18n="signIn" class="auth-tab active" id="loginTab">Войти</button>
-                <button data-i18n="signUp" class="auth-tab" id="signupTab">Регистрация</button>
-            </div>
+            <p data-i18n="signInSubtitle" id="subtitleSignIn"></p>
+            <p data-i18n="signUpSubtitle" id="subtitleSignUp"></p>
+            <p data-i18n="linkExpired" class="styleLinkExpired hidden" id="subtitleLinkExpired"></p>
             
             <form class="auth-form" id="authForm">
-                <input type="text" id="authUsername" placeholder="Имя пользователя" data-i18n-placeholder="userName" maxlength="20">
+                <input type="text" id="authUsername" placeholder="Ваше имя" data-i18n-placeholder="userName" maxlength="20">
                 <!-- <input type="email" id="authEmail" placeholder="Email" data-i18n-placeholder="email" required> -->
                 <div class="password-wrapper">
                     <input type="password" id="authPassword" placeholder="Password" data-i18n-placeholder="password" required>
@@ -40,8 +36,9 @@
                     <input type="password" id="authPasswordRepeat" placeholder="Repeat Password" data-i18n-placeholder="userPasswordRepeat">
                     <button type="button" id="togglePasswordRepeat" class="password-toggle"><i class="bi bi-eye"></i></button>
                 </div>
-                <button data-i18n="signUp" type="submit" id="authSubmit">Войти</button>
-                <a id="forgotPasswordLink" class="text-link" data-i18n="forgotPassword">Забыли пароль?</a>
+                <button type="submit" id="authSubmitSignIn" data-i18n="signIn"></button>
+                <button type="submit" id="authSubmitSignUp" data-i18n="signUp" class="hidden"></button>
+                <a id="forgotPasswordLink" class="text-link" data-i18n="forgotPassword"></a>
             </form>
             
             <div class="auth-error hidden" id="authError"></div>
@@ -53,7 +50,7 @@
                 <!-- <input type="email" class="modal-input" id="resetEmail" data-i18n-placeholder="email" placeholder="Email" />
                 <button class="image-action-btn" id="sendResetBtn" data-i18n="sendResetLink">Send Reset Link</button> -->
                 <p id="sendResetBtn">Чтобы восстановить доступ к вашему аккаунту, напишите на <a href="mailto:info@snt-tishinka.ru">info@snt-tishinka.ru</a></p>
-                <button class="image-action-btn cancel" id="cancelResetBtn" data-i18n="cancel">Закрыть</button>
+                <button class="image-action-btn cancel" id="cancelResetBtn" data-i18n="close"></button>
             </div>
         </div>
         
@@ -519,8 +516,8 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=15"></script>
-    <script src="translations.js?v=28"></script>
-    <script type="module" src="app.js?v=70"></script>
+    <script src="config.js?v=16"></script>
+    <script src="translations.js?v=29"></script>
+    <script type="module" src="app.js?v=71"></script>
 </body>
 </html>
