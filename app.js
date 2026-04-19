@@ -4846,30 +4846,64 @@ class DiaryApp {
         return this.conversationManager.showForwardMessageModal(entryId);
     }
 
-    // Hide forward modal
-    hideForwardModal() {
-        this.modalManager.hide('forward');
-    }
-
-    // Handle forward send
-    handleForwardSend() {
-        // This will be handled by the conversation manager's event handler
-        // The actual logic is in the showForwardMessageModal method
+    signUpHash() {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        let result = '';
+        for (let i = 0; i < 16; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
     }
 
     // Share app
     async shareApp() {
         this.hideHeaderMenu();
+
         if (navigator.share) {
             try {
-                await navigator.share({
+                let hash = this.signUpHash();
+                
+                // Clean up old signup codes (older than 24 hours) - non-blocking
+                try {
+                    const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+                    const { error: error_delete } = await this.supabase
+                        .from('signup_codes')
+                        .delete()
+                        .lt('created_at', cutoff);
+                    
+                    if (error_delete) {
+                        console.warn('Failed to cleanup old signup codes (non-critical):', error_delete.message);
+                    }
+                } catch (cleanupError) {
+                    console.warn('Signup codes cleanup failed (non-critical):', cleanupError.message);
+                }
+                
+                // Insert new signup code - if this fails, share without referral code
+                try {
+                    const { error: error_insert } = await this.supabase
+                        .from('signup_codes')
+                        .insert({hash_code: hash});
+                    
+                    if (error_insert) {
+                        console.warn('Failed to save signup hash, sharing without referral:', error_insert.message);
+                        hash = null; // Share without referral code
+                    }
+                } catch (insertError) {
+                    console.warn('Signup hash insertion failed, sharing without referral:', insertError.message);
+                    hash = null; // Share without referral code
+                }
+
+                // Share with or without referral code
+                const shareData = {
                     title: this.t('appTitle'),
                     text: this.t('appSubtitle'),
-                    url: APP_SHARE_URL
-                });
+                    url: hash ? `${APP_SHARE_URL}&ref=${hash}` : APP_SHARE_URL
+                };
+                
+                await navigator.share(shareData);
             } catch (err) {
                 if (err.name !== 'AbortError') {
-                    console.log('Share failed:', err);
+                    console.error('Share failed:', err);
                 }
             }
         } else {

@@ -200,7 +200,7 @@ export class AuthManager {
 
         authForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const oldUsers = ['kaydansky@gmail.com', 'info@kaydansky.ru', 'sidorin73@yandex.ru'];
+            const oldUsers = ['kaydansky@gmail.com', 'info@kaydansky.ru', 'sidorin73@yandex.ru', 'yul.rom.vk@gmail.com', 'youra@snt-tishinka.ru'];
             const password = document.getElementById('authPassword').value;
             const username = usernameInput.value.trim();
             const email = oldUsers.includes(username) ? username : this.compileEmailFromUsername(username);
