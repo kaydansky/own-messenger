@@ -1,7 +1,7 @@
 {
-    "name": "Private Diary Cloud",
-    "short_name": "Diary",
-    "description": "A cloud-based Progressive Web App for sharing diary entries with the world",
+    "name": "Чат СНТ Тишинка",
+    "short_name": "Тишинка",
+    "description": "Чат СНТ Тишинка — это место, где жители поселка могут обсуждать проблемы, делиться новостями, событиями и общаться друг с другом.",
     "start_url": "/",
     "id": "/",
     "scope": "/",
