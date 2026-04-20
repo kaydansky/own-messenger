@@ -447,8 +447,8 @@ class DiaryApp {
 
         // Deny access to contacts tab for not authenticated users
         if (!this.user || this.user.is_anonymous === true) {
-            alert(this.t('signInToViewContacts'));
-            return;
+            this.authManager.showSignIn();
+            return false;
         }
 
         // Update active button
@@ -474,6 +474,8 @@ class DiaryApp {
 
         // Load contacts list
         this.loadContactsList();
+        
+        return true;
     }
 
     // Scroll to a specific private message in the conversation
@@ -2260,12 +2262,23 @@ class DiaryApp {
             authorDiv.appendChild(dashText);
             
             const usernameSpan = document.createElement('span');
-            usernameSpan.className = 'clickable-username';
-            usernameSpan.setAttribute('title', this.t('viewUserEntries'));
+            usernameSpan.className = entry.user_id !== this.user.id ? 'clickable-username' : '';
+            usernameSpan.setAttribute('title', this.t('privateConversation'));
             usernameSpan.textContent = entry.username;
-            usernameSpan.addEventListener('click', () => {
-                this.showUserEntriesModal(entry.user_id, entry.username);
-            });
+            
+            if (entry.user_id !== this.user.id) {
+                usernameSpan.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (!this.user || this.user.is_anonymous === true) {
+                        this.authManager.showSignIn();
+                        return;
+                    }
+                    this.switchToContactsTab();
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    await this.conversationManager.showPrivateConversation(entry.user_id, entry.username, entry.avatar_url);
+                });
+            }
+
             authorDiv.appendChild(usernameSpan);
             
             const br = document.createElement('br');
@@ -2408,12 +2421,26 @@ class DiaryApp {
             authorDiv.appendChild(dashText);
             
             const usernameSpan = document.createElement('span');
-            usernameSpan.className = 'clickable-username';
-            usernameSpan.setAttribute('title', this.t('viewUserEntries'));
+            usernameSpan.className = poll.user_id !== this.user.id ? 'clickable-username' : '';
+            usernameSpan.setAttribute('title', this.t('privateConversation'));
             usernameSpan.textContent = poll.username;
-            usernameSpan.addEventListener('click', () => {
-                this.showUserEntriesModal(poll.user_id, poll.username);
-            });
+
+            if (poll.user_id !== this.user.id) {
+                usernameSpan.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    if (!this.user || this.user.is_anonymous === true) {
+                        this.authManager.showSignIn();
+                        return;
+                    }
+                    this.switchToContactsTab();
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                    await this.conversationManager.showPrivateConversation(poll.user_id, poll.username, poll.avatar_url);
+                });
+            }
+
+            // usernameSpan.addEventListener('click', () => {
+            //     this.showUserEntriesModal(poll.user_id, poll.username);
+            // });
 
             const pollTime = poll.createdAt ? new Date(poll.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
             const timeSpan = document.createElement('span');
