@@ -1,7 +1,7 @@
 {
-    "name": "PWA Чат",
-    "short_name": "PWA Чат",
-    "description": "PWA Чат",
+    "name": "Private Diary Cloud",
+    "short_name": "Diary",
+    "description": "A cloud-based Progressive Web App for sharing diary entries with the world",
     "start_url": "/",
     "id": "/",
     "scope": "/",
@@ -11,9 +11,29 @@
     "orientation": "any",
     "icons": [
         {
-            "src": "assets/icons/icon.svg",
-            "sizes": "144x144",
-            "type": "image/svg+xml"
+            "src": "assets/icons/favicon-16x16.png",
+            "sizes": "16x16",
+            "type": "image/png"
+        },
+        {
+            "src": "assets/icons/favicon-32x32.png",
+            "sizes": "32x32",
+            "type": "image/png"
+        },
+        {
+            "src": "assets/icons/apple-touch-icon.png",
+            "sizes": "180x180",
+            "type": "image/png"
+        },
+        {
+            "src": "assets/icons/android-chrome-192x192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "assets/icons/android-chrome-512x512.png",
+            "sizes": "512x512",
+            "type": "image/png"
         }
     ],
     "categories": ["productivity", "lifestyle"],
