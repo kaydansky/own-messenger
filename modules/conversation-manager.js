@@ -247,12 +247,16 @@ export class ConversationManager {
                     previewSpan.classList.add('no-messages');
                 }
                 textContainer.appendChild(previewSpan);
-
+                
                 if (entry && entry.unreadCount > 0) {
                     const badge = document.createElement('div');
+                    const tabBadge = document.getElementById('contactsTabBadge');
+                    let displayCount = entry.unreadCount > 9 ? '9+' : entry.unreadCount.toString();
                     badge.className = 'unread-badge';
-                    badge.textContent = entry.unreadCount > 9 ? '9+' : entry.unreadCount.toString();
+                    badge.textContent = displayCount;
                     container.appendChild(badge);
+                    tabBadge.textContent = displayCount;
+                    tabBadge.classList.remove('hidden');
                 }
             }
 
@@ -592,7 +596,8 @@ export class ConversationManager {
         app.conversationHasMoreMessages = true;
 
         // Update service worker with conversation state
-        app.updateServiceWorkerConversationState(true, contactUserId);
+        await app.updateServiceWorkerConversationState(true, contactUserId);
+        // console.log('[ConversationManager] showPrivateConversation: updating service worker conversation state to true for contactUserId:', contactUserId);
 
         // Ensure private messages broadcast channel is active
         if (app.user && app.user.is_anonymous !== true) {
@@ -606,6 +611,8 @@ export class ConversationManager {
         const conversationMessages = document.getElementById('conversationMessages');
         const conversationInput = document.getElementById('conversationInput');
         const conversationSendBtn = document.getElementById('conversationSendBtn');
+        const tabBadge = document.getElementById('contactsTabBadge');
+        tabBadge.classList.add('hidden');
 
         if (app.conversationScrollHandler && conversationMessages) {
             conversationMessages.removeEventListener('scroll', app.conversationScrollHandler);

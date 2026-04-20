@@ -207,6 +207,8 @@ class DiaryApp {
             // Load data for specific tabs
             if (tabId === 'contactsTab') {
                 this.loadContactsList();
+            } else if (tabId === 'chatTab') {
+                this.goBackFromConversation();
             }
         };
 
@@ -722,17 +724,30 @@ class DiaryApp {
     }
 
     // Update service worker with current conversation state
-    updateServiceWorkerConversationState(isViewingConversation = false, viewingUserId = null) {
-        if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) {
+    async updateServiceWorkerConversationState(isViewingConversation = false, viewingUserId = null) {
+        if (!('serviceWorker' in navigator)) {
+            console.warn('Service worker not supported');
             return;
         }
         
         try {
-            navigator.serviceWorker.controller.postMessage({
+            // Wait for service worker to be ready
+            const registration = await navigator.serviceWorker.ready;
+            
+            // Use active service worker if controller is not available yet
+            const sw = navigator.serviceWorker.controller || registration.active;
+            
+            if (!sw) {
+                console.warn('No active service worker available');
+                return;
+            }
+            
+            sw.postMessage({
                 type: 'CONVERSATION_STATE_UPDATE',
                 isViewingConversation: isViewingConversation,
                 viewingUserId: viewingUserId
             });
+            // console.log('Sent conversation state update to service worker:', { isViewingConversation, viewingUserId });
         } catch (error) {
             console.error('Failed to update service worker conversation state:', error);
         }
@@ -1244,6 +1259,7 @@ class DiaryApp {
         } finally {
             this.hideLoadingOverlay();
             await this.broadcastManager.broadcastPublic();
+            await this.updateContactsTabBadge();
         }
 
         // After loading, return the last date in the month that has a diary entry.
