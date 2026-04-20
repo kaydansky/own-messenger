@@ -845,7 +845,8 @@ class DiaryApp {
             if (this.canNavigateToFuture(1)) this.changeMonth(1);
         });
         this.todayBtn.addEventListener('click', () => this.goToToday());
-        this.initSwipeAndWheelNavigation();
+        this.calendarManager.initSwipeAndWheelNavigation();
+        this.calendarManager.initCalendarToggle();
         this.prevEntryBtn.addEventListener('click', () => this.navigateEntry(-1));
         this.nextEntryBtn.addEventListener('click', () => this.navigateEntry(1));
         this.initEntrySwipeNavigation();
@@ -5203,68 +5204,6 @@ class DiaryApp {
         });
         
         return result;
-    }
-
-    // Initialize swipe and wheel navigation for calendar
-    initSwipeAndWheelNavigation() {
-        let startX = 0;
-        let startY = 0;
-        
-        // Touch events for swipe navigation
-        this.calendarDays.addEventListener('touchstart', (e) => {
-            startX = e.touches[0].clientX;
-            startY = e.touches[0].clientY;
-            this.calendarDays.style.transition = 'none';
-        }, { passive: true });
-        
-        this.calendarDays.addEventListener('touchmove', (e) => {
-            if (!startX) return;
-            
-            const currentX = e.touches[0].clientX;
-            const diffX = currentX - startX;
-            
-            // Only move if horizontal movement is dominant
-            if (Math.abs(diffX) > 10) {
-                const translateX = Math.max(-100, Math.min(100, diffX * 0.3));
-                this.calendarDays.style.transform = `translateX(${translateX}px)`;
-            }
-        }, { passive: true });
-        
-        this.calendarDays.addEventListener('touchend', (e) => {
-            if (!startX || !startY) return;
-            
-            const endX = e.changedTouches[0].clientX;
-            const endY = e.changedTouches[0].clientY;
-            const diffX = startX - endX;
-            const diffY = startY - endY;
-            
-            this.calendarDays.style.transition = '';
-            this.calendarDays.style.transform = '';
-            
-            // Only trigger if horizontal swipe is dominant and significant
-            if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 50) {
-                const direction = diffX > 0 ? 1 : -1;
-                
-                // Prevent swipe to future months
-                if (!this.canNavigateToFuture(direction)) return;
-                
-                this.animatePageTurn(direction);
-            }
-            
-            startX = 0;
-            startY = 0;
-        }, { passive: true });
-        
-        // Mouse wheel navigation for desktop
-        // this.calendarDays.addEventListener('wheel', (e) => {
-        //     e.preventDefault();
-        //     const direction = e.deltaY > 0 ? 1 : -1;
-            
-        //     // Prevent wheel navigation to future months
-        //     if (!this.canNavigateToFuture(direction)) return;
-            
-        //     this.changeMonth(direction);
-        // }, { passive: false });
     }
 
     // Animate page turning effect for mobile swipe

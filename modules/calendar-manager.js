@@ -184,6 +184,34 @@ export class CalendarManager {
         return nextMonth <= today;
     }
 
+    initCalendarToggle() {
+        const openCalendarBtn = document.getElementById('openCalendarBtn');
+        const closeCalendarBtn = document.getElementById('closeCalendarBtn');
+        const calendar = document.getElementById('calendar');
+        
+        openCalendarBtn.addEventListener('click', () => {
+            calendar.style.maxHeight = '0';
+            calendar.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                calendar.style.maxHeight = calendar.scrollHeight + 'px';
+            });
+            openCalendarBtn.classList.add('hidden');
+            closeCalendarBtn.classList.remove('hidden');
+        });
+        
+        closeCalendarBtn.addEventListener('click', () => {
+            calendar.style.maxHeight = calendar.scrollHeight + 'px';
+            requestAnimationFrame(() => {
+                calendar.style.maxHeight = '0';
+            });
+            setTimeout(() => {
+                calendar.classList.add('hidden');
+            }, 300);
+            openCalendarBtn.classList.remove('hidden');
+            closeCalendarBtn.classList.add('hidden');
+        });   
+    }
+
     initSwipeAndWheelNavigation() {
         const app = this.app;
         let startX = 0;

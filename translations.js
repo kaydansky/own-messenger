@@ -174,7 +174,9 @@
         viewingPrivateConversation: 'Viewing private conversation with',
         accessDenied: 'Access Denied',
         UserAvatar: 'Your Avatar',
-        isTyping: 'is typing...'
+        isTyping: 'is typing...',
+        showCalendar: 'Show Calendar',
+        hideCalendar: 'Hide Calendar'
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -353,7 +355,9 @@
         cacheCleared: 'Cache nettoyé avec succès',
         cacheClearFailed: 'Échec du nettoyage du cache',
         UserAvatar: 'Votre photo de profil',
-        isTyping: 'est en train d\'écrire...'
+        isTyping: 'est en train d\'écrire...',
+        showCalendar: 'Afficher le calendrier',
+        hideCalendar: 'Cacher le calendrier'
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -533,7 +537,9 @@
         cacheCleared: 'Cache erfolgreich geleert',
         cacheClearFailed: 'Cache konnte nicht geleert werden',
         UserAvatar: 'Benutzeravatar',
-        isTyping: 'schreibt...'
+        isTyping: 'schreibt...',
+        showCalendar: 'Kalender anzeigen',
+        hideCalendar: 'Kalender ausblenden'
     },
     ru: {
         appTitle: 'Тишинка',
@@ -725,5 +731,7 @@
         signInSubtitle: 'Чат СНТ Тишинка — это место, где жители поселка могут обсуждать проблемы, делиться новостями, событиями и общаться друг с другом.',
         signUpTerm: 'До окончания регистрации осталось: ',
         linkExpired: 'Ссылка для регистрации недействительна. Пожалуйста, свяжитесь с тем, кто Вам ее прислал, для получения новой.',
+        showCalendar: 'Показать календарь',
+        hideCalendar: 'Скрыть календарь'
     }
 };

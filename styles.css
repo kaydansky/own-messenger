@@ -473,6 +473,8 @@ body {
 
 .calendar {
     margin-bottom: 20px;
+    overflow: hidden;
+    transition: max-height 0.3s ease-in-out;
 }
 
 .calendar-header {
@@ -2805,6 +2807,20 @@ label {
 
 .styleLinkExpired {
     color:#b8414d !important;
+}
+
+.toggle-calendar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px auto 8px;
+    background-color: var(--nav-btn-bg);
+    color: var(--text-color);
+    padding: 4px 12px;
+    width: fit-content;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    cursor: pointer;
 }
 
 /* Responsive adjustments */
