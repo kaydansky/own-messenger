@@ -1053,6 +1053,9 @@ export class ConversationManager {
             textSpan.className = 'conversation-message-text';
             textSpan.style.userSelect = 'none';
             textSpan.style.webkitUserSelect = 'none';
+            if (entry.forwarded_from_username) {
+                textSpan.classList.add('conversation-message-text-forwarded');
+            }
             if (entry.text && entry.text.trim()) textSpan.textContent = entry.text;
             if (entry.images && entry.images.length > 0) {
                 entry.images.forEach(imgUrl => {
