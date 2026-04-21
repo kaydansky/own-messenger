@@ -2592,9 +2592,44 @@ label {
 }
 
 .conversation-input-container {
+    position: relative;
     padding: 1px;
     /* background: var(--entry-bg); */
     /* border-top: 1px solid var(--border-color); */
+}
+
+.conversation-emoji-picker {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 8px);
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background: var(--container-bg);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+    z-index: 15;
+}
+
+.conversation-emoji-picker.hidden {
+    display: none;
+}
+
+.conversation-emoji-btn {
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font-size: 1.2rem;
+    line-height: 1;
+    padding: 8px 0;
+    cursor: pointer;
+}
+
+.conversation-emoji-btn:hover {
+    background: var(--day-hover);
 }
 
 .conversation-input-wrapper {

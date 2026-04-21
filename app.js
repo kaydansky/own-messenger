@@ -835,6 +835,9 @@ class DiaryApp {
         // Conversation elements
         this.conversationMessagesEl = document.getElementById('conversationMessages');
         this.conversationSection = document.getElementById('conversationSection');
+        this.conversationInputEl = document.getElementById('conversationInput');
+        this.conversationIconBtnEl = document.getElementById('conversationIconBtn');
+        this.conversationEmojiPickerEl = document.getElementById('conversationEmojiPicker');
 
         // Apply display mode styles
         this.applyDisplayModeStyles();
@@ -1035,6 +1038,29 @@ class DiaryApp {
                 this.goBackFromConversation();
             });
         }
+        
+        // Emoji button event listeners
+        if (this.conversationIconBtnEl && this.conversationInputEl && this.conversationEmojiPickerEl) {
+            this.conversationIconBtnEl.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.toggleConversationEmojiPicker({ focusInput: false });
+            });
+
+            this.conversationEmojiPickerEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const emojiBtn = e.target.closest('.conversation-emoji-btn');
+                if (!emojiBtn) return;
+                const emoji = emojiBtn.dataset.emoji;
+                if (!emoji) return;
+                this.insertEmojiAtCursor(emoji);
+            });
+
+            document.addEventListener('click', () => {
+                this.hideConversationEmojiPicker();
+            });
+        }
+        
         // this.aiBtn.addEventListener('click', () => {
         //     if (!this.user && this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru') return alert(this.t('Куды?..'));
         //     this.showAiPromptForm();
@@ -1110,7 +1136,7 @@ class DiaryApp {
             if (!this.user || this.user.is_anonymous === true) return alert(this.t('alertSignInToCreatePoll'));
             this.showPollForm();
         });
-        
+
         this.savePollBtn.addEventListener('click', () => this.savePoll());
         this.clearPollBtn.addEventListener('click', () => this.hidePollForm());
         
@@ -1215,7 +1241,7 @@ class DiaryApp {
             }
             return null;
         }
-
+            
         this.showLoadingOverlay();
         try {
             const lastDay = new Date(year, month + 1, 0).getDate();
@@ -2736,6 +2762,49 @@ class DiaryApp {
     cancelReply() {
         this.parentEntry = null;
         this.replyQuoteDisplay.classList.add('hidden');
+    }
+
+    // Toggle custom emoji picker for conversation input
+    toggleConversationEmojiPicker(options = {}) {
+        const { focusInput = true } = options;
+        if (!this.conversationEmojiPickerEl) return;
+        const isHidden = this.conversationEmojiPickerEl.classList.contains('hidden');
+        if (isHidden) {
+            this.conversationEmojiPickerEl.classList.remove('hidden');
+        } else {
+            this.conversationEmojiPickerEl.classList.add('hidden');
+        }
+
+        if (focusInput && this.conversationInputEl) {
+            this.conversationInputEl.focus();
+            const length = this.conversationInputEl.value.length;
+            this.conversationInputEl.setSelectionRange(length, length);
+            this.conversationInputEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    // Hide custom emoji picker for conversation input
+    hideConversationEmojiPicker() {
+        if (!this.conversationEmojiPickerEl) return;
+        this.conversationEmojiPickerEl.classList.add('hidden');
+    }
+
+    // Insert selected emoji at current textarea cursor position
+    insertEmojiAtCursor(emoji) {
+        const input = this.conversationInputEl || document.getElementById('conversationInput');
+        if (!input) return;
+
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const currentValue = input.value || '';
+        input.value = `${currentValue.slice(0, start)}${emoji}${currentValue.slice(end)}`;
+
+        const cursorPos = start + emoji.length;
+        input.focus();
+        input.setSelectionRange(cursorPos, cursorPos);
+
+        // Trigger input event to keep auto-height logic in sync
+        input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     // Show conversation quote above input for replying to a private message
