@@ -293,47 +293,47 @@ class DiaryApp {
         this.checkNavigationTarget();
         
         // Find most recent entry date from both diary entries and polls
-        if (!this.user || this.user.is_anonymous === true) {
-            const [recentEntry, recentPoll] = await Promise.all([
-                this.supabase
-                    .from('diary_entries')
-                    .select('date')
-                    .or(`fire_time.is.null,fire_time.lte.now`)
-                    .order('date', { ascending: false })
-                    .limit(1)
-                    .single(),
-                this.supabase
-                    .from('polls')
-                    .select('date')
-                    .order('date', { ascending: false })
-                    .limit(1)
-                    .single()
-            ]);
+        // if (!this.user || this.user.is_anonymous === true) {
+        //     const [recentEntry, recentPoll] = await Promise.all([
+        //         this.supabase
+        //             .from('diary_entries')
+        //             .select('date')
+        //             .or(`fire_time.is.null,fire_time.lte.now`)
+        //             .order('date', { ascending: false })
+        //             .limit(1)
+        //             .single(),
+        //         this.supabase
+        //             .from('polls')
+        //             .select('date')
+        //             .order('date', { ascending: false })
+        //             .limit(1)
+        //             .single()
+        //     ]);
             
-            // Determine the most recent date between entries and polls
-            let mostRecentDate = null;
+        //     // Determine the most recent date between entries and polls
+        //     let mostRecentDate = null;
             
-            if (recentEntry?.data?.date && recentPoll?.data?.date) {
-                // Both exist, choose the more recent one
-                mostRecentDate = recentEntry.data.date > recentPoll.data.date ? recentEntry.data.date : recentPoll.data.date;
-            } else if (recentEntry?.data?.date) {
-                // Only entry exists
-                mostRecentDate = recentEntry.data.date;
-            } else if (recentPoll?.data?.date) {
-                // Only poll exists
-                mostRecentDate = recentPoll.data.date;
-            }
+        //     if (recentEntry?.data?.date && recentPoll?.data?.date) {
+        //         // Both exist, choose the more recent one
+        //         mostRecentDate = recentEntry.data.date > recentPoll.data.date ? recentEntry.data.date : recentPoll.data.date;
+        //     } else if (recentEntry?.data?.date) {
+        //         // Only entry exists
+        //         mostRecentDate = recentEntry.data.date;
+        //     } else if (recentPoll?.data?.date) {
+        //         // Only poll exists
+        //         mostRecentDate = recentPoll.data.date;
+        //     }
             
-            if (mostRecentDate) {
-                const [year, month] = mostRecentDate.split('-').map(Number);
-                this.currentDate = new Date(year, month - 1, 1);
-                this.selectedDate = mostRecentDate;
-            } else {
-                this.selectedDate = this.formatDateKey(new Date());
-            }
-        }
+        //     if (mostRecentDate) {
+        //         const [year, month] = mostRecentDate.split('-').map(Number);
+        //         this.currentDate = new Date(year, month - 1, 1);
+        //         this.selectedDate = mostRecentDate;
+        //     } else {
+        //         this.selectedDate = this.formatDateKey(new Date());
+        //     }
+        // }
         
-        await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
+        this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
         this.updateUI();
         
         if (this.user) {
@@ -2288,11 +2288,11 @@ class DiaryApp {
             authorDiv.appendChild(dashText);
             
             const usernameSpan = document.createElement('span');
-            usernameSpan.className = entry.user_id !== this.user.id ? 'clickable-username' : '';
+            usernameSpan.className = entry.user_id !== this.user?.id ? 'clickable-username' : '';
             usernameSpan.setAttribute('title', this.t('privateConversation'));
             usernameSpan.textContent = entry.username;
             
-            if (entry.user_id !== this.user.id) {
+            if (entry.user_id !== this.user?.id) {
                 usernameSpan.addEventListener('click', async (e) => {
                     e.stopPropagation();
                     if (!this.user || this.user.is_anonymous === true) {
