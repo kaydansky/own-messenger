@@ -292,47 +292,6 @@ class DiaryApp {
         // Check for navigation target from localStorage (e.g., from quote click)
         this.checkNavigationTarget();
         
-        // Find most recent entry date from both diary entries and polls
-        // if (!this.user || this.user.is_anonymous === true) {
-        //     const [recentEntry, recentPoll] = await Promise.all([
-        //         this.supabase
-        //             .from('diary_entries')
-        //             .select('date')
-        //             .or(`fire_time.is.null,fire_time.lte.now`)
-        //             .order('date', { ascending: false })
-        //             .limit(1)
-        //             .single(),
-        //         this.supabase
-        //             .from('polls')
-        //             .select('date')
-        //             .order('date', { ascending: false })
-        //             .limit(1)
-        //             .single()
-        //     ]);
-            
-        //     // Determine the most recent date between entries and polls
-        //     let mostRecentDate = null;
-            
-        //     if (recentEntry?.data?.date && recentPoll?.data?.date) {
-        //         // Both exist, choose the more recent one
-        //         mostRecentDate = recentEntry.data.date > recentPoll.data.date ? recentEntry.data.date : recentPoll.data.date;
-        //     } else if (recentEntry?.data?.date) {
-        //         // Only entry exists
-        //         mostRecentDate = recentEntry.data.date;
-        //     } else if (recentPoll?.data?.date) {
-        //         // Only poll exists
-        //         mostRecentDate = recentPoll.data.date;
-        //     }
-            
-        //     if (mostRecentDate) {
-        //         const [year, month] = mostRecentDate.split('-').map(Number);
-        //         this.currentDate = new Date(year, month - 1, 1);
-        //         this.selectedDate = mostRecentDate;
-        //     } else {
-        //         this.selectedDate = this.formatDateKey(new Date());
-        //     }
-        // }
-        
         this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
         this.updateUI();
         
@@ -1172,8 +1131,12 @@ class DiaryApp {
 
         // Account & Auth modals
         this.modalManager.register('language', 'languageModal', () => this.hideHeaderMenu());
-        this.modalManager.register('account', 'accountModal', () => this.hideHeaderMenu());
+        this.modalManager.register('account', 'accountModal', () => {
+            this.hideHeaderMenu();
+            this.populateAccountInfo();
+        });
         this.modalManager.register('resetPassword', 'resetPasswordModal', null, () => {
+
             // this.resetEmail.value = '';
         });
         this.modalManager.register('updatePassword', 'updatePasswordModal', null, () => {
@@ -4365,10 +4328,49 @@ class DiaryApp {
         this.modalManager.hide('language');
     }
 
+    // Fill account modal user info (avatar + username)
+    async populateAccountInfo() {
+        const accountAvatarEl = document.getElementById('accountAvatar');
+        const accountUsernameEl = document.getElementById('accountUsername');
+        if (!accountAvatarEl || !accountUsernameEl) return;
+
+        accountAvatarEl.innerHTML = '';
+
+        const { data, error } = await this.supabase
+            .from('users')
+            .select('id, email, username, created_at, avatar_url, avatar_color')
+            .eq('id', this.user.id)
+            .single();
+            
+        if (error) {
+            console.error(error);
+        }
+
+        const username = data?.username || 'Unknown';
+        const avatarUrl = data?.avatar_url || null;
+        
+        if (avatarUrl) {
+            const img = document.createElement('img');
+            img.src = avatarUrl;
+            img.alt = username;
+            img.className = 'account-avatar-image';
+            img.loading = 'lazy';
+            accountAvatarEl.appendChild(img);
+        } else {
+            const placeholder = document.createElement('div');
+            placeholder.className = 'account-avatar-placeholder';
+            placeholder.textContent = (username || '?').trim().charAt(0).toUpperCase() || '?';
+            accountAvatarEl.appendChild(placeholder);
+        }
+
+        accountUsernameEl.textContent = username;
+    }
+
     // Show account modal
     showAccountModal() {
         this.modalManager.show('account');
     }
+
 
     // Hide account modal
     hideAccountModal() {
@@ -4422,7 +4424,7 @@ class DiaryApp {
             alert(this.t('passwordsDoNotMatch'));
             return;
         }
-
+        
         const { error } = await this.supabase.auth.updateUser({ password: newPassword });
 
         if (error) {
@@ -4434,7 +4436,7 @@ class DiaryApp {
             window.location.hash = '';
         }
     }
-
+        
     // Show change username modal
     showChangeUsernameModal() {
         this.modalManager.show('changeUsername');
