@@ -17,7 +17,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=62">
+    <link rel="stylesheet" href="styles.css?v=64">
 </head>
 <body>
     <!-- Authentication Container -->
@@ -497,63 +497,63 @@
 
     <div class="image-actions-modal" id="peopleModal">
         <div class="image-actions-content">
-            <h3 data-i18n="peopleTitle">Пользователи</h3>
-            <p class="text-center">Нажмите на пользователя, чтобы просмотреть его записи</p>
+            <h3 data-i18n="peopleTitle"></h3>
+            <p class="text-center" data-i18n="showUserEntries"></p>
             <div class="user-entries-empty hidden" id="userEntriesEmpty">
-                <p>Этот пользователь еще не создал ни одной записи.</p>
+                <p data-i18n="noUserEntries"></p>
             </div>
             <ul class="people-list" id="peopleList">
                 <!-- User list will be populated here -->
             </ul>
-            <button class="image-action-btn cancel" id="cancelPeopleBtn" data-i18n="close">Close</button>
+            <button class="image-action-btn cancel" id="cancelPeopleBtn" data-i18n="close"></button>
         </div>
     </div>
 
     <div class="image-actions-modal" id="userEntriesModal">
         <div class="image-actions-content user-entries-content">
             <div class="user-entries-header">
-                <h3 id="userEntriesTitle">Записи пользователя</h3>
+                <h3 id="userEntriesTitle"></h3>
                 <button class="user-entries-back" id="backToPeopleBtn" title="Назад к списку пользователей">
                     <i class="bi bi-arrow-left"></i>
                 </button>
             </div>
-            <p class="text-center">Нажмите на запись, чтобы перейти в ветку</p>
+            <p class="text-center" data-i18n="goToBranch"></p>
             <br>
             <div class="user-entries-list-container">
                 <ul class="entry-list" id="userEntriesList"></ul>
                 <div class="user-entries-loading hidden" id="userEntriesLoading">
                     <div class="loading-spinner small"></div>
-                    <span data-i18n="loading">Загрузка...</span>
+                    <span data-i18n="loading"></span>
                 </div>
                 <button class="image-action-btn load-more" id="loadMoreEntriesBtn" data-i18n="loadMoreEntries">Загрузить еще</button>
             </div>
-            <button class="image-action-btn cancel" id="closeUserEntriesBtn" data-i18n="close">Закрыть</button>
+            <button class="image-action-btn cancel" id="closeUserEntriesBtn" data-i18n="close"></button>
         </div>
     </div>
 
     <div class="image-actions-modal" id="forwardModal">
         <div class="image-actions-content">
-            <h3 data-i18n="forwardMessage">Переслать сообщение</h3>
-            <p class="text-center">Выберите пользователей, которым хотите переслать сообщение</p>
+            <h3 data-i18n="forwardMessage"></h3>
+            <p class="text-center" data-i18n="selectUsersToForward"></p>
             <div class="forward-users-list-container">
                 <ul class="user-list" id="forwardUsersList">
                     <!-- User list with checkboxes will be populated here -->
                 </ul>
                 <div class="forward-loading hidden" id="forwardLoading">
                     <div class="loading-spinner small"></div>
-                    <span data-i18n="loading">Загрузка...</span>
+                    <span data-i18n="loading"></span>
                 </div>
             </div>
             <div class="forward-actions">
-                <button class="image-action-btn" id="forwardSendBtn" data-i18n="forwardSend">Переслать</button>
-                <button class="image-action-btn cancel" id="forwardCancelBtn" data-i18n="cancel">Отмена</button>
+                <button class="image-action-btn" id="forwardSendBtn" data-i18n="forwardSend"></button>
+                <button class="image-action-btn cancel" id="forwardCancelBtn" data-i18n="cancel"></button>
             </div>
         </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=17"></script>
-    <script src="translations.js?v=30"></script>
-    <script type="module" src="app.js?v=79"></script>
+    <script src="translations.js?v=31"></script>
+    <script type="module" src="app.js?v=80"></script>
 </body>
 </html>

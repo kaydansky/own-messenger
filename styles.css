@@ -2413,7 +2413,9 @@ label {
 .conversation-message-read {
     margin-left: 4px;
     opacity: 0.6;
-    font-size: 1rem;
+    font-size: 1.3rem;
+    position: relative;
+    top: 3px;
 }
 .conversation-message-read.read {
     opacity: 1;
