@@ -2344,6 +2344,12 @@ label {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
+}
+
+.conversation-messages::-webkit-scrollbar {
+    display: none; /* Chrome, Safari and Opera */
 }
 
 .conversation-date-header {
@@ -2937,5 +2943,14 @@ label {
     
     .conversation-message {
         max-width: 90%;
+    }
+    
+    .conversation-messages {
+        scrollbar-width: none; /* Firefox */
+        -ms-overflow-style: none; /* IE and Edge */
+    }
+    
+    .conversation-messages::-webkit-scrollbar {
+        display: none; /* Chrome, Safari and Opera */
     }
 }
