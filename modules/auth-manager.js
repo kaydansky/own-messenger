@@ -326,7 +326,7 @@ export class AuthManager {
         const authSubmitSignUp = document.getElementById('authSubmitSignUp');
         const forgotPasswordLink = document.getElementById('forgotPasswordLink');
         
-        subtitleSignIn.classList.add('hidden');
+        subtitleSignIn.classList.remove('hidden');
         subtitleSignUp.classList.remove('hidden');
         authSubmitSignIn.classList.add('hidden');
         authSubmitSignUp.classList.remove('hidden');
