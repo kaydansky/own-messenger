@@ -2729,12 +2729,14 @@ label {
     font-size: 1rem;
     font-family: inherit;
     resize: none;
-    overflow-y: hidden;
+    overflow-y: auto;
     max-height: 200px;
     min-height: 14px;
     line-height: 1.4;
     padding: 4px 0;
     outline: none;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
 }
 
 .conversation-input::placeholder {
@@ -2793,11 +2795,6 @@ label {
     color: var(--text-color);
     opacity: 0.5;
     font-style: italic;
-}
-
-/* Auto-expandable textarea */
-.conversation-input {
-    overflow-y: hidden;
 }
 
 .forward-user-item {
