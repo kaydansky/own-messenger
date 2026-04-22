@@ -1056,6 +1056,9 @@ export class ConversationManager {
             textSpan.className = 'conversation-message-text';
             textSpan.style.userSelect = 'none';
             textSpan.style.webkitUserSelect = 'none';
+            // Preserve line breaks in message text
+            textSpan.style.whiteSpace = 'pre-wrap';
+            textSpan.style.wordBreak = 'break-word';
             if (entry.forwarded_from_username) {
                 textSpan.classList.add('conversation-message-text-forwarded');
             }
