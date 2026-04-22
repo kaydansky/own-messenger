@@ -1306,7 +1306,7 @@ class DiaryApp {
     async _fetchDiaryEntries({ dateRange, userId, date, limit, offset } = {}) {
         let query = this.supabase
             .from('diary_entries')
-            .select('*, parent_entry:parent_entry_id (id, username, created_at, text)')
+            .select('*, parent_entry:parent_entry_id (id, username, created_at, text, images)')
             .or(`fire_time.is.null,fire_time.lte.now`);
 
         if (dateRange) {
@@ -2186,7 +2186,7 @@ class DiaryApp {
             // Strip footnote references like [1] from the text
             const cleanParentText = (entry.parentEntry.text || '').replace(/\[\d+\]/g, '');
             text.innerHTML = this.truncateText(cleanParentText);
-            
+
             // Add images if present
             const parentImages = entry.parentEntry.images || [];
             if (parentImages.length > 0) {
