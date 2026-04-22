@@ -434,4 +434,42 @@ export class ImageManager {
         app.renderEntries(app.selectedDate);
         app.renderCalendar();
     }
+
+    async deleteAvatar() {
+        if (!this.app.user) return;
+        if (!confirm(this.app.t('deleteAvatarConfirm'))) return;
+
+        const { data, error } = await this.app.supabase
+            .from('users')
+            .select('username, avatar_url')
+            .eq('id', this.app.user.id)
+            .single();
+            
+        if (error) {
+            console.error(error);
+            return;
+        }
+
+        if (!data.avatar_url) return;
+
+        await this.deleteImageFromStorage(data.avatar_url);
+
+        await this.app.supabase.from('users')
+            .update({ avatar_url: null })
+            .eq('id', this.app.user.id);
+
+        if (this.app.user.user_metadata) {
+            this.app.user.user_metadata.avatar_url = null;
+        }
+
+        const accountAvatarEl = document.getElementById('accountAvatar');
+        if (!accountAvatarEl) return;
+        const placeholder = document.createElement('div');
+        accountAvatarEl.innerHTML = '';
+        placeholder.className = 'account-avatar-placeholder';
+        placeholder.textContent = (data.username || '?').trim().charAt(0).toUpperCase() || '?';
+        accountAvatarEl.appendChild(placeholder);
+        this.app.deleteAvatarBtn.classList.add('hidden');
+        this.app.showToast(this.app.t('avatarDeleted'));
+    }
 }

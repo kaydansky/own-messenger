@@ -799,6 +799,8 @@ class DiaryApp {
         this.conversationIconBtnEl = document.getElementById('conversationIconBtn');
         this.conversationEmojiPickerEl = document.getElementById('conversationEmojiPicker');
 
+        this.deleteAvatarBtn = document.getElementById('deleteAvatarBtn');
+
         // Apply display mode styles
         this.applyDisplayModeStyles();
     }
@@ -1062,6 +1064,7 @@ class DiaryApp {
         // Avatar upload event listeners
         document.getElementById('selectAvatarBtn').addEventListener('click', () => this.handleAvatarUpload());
         document.getElementById('cameraAvatarBtn').addEventListener('click', () => this.handleCameraAvatar());
+        this.deleteAvatarBtn.addEventListener('click', () => this.imageManager.deleteAvatar());
         
         // User entries modal event listeners
         document.getElementById('backToPeopleBtn').addEventListener('click', () => {
@@ -3855,7 +3858,8 @@ class DiaryApp {
             // Reset file inputs
             this.fileInput.value = '';
             this.cameraInput.value = '';
-            
+
+            this.showAccountModal();
         } catch (error) {
             console.error('Error processing avatar:', error);
             alert(this.t('alertImageProcessingFailed'));
@@ -4361,11 +4365,13 @@ class DiaryApp {
             img.className = 'account-avatar-image';
             img.loading = 'lazy';
             accountAvatarEl.appendChild(img);
+            this.deleteAvatarBtn.classList.remove('hidden');
         } else {
             const placeholder = document.createElement('div');
             placeholder.className = 'account-avatar-placeholder';
             placeholder.textContent = (username || '?').trim().charAt(0).toUpperCase() || '?';
             accountAvatarEl.appendChild(placeholder);
+            this.deleteAvatarBtn.classList.add('hidden');
         }
 
         accountUsernameEl.textContent = username;
