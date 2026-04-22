@@ -737,8 +737,11 @@ export class ConversationManager {
             const sendMessage = originalSendMessage;
 
             freshSendBtn.onclick = sendMessage;
+            // Enter key creates new line instead of sending
+            // Users can click the send button to send messages
             freshInput.onkeydown = (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+                // Optional: Allow Ctrl+Enter or Cmd+Enter to send
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
                     sendMessage();
                 }
