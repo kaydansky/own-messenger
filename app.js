@@ -686,6 +686,7 @@ class DiaryApp {
 
     // Update service worker with current conversation state
     async updateServiceWorkerConversationState(isViewingConversation = false, viewingUserId = null) {
+        // console.log('Conversation state in app.js:', isViewingConversation);
         if (!('serviceWorker' in navigator)) {
             console.warn('Service worker not supported');
             return;
@@ -2208,7 +2209,6 @@ class DiaryApp {
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
-                    console.log('Created regular entry image thumbnail for URL:', imgUrl);
                 });
                 
                 text.appendChild(imagesContainer);

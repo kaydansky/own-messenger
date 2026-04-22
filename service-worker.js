@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.9.5';
+const CACHE_NAME = 'diary-cloud-v1.9.9';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -124,6 +124,7 @@ self.addEventListener('push', event => {
     // console.log(conversationState);
     
     // Check if we should suppress this notification
+    // console.log('[Service Worker] Conversation state in service worker:', conversationState.isViewingConversation);
     if (notificationType === 'private_message' && conversationState.isViewingConversation) {
         // User is viewing a conversation, suppress private message notification
         // console.log('[Service Worker] Suppressing private message notification - user is viewing conversation');
@@ -131,9 +132,9 @@ self.addEventListener('push', event => {
     }
     
     const options = {
-        body: data.body || 'Новое сообщение | PWA Чат',
-        icon: data.icon || 'assets/icons/icon.svg',
-        badge: data.badge || 'assets/icons/icon.svg',
+        body: data.body || 'Новое сообщение | Тишинка',
+        icon: data.icon || 'assets/icons/favicon-16x16.png',
+        badge: data.badge || 'assets/icons/favicon-32x32.png',
         vibrate: [200, 100, 200],
         tag: 'diary-entry-update',
         renotify: true,
@@ -162,7 +163,7 @@ self.addEventListener('notificationclick', event => {
 
 // Handle push subscription change (e.g., when the browser refreshes the subscription)
 self.addEventListener('pushsubscriptionchange', function(event) {
-    console.log('[Service Worker]: "pushsubscriptionchange" event fired.');
+    // console.log('[Service Worker]: "pushsubscriptionchange" event fired.');
     event.waitUntil(
         self.registration.pushManager.subscribe({
             userVisibleOnly: true,
