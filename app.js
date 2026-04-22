@@ -3438,8 +3438,13 @@ class DiaryApp {
         }
         
         if (!entry) return;
-
+        console.log('Editing entry found:', entry);
         this.editingEntryId = id;
+        this.parentEntry = { 
+            id: entry.parentEntry.id || null, 
+            text: entry.parentEntry.text || '',
+        };
+        console.log('Editing entry, parentEntry set to:', this.parentEntry);
         this.autoSaveEntryId = null;
         this.entryTextarea.value = entry.text;
         this.showEntryForm();
