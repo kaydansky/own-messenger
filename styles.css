@@ -1098,7 +1098,7 @@ body {
 
 .entry-text {
     color: var(--text-color);
-    font-size: 1.3rem;
+    font-size: 1.5rem;
     line-height: 1.6;
     margin-bottom: 0;
     white-space: pre-wrap;
@@ -1912,6 +1912,7 @@ label {
 
 .reply-quote-author {
     font-style: italic;
+    font-size: 1rem;
     color: var(--text-color);
     opacity: 0.7;
     margin-bottom: 4px;
@@ -1920,6 +1921,7 @@ label {
 
 .reply-quote-text {
     color: var(--text-color);
+    font-size: 1rem;
     opacity: 0.85;
     line-height: 1.4;
     white-space: pre-wrap;
@@ -2393,7 +2395,7 @@ label {
 }
 
 .conversation-message-text {
-    font-size: 1.3rem;
+    font-size: 1.5rem;
 }
 
 .conversation-message-text-forwarded {
@@ -2404,7 +2406,7 @@ label {
 }
 
 .conversation-message-time {
-    font-size: 0.9rem;
+    font-size: 1rem;
     opacity: 0.6;
     text-align: right;
     margin-top: 4px;
@@ -2413,9 +2415,9 @@ label {
 .conversation-message-read {
     margin-left: 4px;
     opacity: 0.6;
-    font-size: 1.3rem;
+    font-size: 1.4rem;
     position: relative;
-    top: 3px;
+    top: 2px;
 }
 .conversation-message-read.read {
     opacity: 1;
@@ -2423,7 +2425,7 @@ label {
 }
 
 .conversation-message-edited {
-    font-size: 0.85rem;
+    font-size: 1rem;
     opacity: 0.5;
     text-align: right;
     margin-top: 2px;
@@ -2431,7 +2433,7 @@ label {
 }
 
 .conversation-message-forwarded {
-    font-size: 0.85rem;
+    font-size: 1rem;
     opacity: 0.7;
     font-style: italic;
     margin-bottom: 4px;
@@ -2453,7 +2455,7 @@ label {
 }
 
 .conversation-parent-quote-text {
-    font-size: 1rem;
+    font-size: 1.1rem;
     color: var(--text-color);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2461,7 +2463,7 @@ label {
 }
 
 .conversation-parent-quote-author {
-    font-size: 0.9rem;
+    font-size: 1rem;
     color: var(--secondary-text);
     font-style: italic;
     margin-top: 2px;
@@ -2624,39 +2626,6 @@ label {
     border: none;
     cursor: pointer;
 }
-
-/* Disable text selection and touch callout for conversation messages */
-/* .conversation-message {
-    user-select: none;
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    -webkit-touch-callout: none;
-    touch-action: manipulation;
-    pointer-events: auto;
-}
-
-.conversation-message * {
-    pointer-events: none;
-}
-
-.conversation-image-thumbnail,
-.conversation-parent-quote {
-    pointer-events: auto;
-}
-
-.conversation-message-text,
-.conversation-message-time,
-.conversation-message-edited,
-.conversation-parent-quote-text,
-.conversation-parent-quote-author {
-    user-select: none;
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    -webkit-touch-callout: none;
-    touch-action: manipulation;
-} */
 
 .conversation-image-wrapper {
     margin-top: 8px;
