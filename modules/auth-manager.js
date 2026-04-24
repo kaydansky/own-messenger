@@ -7,58 +7,53 @@ export class AuthManager {
         this.initAuthEventListeners();
     }
 
+    async callAuthAPI(action, params = {}) {
+        const response = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action, ...params })
+        });
+
+        return await response.json();
+    }
+
     async initAuth() {
         const app = this.app;
 
+        // Get session from Vercel API
+        const sessionResult = await this.callAuthAPI('get_session');
+        app.user = sessionResult.data?.session?.user || null;
 
-        // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
+        // Handle auth state changes via Vercel API
+        const authStateResult = await this.callAuthAPI('get_auth_state_change');
+        const { data: authListener } = authStateResult;
 
-        const getSupabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'get_session' })
-        });
-
-        const dataSupabaseSession = await getSupabaseSession.json();
-        console.log(dataSupabaseSession);
-
-        app.user = dataSupabaseSession.session?.user || null;
-
-        const getAuthStateChange = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'get_auth_state_change' })
-        });
-
-        const dataAuthStateChange = await getAuthStateChange.json();
-        console.log(dataAuthStateChange);
-        return;
-
-
-        app.supabase.auth.onAuthStateChange(async (event, session) => {
-            if (event === 'PASSWORD_RECOVERY') {
-                app.user = session.user;
-                app.cachedUsers = null;
-                app.showUpdatePasswordModal();
-            } else if (event === 'SIGNED_IN') {
-                app.user = session.user;
-                app.cachedUsers = null;
-                document.getElementById('authContainer').classList.add('hidden');
-                document.getElementById('mainContainer').classList.remove('hidden');
-                app.updateAuthUI();
-                if (app.selectedDate) {
-                    app.renderEntries(app.selectedDate);
+        if (authListener?.subscription) {
+            authListener.subscription.subscription.callback(async (event, session) => {
+                if (event === 'PASSWORD_RECOVERY') {
+                    app.user = session.user;
+                    app.cachedUsers = null;
+                    app.showUpdatePasswordModal();
+                } else if (event === 'SIGNED_IN') {
+                    app.user = session.user;
+                    app.cachedUsers = null;
+                    document.getElementById('authContainer').classList.add('hidden');
+                    document.getElementById('mainContainer').classList.remove('hidden');
+                    app.updateAuthUI();
+                    if (app.selectedDate) {
+                        app.renderEntries(app.selectedDate);
+                    }
+                } else if (event === 'SIGNED_OUT') {
+                    app.user = null;
+                    app.cachedUsers = null;
+                    if (app.broadcastChannel) {
+                        await this.callAuthAPI('remove_channel');
+                        app.broadcastChannel = null;
+                    }
+                    app.updateAuthUI();
                 }
-            } else if (event === 'SIGNED_OUT') {
-                app.user = null;
-                app.cachedUsers = null;
-                if (app.broadcastChannel) {
-                    app.supabase.removeChannel(app.broadcastChannel);
-                    app.broadcastChannel = null;
-                }
-                app.updateAuthUI();
-            }
-        });
+            });
+        }
 
         if (this.urlParams.has('code')) {
             if (app.user) {
@@ -77,23 +72,17 @@ export class AuthManager {
             app.showMainApp();
         }
 
-        await app.init();
+        // await app.init();
     }
 
     async checkRegistrationLink(code) {
         const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
-        const { data, error } = await this.app.supabase
-            .from('signup_codes')
-            .select('id')
-            .eq('hash_code', code)
-            .gt('created_at', cutoff)
-            .maybeSingle();
+        const response = await this.callAuthAPI('check_signup_code', { code, cutoff });
+        
+        if (response.error) throw new Error(response.error.message);
 
-        if (error) throw error;
-
-        return !!data;
+        return response.data;
     }
-
 
     async updateAuthUI() {
         const app = this.app;
@@ -260,54 +249,29 @@ export class AuthManager {
     }
 
     async signIn(email, password) {
-        const app = this.app;
-        const { error } = await app.supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const result = await this.callAuthAPI('sign_in', { email, password });
+        if (result.error) throw new Error(result.error.message);
     }
 
     async signUp(email, password, username) {
-        const app = this.app;
         const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
         if (!valid) {
-            throw new Error(app.t('linkExpired'));
+            throw new Error(this.app.t('linkExpired'));
         }
-
-        // const { data: existingUsers } = await app.supabase
-        //     .from('diary_entries')
-        //     .select('username')
-        //     .ilike('username', username)
-        //     .limit(1);
-
-        // if (existingUsers && existingUsers.length > 0) {
-        //     throw new Error(app.t('usernameTaken'));
-        // }
 
         const avatarColor = this.generateRandomColor();
 
-        const { data, error } = await app.supabase.auth.signUp({
+        const result = await this.callAuthAPI('sign_up', { 
             email,
             password,
-            options: {
-                data: {
-                    username: username,
-                    avatar_color: avatarColor
-                }
-            }
+            username, 
+            avatarColor,
+            code: this.urlParams.get('code')
         });
         
-        if (error) throw error;
+        if (result.error) throw new Error(result.error.message);
 
-        if (data?.user) {
-            await app.supabase
-                .from('users')
-                .update({ avatar_color: avatarColor })
-                .eq('id', data.user.id);
-
-            await app.supabase
-                .from('signup_codes')
-                .delete()
-                .eq('hash_code', this.urlParams.get('code'));
-
+        if (result.data?.user) {
             location.href = '/';
         }
     }
@@ -354,14 +318,17 @@ export class AuthManager {
     async signOut() {
         const app = this.app;
         try {
-            await app.supabase.auth.signOut();
-        } catch (error) {
-            if (error.code === 'session_not_found') {
-                localStorage.removeItem('supabase.auth.token');
-                sessionStorage.clear();
-            } else {
-                console.error('Logout error:', error);
+            const result = await this.callAuthAPI('sign_out');
+            if (result.error) {
+                if (result.error.code === 'session_not_found') {
+                    localStorage.removeItem('supabase.auth.token');
+                    sessionStorage.clear();
+                } else {
+                    console.error('Logout error:', result.error);
+                }
             }
+        } catch (error) {
+            console.error('Logout error:', error);
         }
         app.user = null;
         app.updateAuthUI();

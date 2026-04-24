@@ -1,6 +1,15 @@
 import { createUserClient } from '../../lib/supabase-server.js';
-import { getSession } from '../../lib/auth-service.js';
-import { getAuthStateChange } from '../../lib/auth-service.js';
+import { 
+    getSession, 
+    getAuthStateChange, 
+    checkSignupCode,
+    signIn,
+    signUp,
+    updateAvatarColor,
+    cleanSignUpCode,
+    signOut,
+    removeChannel
+} from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -12,20 +21,50 @@ export default async function handler(req, res) {
     }
 
     const token = req.headers.authorization?.replace('Bearer ', '');
-    console.log(token);
     const supabase = createUserClient(token);
-    const { action, code } = req.body;
+    const { action, code, cutoff, email, password, username, avatarColor } = req.body;
 
     switch (action) {
         case 'get_session': {
             const result = await getSession(supabase);
             return res.status(200).json(result);
-            break;
         }
         case 'get_auth_state_change': {
             const result = await getAuthStateChange(supabase);
             return res.status(200).json(result);
-            break;
+        }
+        case 'check_signup_code': {
+            const result = await checkSignupCode(supabase, code, cutoff);
+            return res.status(200).json({ data: result });
+        }
+        case 'sign_in': {
+            const result = await signIn(supabase, email, password);
+            return res.status(200).json(result);
+        }
+        case 'sign_up': {
+            const { data, error } = await signUp(supabase, email, password, username, avatarColor);
+            
+            if (error) {
+                return res.status(400).json({ error });
+            }
+            
+            if (data?.user) {
+                await updateAvatarColor(supabase, avatarColor, data.user.id);
+                await cleanSignUpCode(supabase, code);
+            }
+            
+            return res.status(200).json({ data, error });
+        }
+        case 'sign_out': {
+            const result = await signOut(supabase);
+            return res.status(200).json(result);
+        }
+        case 'remove_channel': {
+            const result = await removeChannel(supabase);
+            return res.status(200).json(result);
+        }
+        default: {
+            return res.status(400).json({ error: { message: 'Unknown action' } });
         }
     }
 }
