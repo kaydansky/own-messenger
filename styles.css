@@ -264,7 +264,7 @@ body {
     padding: 5px;
     margin-top: -1px;
     z-index: 1;
-    box-shadow: 0 4px 12px var(--shadow);
+    /* box-shadow: 0 4px 12px var(--shadow); */
 }
 
 .tab-pane {
