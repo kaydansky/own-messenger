@@ -24,18 +24,15 @@ export class AuthManager {
         const sessionResult = await this.callAuthAPI('get_session');
         app.user = sessionResult.data?.session?.user || null;
 
-        // Handle auth state changes via Vercel API
-        const authStateResult = await this.callAuthAPI('get_auth_state_change');
-        const { data: authListener } = authStateResult;
-
-        if (authListener?.subscription) {
-            authListener.subscription.subscription.callback(async (event, session) => {
-                if (event === 'PASSWORD_RECOVERY') {
-                    app.user = session.user;
-                    app.cachedUsers = null;
-                    app.showUpdatePasswordModal();
-                } else if (event === 'SIGNED_IN') {
-                    app.user = session.user;
+        // Handle auth state changes via storage events (cross-tab sync)
+        window.addEventListener('storage', async (e) => {
+            if (e.key === 'supabase.auth.token') {
+                const sessionResult = await this.callAuthAPI('get_session');
+                const newUser = sessionResult.data?.session?.user || null;
+                
+                if (newUser && !app.user) {
+                    // User signed in
+                    app.user = newUser;
                     app.cachedUsers = null;
                     document.getElementById('authContainer').classList.add('hidden');
                     document.getElementById('mainContainer').classList.remove('hidden');
@@ -43,7 +40,8 @@ export class AuthManager {
                     if (app.selectedDate) {
                         app.renderEntries(app.selectedDate);
                     }
-                } else if (event === 'SIGNED_OUT') {
+                } else if (!newUser && app.user) {
+                    // User signed out
                     app.user = null;
                     app.cachedUsers = null;
                     if (app.broadcastChannel) {
@@ -52,8 +50,8 @@ export class AuthManager {
                     }
                     app.updateAuthUI();
                 }
-            });
-        }
+            }
+        });
 
         if (this.urlParams.has('code')) {
             if (app.user) {
