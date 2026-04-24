@@ -17,7 +17,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=66">
+    <link rel="stylesheet" href="styles.css?v=67">
 </head>
 <body>
     <!-- Authentication Container -->
@@ -357,7 +357,17 @@
 
     <div class="image-actions-modal" id="entryActionsModal">
         <div class="image-actions-content">
-            <h3 data-i18n="entryOptions">Entry Options</h3>
+            <h3 data-i18n="entryOptions"></h3>
+            <div class="conversation-emoji-picker" id="messageEmojiPicker" aria-label="Message emoji picker">
+                <button type="button" class="conversation-emoji-btn" data-emoji="👍">👍</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="😀">😀</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="😘">😘</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="♥️">♥️</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="👏">👏</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="🤮">🤮</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="😢">😢</button>
+                <button type="button" class="conversation-emoji-btn" data-emoji="🤝">🤝</button>
+            </div>
             <button class="image-action-btn" id="replyEntryModalBtn">
                 <i class="bi bi-reply"></i> <span data-i18n="replyBtn">Ответить</span>
             </button>
@@ -446,21 +456,19 @@
         </div>
     </div>
 
-    
-
     <div class="image-actions-modal" id="updatePasswordModal">
         <div class="image-actions-content">
-            <h3 data-i18n="updatePassword">Update Password</h3>
+            <h3 data-i18n="updatePassword"></h3>
             <input type="password" class="modal-input" id="newPassword" data-i18n-placeholder="newPassword" placeholder="New Password" />
             <input type="password" class="modal-input" id="confirmNewPassword" data-i18n-placeholder="confirmPassword" placeholder="Confirm Password" />
-            <button class="image-action-btn" id="updatePasswordBtn" data-i18n="updatePasswordBtn">Update Password</button>
-            <button class="image-action-btn cancel" id="cancelUpdatePasswordBtn" data-i18n="cancel">Cancel</button>
+            <button class="image-action-btn" id="updatePasswordBtn" data-i18n="updatePasswordBtn"></button>
+            <button class="image-action-btn cancel" id="cancelUpdatePasswordBtn" data-i18n="cancel"></button>
         </div>
     </div>
 
     <div class="image-actions-modal" id="changeUsernameModal">
         <div class="image-actions-content">
-            <h3 data-i18n="changeUsername">Change Username</h3>
+            <h3 data-i18n="changeUsername"></h3>
             <input type="text" class="modal-input" id="newUsername" data-i18n-placeholder="newUsername" maxlength="20" pattern="[a-zA-Zа-яА-Я0-9]+" />
             <button class="image-action-btn" id="updateUsernameBtn" data-i18n="updateUsernameBtn"></button>
             <button class="image-action-btn cancel" id="cancelUsernameBtn" data-i18n="cancel"></button>
@@ -469,7 +477,7 @@
 
     <div class="image-actions-modal" id="changeAvatarModal">
         <div class="image-actions-content">
-            <h3 data-i18n="UserAvatar">Ваше фото</h3>
+            <h3 data-i18n="UserAvatar"></h3>
             <button class="image-action-btn" id="selectAvatarBtn" data-i18n="selectFromGallery"></button>
             <button class="image-action-btn" id="cameraAvatarBtn" data-i18n="takePhoto"></button>
             <button class="image-action-btn" id="deleteAvatarBtn" data-i18n="deletePhoto"></button>
@@ -477,10 +485,9 @@
         </div>
     </div>
 
-
     <div class="image-actions-modal" id="howItWorksModal">
         <div class="image-actions-content">
-            <h3 data-i18n="howItWorksTitle">How It Works</h3>
+            <h3 data-i18n="howItWorksTitle"></h3>
             <ul class="how-it-works-list">
                 <li data-i18n="howItWorksPoint1"></li>
                 <!-- <li data-i18n="howItWorksPoint2"></li> -->
