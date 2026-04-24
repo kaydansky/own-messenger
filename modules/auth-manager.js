@@ -20,7 +20,7 @@ export class AuthManager {
         });
 
         const dataSupabaseSession = await getSupabaseSession.json();
-        console.log(data);
+        console.log(dataSupabaseSession);
 
         app.user = dataSupabaseSession.session?.user || null;
 

@@ -23,7 +23,7 @@ export default async function handler(req, res) {
             break;
         }
         case 'get_auth_state_change': {
-            const result = await getAuthStateChange();
+            const result = await getAuthStateChange(supabase);
             return res.status(200).json(result);
             break;
         }
