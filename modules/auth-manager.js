@@ -13,7 +13,7 @@ export class AuthManager {
 
         // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
 
-        const getSUpabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/auth', {
+        const getSUpabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }
         });
