@@ -15,7 +15,8 @@ export class AuthManager {
 
         const getSUpabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'get_session' })
         });
 
         const session = await getSUpabaseSession.json();

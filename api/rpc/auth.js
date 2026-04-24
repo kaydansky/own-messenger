@@ -1,5 +1,5 @@
-import { createUserClient } from '../../lib/supabase-server';
-import { getSession } from '../../lib/auth-service';
+import { createUserClient } from '../../lib/supabase-server.js';
+import { getSession } from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
     const token = req.headers.authorization?.replace('Bearer ', '');
