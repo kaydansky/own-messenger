@@ -1,5 +1,6 @@
 import { createUserClient } from '../../lib/supabase-server.js';
 import { getSession } from '../../lib/auth-service.js';
+import { getAuthStateChange } from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -18,6 +19,11 @@ export default async function handler(req, res) {
     switch (action) {
         case 'get_session': {
             const result = await getSession(supabase);
+            return res.status(200).json(result);
+            break;
+        }
+        case 'get_auth_state_change': {
+            const result = await getAuthStateChange();
             return res.status(200).json(result);
             break;
         }

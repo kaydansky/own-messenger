@@ -13,16 +13,27 @@ export class AuthManager {
 
         // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
 
-        const getSUpabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
+        const getSupabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'get_session' })
         });
 
-        const session = await getSUpabaseSession.json();
-        console.log(session);
+        const dataSupabaseSession = await getSupabaseSession.json();
+        console.log(data);
+
+        app.user = dataSupabaseSession.session?.user || null;
+
+        const getAuthStateChange = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'get_auth_state_change' })
+        });
+
+        const dataAuthStateChange = await getAuthStateChange.json();
+        console.log(dataAuthStateChange);
         return;
-        app.user = session?.user || null;
+
 
         app.supabase.auth.onAuthStateChange(async (event, session) => {
             if (event === 'PASSWORD_RECOVERY') {
@@ -65,6 +76,7 @@ export class AuthManager {
         } else {
             app.showMainApp();
         }
+
         await app.init();
     }
 
