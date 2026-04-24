@@ -9,18 +9,18 @@ export class AuthManager {
 
     async initAuth() {
         const app = this.app;
-        
-        if (window.supabase?.createClient) {
-            app.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        }
-        if (!app.supabase) {
-            console.error('Supabase failed to initialize');
-            return;
-        }
 
-        app.likeDislikeManager = new LikeDislikeManager(app.supabase);
 
-        const { data: { session } } = await app.supabase.auth.getSession();
+        // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
+
+        const getSUpabaseSession = await fetch('https://private-diary-cloud.vercel.app/api/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+
+        const session = await getSUpabaseSession.json();
+        console.log(session);
+        return;
         app.user = session?.user || null;
 
         app.supabase.auth.onAuthStateChange(async (event, session) => {
