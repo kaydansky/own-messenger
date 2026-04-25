@@ -8,26 +8,6 @@ export class AuthManager {
         this.initAuthEventListeners();
     }
 
-    getStoredAuthToken() {
-        const localToken = localStorage.getItem(AUTH_TOKEN_KEY);
-        const sessionToken = sessionStorage.getItem(AUTH_TOKEN_KEY);
-        const token = localToken || sessionToken || '';
-
-        if (!token) {
-            return '';
-        }
-
-        const isLikelyJwt = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/.test(token);
-
-        if (!isLikelyJwt) {
-            localStorage.removeItem(AUTH_TOKEN_KEY);
-            sessionStorage.removeItem(AUTH_TOKEN_KEY);
-            return '';
-        }
-
-        return token;
-    }
-
     async callAuthAPI(action, params = {}) {
         const token = this.getStoredAuthToken();
         const response = await fetch(VERCEL_URL + '/api/rpc/auth', {
@@ -42,13 +22,99 @@ export class AuthManager {
         return await response.json();
     }
 
+    clearStoredAuthSession() {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+
+    getStoredAuthSession() {
+        const localValue = localStorage.getItem(AUTH_TOKEN_KEY);
+        const sessionValue = sessionStorage.getItem(AUTH_TOKEN_KEY);
+        const rawValue = localValue || sessionValue || '';
+
+        if (!rawValue) {
+            return null;
+        }
+
+        try {
+            const parsed = JSON.parse(rawValue);
+            const accessToken = parsed?.access_token;
+            const refreshToken = parsed?.refresh_token;
+
+            if (typeof accessToken === 'string' && typeof refreshToken === 'string') {
+                return parsed;
+            }
+        } catch {
+            if (/^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/.test(rawValue)) {
+                this.clearStoredAuthSession();
+                return null;
+            }
+        }
+
+        this.clearStoredAuthSession();
+        return null;
+    }
+
+    getStoredAuthToken() {
+        return this.getStoredAuthSession()?.access_token || '';
+    }
+
+    saveAuthSession(session) {
+        if (!session?.access_token || !session?.refresh_token) {
+            return;
+        }
+
+        localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify(session));
+        sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+
+    async refreshStoredSession() {
+        const storedSession = this.getStoredAuthSession();
+
+        if (!storedSession?.refresh_token) {
+            return null;
+        }
+
+        const result = await this.callAuthAPI('refresh_session', { refreshToken: storedSession.refresh_token });
+
+        if (result?.error || !result?.data?.session) {
+            this.clearStoredAuthSession();
+            return null;
+        }
+
+        this.saveAuthSession(result.data.session);
+        return result.data.session;
+    }
+
+    async ensureValidStoredSession() {
+        const storedSession = this.getStoredAuthSession();
+
+        if (!storedSession) {
+            return null;
+        }
+
+        const expiresAt = typeof storedSession.expires_at === 'number'
+            ? storedSession.expires_at * 1000
+            : 0;
+        const shouldRefresh = !expiresAt || expiresAt <= Date.now() + 60_000;
+
+        if (!shouldRefresh) {
+            return storedSession;
+        }
+
+        return await this.refreshStoredSession();
+    }
 
     async initAuth() {
         const app = this.app;
+
+        await this.ensureValidStoredSession();
+
         const userResult = await this.callAuthAPI('get_user');
 
         if (userResult?.error) {
             console.error('Failed to load auth user:', userResult.error);
+            this.clearStoredAuthSession();
         }
 
         const user = userResult?.data?.user || null;
@@ -253,7 +319,7 @@ export class AuthManager {
             throw new Error('Sign-in did not return an access token.');
         }
 
-        localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
+        this.saveAuthSession(session);
         this.app.user = user;
 
         this.app.updateAuthUI();
@@ -282,8 +348,8 @@ export class AuthManager {
         const session = result.data?.session || null;
         const user = result.data?.user || session?.user || null;
 
-        if (session?.access_token) {
-            localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
+        if (session?.access_token && session?.refresh_token) {
+            this.saveAuthSession(session);
         }
 
         this.app.user = user;
@@ -342,8 +408,7 @@ export class AuthManager {
             console.error('Logout error:', error);
         }
 
-        localStorage.removeItem(AUTH_TOKEN_KEY);
-        sessionStorage.removeItem(AUTH_TOKEN_KEY);
+        this.clearStoredAuthSession();
         app.user = null;
         app.updateAuthUI();
         this.showSignIn();

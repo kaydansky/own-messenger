@@ -2,6 +2,7 @@ import { createUserClient } from '../../lib/supabase-server.js';
 import { 
     getUser,
     getSession,
+    refreshSession,
     checkSignupCode,
     signIn,
     signUp,
@@ -21,19 +22,21 @@ export default async function handler(req, res) {
     }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
-    console.log(token);
     const supabase = createUserClient();
 
-    const { action, code, cutoff, email, password, username, avatarColor } = req.body;
+    const { action, code, cutoff, email, password, username, avatarColor, refreshToken } = req.body;
 
     switch (action) {
         case 'get_user': {
             const result = await getUser(supabase, token);
-            console.log(result);
             return res.status(200).json(result);
         }
         case 'get_session': {
             const result = await getSession(supabase, token);
+            return res.status(200).json(result);
+        }
+        case 'refresh_session': {
+            const result = await refreshSession(supabase, refreshToken);
             return res.status(200).json(result);
         }
         case 'check_signup_code': {
