@@ -27,7 +27,7 @@ export default async function handler(req, res) {
 
     switch (action) {
         case 'get_user': {
-            const result = await getUser(supabase, token);
+            const result = await getUser(supabase, token.access_token);
             console.log(result);
             return res.status(200).json(result);
         }
