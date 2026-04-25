@@ -25,14 +25,14 @@ export class AuthManager {
 
     async initAuth() {
         const app = this.app;
-        const sessionResult = await this.callAuthAPI('get_session');
+        const userResult = await this.callAuthAPI('get_user');
 
-        if (sessionResult?.error) {
-            console.error('Failed to load auth session:', sessionResult.error);
+        if (userResult?.error) {
+            console.error('Failed to load auth user:', userResult.error);
         }
 
-        const session = sessionResult?.data?.session || null;
-        app.user = session?.user || null;
+        const user = userResult?.data?.user || null;
+        app.user = user;
 
         if (this.urlParams.has('code')) {
             if (app.user) {
