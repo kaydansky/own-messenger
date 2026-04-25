@@ -8,8 +8,28 @@ export class AuthManager {
         this.initAuthEventListeners();
     }
 
+    getStoredAuthToken() {
+        const localToken = localStorage.getItem(AUTH_TOKEN_KEY);
+        const sessionToken = sessionStorage.getItem(AUTH_TOKEN_KEY);
+        const token = localToken || sessionToken || '';
+
+        if (!token) {
+            return '';
+        }
+
+        const isLikelyJwt = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/.test(token);
+
+        if (!isLikelyJwt) {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            sessionStorage.removeItem(AUTH_TOKEN_KEY);
+            return '';
+        }
+
+        return token;
+    }
+
     async callAuthAPI(action, params = {}) {
-        const token = localStorage.getItem(AUTH_TOKEN_KEY) || sessionStorage.getItem(AUTH_TOKEN_KEY) || '';
+        const token = this.getStoredAuthToken();
         const response = await fetch(VERCEL_URL + '/api/rpc/auth', {
             method: 'POST',
             headers: {

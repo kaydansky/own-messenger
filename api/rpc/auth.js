@@ -21,6 +21,7 @@ export default async function handler(req, res) {
     }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
+    console.log(token);
     const supabase = createUserClient();
 
     const { action, code, cutoff, email, password, username, avatarColor } = req.body;
