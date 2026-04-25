@@ -136,12 +136,11 @@ export class AuthManager {
             }
         } else if (app.user) {
             app.showMainApp();
+            // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
         } else {
             this.showSignIn();
         }
     }
-
-
 
     async checkRegistrationLink(code) {
         const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
