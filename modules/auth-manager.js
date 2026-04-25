@@ -226,11 +226,13 @@ export class AuthManager {
         const result = await this.callAuthAPI('sign_in', { email, password });
         if (result.error) throw new Error(result.error.message);
 
-        if (result.data?.session?.access_token) {
-            localStorage.setItem(AUTH_TOKEN_KEY, result.data.session.access_token);
+        const session = result.data?.session || null;
+        if (session?.access_token) {
+            localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
         }
 
-        this.app.user = result.data?.user || result.data?.session?.user || null;
+        this.app.user = session?.user || result.data?.user || null;
+
         this.app.updateAuthUI();
         this.showMainApp();
     }
@@ -257,12 +259,15 @@ export class AuthManager {
         const session = result.data?.session || null;
         if (session?.access_token) {
             localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
-            this.app.user = session.user || null;
+            this.app.user = session.user || result.data?.user || null;
             this.app.updateAuthUI();
             this.showMainApp();
         } else if (result.data?.user) {
-            location.href = '/';
+            this.app.user = result.data.user;
+            this.app.updateAuthUI();
+            this.showMainApp();
         }
+
     }
 
 
