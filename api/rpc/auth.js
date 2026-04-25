@@ -20,19 +20,19 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const token = req.headers.authorization?.replace('Bearer ', '');
-    const supabase = createUserClient(token);
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
+    const supabase = createUserClient();
 
     const { action, code, cutoff, email, password, username, avatarColor } = req.body;
 
     switch (action) {
         case 'get_user': {
-            const result = await getUser(supabase);
+            const result = await getUser(supabase, token);
             console.log(result);
             return res.status(200).json(result);
         }
         case 'get_session': {
-            const result = await getSession(supabase);
+            const result = await getSession(supabase, token);
             return res.status(200).json(result);
         }
         case 'check_signup_code': {
@@ -58,11 +58,11 @@ export default async function handler(req, res) {
             return res.status(200).json({ data, error });
         }
         case 'sign_out': {
-            const result = await signOut(supabase);
+            const result = await signOut(supabase, token);
             return res.status(200).json(result);
         }
         case 'remove_channel': {
-            const result = await removeChannel(supabase);
+            const result = await removeChannel();
             return res.status(200).json(result);
         }
         default: {

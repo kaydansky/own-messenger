@@ -227,11 +227,14 @@ export class AuthManager {
         if (result.error) throw new Error(result.error.message);
 
         const session = result.data?.session || null;
-        if (session?.access_token) {
-            localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
+        const user = result.data?.user || session?.user || null;
+
+        if (!session?.access_token) {
+            throw new Error('Sign-in did not return an access token.');
         }
 
-        this.app.user = session?.user || result.data?.user || null;
+        localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
+        this.app.user = user;
 
         this.app.updateAuthUI();
         this.showMainApp();
@@ -257,17 +260,15 @@ export class AuthManager {
         if (result.error) throw new Error(result.error.message);
 
         const session = result.data?.session || null;
+        const user = result.data?.user || session?.user || null;
+
         if (session?.access_token) {
             localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
-            this.app.user = session.user || result.data?.user || null;
-            this.app.updateAuthUI();
-            this.showMainApp();
-        } else if (result.data?.user) {
-            this.app.user = result.data.user;
-            this.app.updateAuthUI();
-            this.showMainApp();
         }
 
+        this.app.user = user;
+        this.app.updateAuthUI();
+        this.showMainApp();
     }
 
 
