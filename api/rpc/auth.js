@@ -1,7 +1,6 @@
 import { createUserClient } from '../../lib/supabase-server.js';
 import { 
     getSession,
-    getAuthStateChange,
     checkSignupCode,
     signIn,
     signUp,
@@ -27,10 +26,6 @@ export default async function handler(req, res) {
     switch (action) {
         case 'get_session': {
             const result = await getSession(supabase);
-            return res.status(200).json(result);
-        }
-        case 'get_auth_state_change': {
-            const result = await getAuthStateChange(supabase);
             return res.status(200).json(result);
         }
         case 'check_signup_code': {

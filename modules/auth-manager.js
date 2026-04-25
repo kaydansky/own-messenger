@@ -1,6 +1,7 @@
 import { LikeDislikeManager } from './like-dislike-manager.js';
 
 export class AuthManager {
+
     constructor(app) {
         this.app = app;
         this.urlParams = new URLSearchParams(window.location.search);
@@ -8,57 +9,35 @@ export class AuthManager {
     }
 
     async callAuthAPI(action, params = {}) {
+        const token = localStorage.getItem(AUTH_TOKEN_KEY) || sessionStorage.getItem(AUTH_TOKEN_KEY) || '';
         const response = await fetch(VERCEL_URL + '/api/rpc/auth', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+            },
             body: JSON.stringify({ action, ...params })
         });
 
         return await response.json();
     }
 
+
     async initAuth() {
         const app = this.app;
-        const authStateChange = await this.callAuthAPI('get_auth_state_change');
-        console.log(authStateChange);
-        return;
+        const sessionResult = await this.callAuthAPI('get_session');
 
-        // Handle auth state changes via storage events (cross-tab sync)
-        window.addEventListener('storage', async (e) => {
-            if (e.key === 'sb-gduihiagukipudtpiiip-auth-token') {
-                const sessionResult = await this.callAuthAPI('get_session');
-                const newUser = sessionResult.data?.session?.user || null;
-                
-                if (newUser && !app.user) {
-                    // User signed in
-                    app.user = newUser;
-                    app.cachedUsers = null;
-                    document.getElementById('authContainer').classList.add('hidden');
-                    document.getElementById('mainContainer').classList.remove('hidden');
-                    app.updateAuthUI();
-                    if (app.selectedDate) {
-                        app.renderEntries(app.selectedDate);
-                    }
-                } else if (!newUser && app.user) {
-                    // User signed out
-                    app.user = null;
-                    app.cachedUsers = null;
-                    if (app.broadcastChannel) {
-                        await this.callAuthAPI('remove_channel');
-                        app.broadcastChannel = null;
-                    }
-                    app.updateAuthUI();
-                }
-            } else {
-                // Get session from Vercel API
-                const sessionResult = await this.callAuthAPI('get_session');
-                app.user = sessionResult.data?.session?.user || null;
-            }
-        });
+        if (sessionResult?.error) {
+            console.error('Failed to load auth session:', sessionResult.error);
+        }
+
+        const session = sessionResult?.data?.session || null;
+        app.user = session?.user || null;
 
         if (this.urlParams.has('code')) {
             if (app.user) {
                 app.showMainApp();
+                return;
             }
 
             const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
@@ -69,12 +48,14 @@ export class AuthManager {
             } else {
                 this.showSignUp();
             }
-        } else {
+        } else if (app.user) {
             app.showMainApp();
+        } else {
+            this.showSignIn();
         }
-
-        // await app.init();
     }
+
+
 
     async checkRegistrationLink(code) {
         const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
@@ -96,6 +77,7 @@ export class AuthManager {
         const addImageBtn = document.getElementById('addImageBtn');
         const peopleBtn = document.getElementById('peopleBtn');
         const aiBtn = document.getElementById('aiBtn');
+        const footerText = document.getElementById('footerText');
 
         if (app.user && (app.user.email === 'kaydansky@gmail.com' || app.user.email === 'info@kaydansky.ru')) {
             if (aiBtn) aiBtn.style.display = 'block';
@@ -115,16 +97,7 @@ export class AuthManager {
             if (addImageBtn) addImageBtn.style.display = 'flex';
             if (notificationsBtn) await app.updateNotificationButtonState();
 
-            let username = app.user.user_metadata?.username;
-            if (!username) {
-                const { data } = await app.supabase
-                    .from('diary_entries')
-                    .select('username')
-                    .eq('user_id', app.user.id)
-                    .limit(1)
-                    .single();
-                username = data?.username || 'User';
-            }
+            const username = app.user.user_metadata?.username;
 
             if (accountBtn) {
                 const accountSpan = accountBtn.querySelector('span');
@@ -252,7 +225,16 @@ export class AuthManager {
     async signIn(email, password) {
         const result = await this.callAuthAPI('sign_in', { email, password });
         if (result.error) throw new Error(result.error.message);
+
+        if (result.data?.session?.access_token) {
+            localStorage.setItem(AUTH_TOKEN_KEY, result.data.session.access_token);
+        }
+
+        this.app.user = result.data?.user || result.data?.session?.user || null;
+        this.app.updateAuthUI();
+        this.showMainApp();
     }
+
 
     async signUp(email, password, username) {
         const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
@@ -272,10 +254,17 @@ export class AuthManager {
         
         if (result.error) throw new Error(result.error.message);
 
-        if (result.data?.user) {
+        const session = result.data?.session || null;
+        if (session?.access_token) {
+            localStorage.setItem(AUTH_TOKEN_KEY, session.access_token);
+            this.app.user = session.user || null;
+            this.app.updateAuthUI();
+            this.showMainApp();
+        } else if (result.data?.user) {
             location.href = '/';
         }
     }
+
 
     showSignIn() {
         const subtitleSignUp = document.getElementById('subtitleSignUp');
@@ -321,16 +310,14 @@ export class AuthManager {
         try {
             const result = await this.callAuthAPI('sign_out');
             if (result.error) {
-                if (result.error.code === 'session_not_found') {
-                    localStorage.removeItem('supabase.auth.token');
-                    sessionStorage.clear();
-                } else {
-                    console.error('Logout error:', result.error);
-                }
+                console.error('Logout error:', result.error);
             }
         } catch (error) {
             console.error('Logout error:', error);
         }
+
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        sessionStorage.removeItem(AUTH_TOKEN_KEY);
         app.user = null;
         app.updateAuthUI();
         this.showSignIn();
@@ -339,6 +326,7 @@ export class AuthManager {
         app.hideHeaderMenu();
         app.showToast(app.t('loggedOut'));
     }
+
 
     showAuthError(message) {
         const errorEl = document.getElementById('authError');
