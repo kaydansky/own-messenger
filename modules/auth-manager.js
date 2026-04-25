@@ -8,7 +8,7 @@ export class AuthManager {
     }
 
     async callAuthAPI(action, params = {}) {
-        const response = await fetch('https://private-diary-cloud.vercel.app/api/rpc/auth', {
+        const response = await fetch(VERCEL_URL + '/api/rpc/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action, ...params })
@@ -19,14 +19,13 @@ export class AuthManager {
 
     async initAuth() {
         const app = this.app;
-
-        // Get session from Vercel API
-        const sessionResult = await this.callAuthAPI('get_session');
-        app.user = sessionResult.data?.session?.user || null;
+        const authStateChange = await this.callAuthAPI('get_auth_state_change');
+        console.log(authStateChange);
+        return;
 
         // Handle auth state changes via storage events (cross-tab sync)
         window.addEventListener('storage', async (e) => {
-            if (e.key === 'supabase.auth.token') {
+            if (e.key === 'sb-gduihiagukipudtpiiip-auth-token') {
                 const sessionResult = await this.callAuthAPI('get_session');
                 const newUser = sessionResult.data?.session?.user || null;
                 
@@ -50,6 +49,10 @@ export class AuthManager {
                     }
                     app.updateAuthUI();
                 }
+            } else {
+                // Get session from Vercel API
+                const sessionResult = await this.callAuthAPI('get_session');
+                app.user = sessionResult.data?.session?.user || null;
             }
         });
 
