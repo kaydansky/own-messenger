@@ -492,13 +492,9 @@ class DiaryApp {
     // Update notification button state
     async updateNotificationButtonState() {
         const notificationsBtn = document.getElementById('notificationsBtn');
-        const { data } = await this.supabase
-            .from('push_subscriptions')
-            .select('id')
-            .eq('user_id', this.user.id)
-            .maybeSingle();
+        const result = await this.authManager.callDbAPI('init_push_notifications', { userId: this.user.id }, '/api/rpc/notification');
         
-        this.isNotificationsEnabled = !!data;
+        this.isNotificationsEnabled = !!result.data;
         const icon = notificationsBtn.querySelector('i');
         const span = notificationsBtn.querySelector('span');
         
@@ -4403,21 +4399,17 @@ class DiaryApp {
         if (this.cachedUsers !== null) {
             return this.cachedUsers;
         }
+        
         let users = [];
-        try {
-            const { data, error } = await this.supabase
-                .from('users')
-                .select('id, email, username, created_at, avatar_url, avatar_color')
-                .not('username', 'is', null)
-                // .neq('email', 'info@kaydansky.ru')
-                .eq('ai_user', false)
-                .order('created_at', { ascending: false });
 
-            if (!error && data && data.length > 0) {
+        try {
+            const result = await this.authManager.callDbAPI('get_users', {}, '/api/rpc/users');
+
+            if (!result.error && result.data && result.data.length > 0) {
                 // Deduplicate by user id to prevent duplicates while preserving order
                 const userMap = new Map();
                 const deduped = [];
-                data.forEach(u => {
+                result.data.forEach(u => {
                     if (u.id && !userMap.has(u.id)) {
                         const userObj = {
                             id: u.id,
@@ -4433,46 +4425,7 @@ class DiaryApp {
                 users = deduped;
             }
         } catch (err) {
-            // ignore and fallback
-        }
-
-        // Fallback: derive users from diary_entries if `users` table isn't available
-        if (!users || users.length === 0) {
-            try {
-                const { data: entries } = await this.supabase
-                    .from('diary_entries')
-                    .select('user_id, username, created_at')
-                    .not('username', 'is', null);
-
-                const map = new Map();
-                if (entries && entries.length) {
-                    entries.forEach(e => {
-                        const key = e.user_id || e.username || Date.now().toString();
-                        const seen = map.get(key);
-                        const created = e.created_at ? new Date(e.created_at) : null;
-                        if (!seen) {
-                            map.set(key, {
-                                id: e.user_id,
-                                username: e.username || 'Unknown',
-                                created_at: e.created_at,
-                                avatar_url: null
-                            });
-                        } else if (created && new Date(seen.created_at) > created) {
-                            // keep earliest seen date as registration proxy
-                            map.set(key, {
-                                id: e.user_id,
-                                username: e.username || 'Unknown',
-                                created_at: e.created_at,
-                                avatar_url: null
-                            });
-                        }
-                    });
-                }
-
-                users = Array.from(map.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            } catch (err) {
-                console.error('Failed to load users:', err);
-            }
+            console.error('Failed to load users:', err);
         }
         
         // Exclude the logged-in user from the results
@@ -5303,6 +5256,7 @@ class DiaryApp {
     // Get all dates with entries from database
     async getAllEntryDates() {
         // Get dates from diary entries
+        const resultEntry = await this.authManager.callDbAPI('get_dates_from_diary_entries', {}, '/api/rpc/diary');
         const { data: entryData } = await this.supabase
             .from('diary_entries')
             .select('date')
@@ -5310,20 +5264,17 @@ class DiaryApp {
             .order('date', { ascending: true });
         
         // Get dates from polls
-        const { data: pollData } = await this.supabase
-            .from('polls')
-            .select('date')
-            .order('date', { ascending: true });
+        const resultPoll = await this.authManager.callDbAPI('get_dates_from_polls', {}, '/api/rpc/polling');
         
         // Combine dates from both sources
         const allDates = [];
         
-        if (entryData && entryData.length > 0) {
-            allDates.push(...entryData.map(entry => entry.date));
+        if (resultEntry.data && resultEntry.data.length > 0) {
+            allDates.push(...resultEntry.data.map(entry => entry.date));
         }
         
-        if (pollData && pollData.length > 0) {
-            allDates.push(...pollData.map(poll => poll.date));
+        if (resultPoll.data && resultPoll.data.length > 0) {
+            allDates.push(...resultPoll.data.map(poll => poll.date));
         }
         
         // Remove duplicates and sort

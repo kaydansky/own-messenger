@@ -3,7 +3,8 @@ import { setHeaders } from '../../lib/headers.js';
 import { 
     getPolls,
     getPollVoteCounts,
-    getUserVotesForPolls
+    getUserVotesForPolls,
+    getDatesFromPolls
 } from '../../lib/polls.js';
 
 export default async function handler(req, res) {
@@ -27,6 +28,10 @@ export default async function handler(req, res) {
         }
         case 'get_user_votes_for_polls': {
             const result = await getUserVotesForPolls(supabase, pollIds);
+            return res.status(200).json(result);
+        }
+        case 'get_dates_from_polls': {
+            const result = await getDatesFromPolls(supabase);
             return res.status(200).json(result);
         }
     }

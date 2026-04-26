@@ -1,0 +1,23 @@
+import { createUserClient } from '../../lib/supabase-server.js';
+import { setHeaders } from '../../lib/headers.js';
+import { 
+    getUsers
+} from '../../lib/users.js';
+
+export default async function handler(req, res) {
+    setHeaders(req, res);
+
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+
+    const { action } = req.body;
+    const supabase = createUserClient();
+
+    switch (action) {
+        case 'get_users': {
+            const result = await getUsers(supabase);
+            return res.status(200).json(result);
+        }
+    }
+}
