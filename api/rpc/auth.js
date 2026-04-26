@@ -1,4 +1,5 @@
 import { createUserClient } from '../../lib/supabase-server.js';
+import { setHeaders } from '../../lib/headers.js';
 import { 
     getUser,
     getSession,
@@ -13,14 +14,12 @@ import {
 } from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    setHeaders(req, res);
 
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
     }
-
+    
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const supabase = createUserClient();
 

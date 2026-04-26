@@ -8,9 +8,9 @@ export class AuthManager {
         this.initAuthEventListeners();
     }
 
-    async callAuthAPI(action, params = {}) {
+    async callDbAPI(action, params = {}, path = '/api/rpc/auth') {
         const token = this.getStoredAuthToken();
-        const response = await fetch(VERCEL_URL + '/api/rpc/auth', {
+        const response = await fetch(VERCEL_URL + path, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -75,7 +75,7 @@ export class AuthManager {
             return null;
         }
 
-        const result = await this.callAuthAPI('refresh_session', { refreshToken: storedSession.refresh_token });
+        const result = await this.callDbAPI('refresh_session', { refreshToken: storedSession.refresh_token });
 
         if (result?.error || !result?.data?.session) {
             this.clearStoredAuthSession();
@@ -110,7 +110,7 @@ export class AuthManager {
 
         await this.ensureValidStoredSession();
 
-        const userResult = await this.callAuthAPI('get_user');
+        const userResult = await this.callDbAPI('get_user');
 
         if (userResult?.error) {
             console.error('Failed to load auth user:', userResult.error);
@@ -122,7 +122,7 @@ export class AuthManager {
 
         if (this.urlParams.has('code')) {
             if (app.user) {
-                app.showMainApp();
+                this.showMainApp();
                 return;
             }
 
@@ -135,16 +135,21 @@ export class AuthManager {
                 this.showSignUp();
             }
         } else if (app.user) {
-            app.showMainApp();
+            this.showMainApp();
+            if (app.selectedDate) {
+                app.renderEntries(app.selectedDate);
+            }
             // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
         } else {
             this.showSignIn();
         }
+
+        await app.init();
     }
 
     async checkRegistrationLink(code) {
         const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
-        const response = await this.callAuthAPI('check_signup_code', { code, cutoff });
+        const response = await this.callDbAPI('check_signup_code', { code, cutoff });
         
         if (response.error) throw new Error(response.error.message);
 
@@ -222,8 +227,7 @@ export class AuthManager {
     showMainApp() {
         document.getElementById('authContainer').classList.add('hidden');
         document.getElementById('mainContainer').classList.remove('hidden');
-        this.app.isAuthMode = false;
-        this.app.updateAuthUI();
+        this.updateAuthUI();
     }
 
     initAuthEventListeners() {
@@ -308,7 +312,7 @@ export class AuthManager {
     }
 
     async signIn(email, password) {
-        const result = await this.callAuthAPI('sign_in', { email, password });
+        const result = await this.callDbAPI('sign_in', { email, password });
         if (result.error) throw new Error(result.error.message);
 
         const session = result.data?.session || null;
@@ -321,7 +325,7 @@ export class AuthManager {
         this.saveAuthSession(session);
         this.app.user = user;
 
-        this.app.updateAuthUI();
+        this.updateAuthUI();
         this.showMainApp();
     }
 
@@ -334,7 +338,7 @@ export class AuthManager {
 
         const avatarColor = this.generateRandomColor();
 
-        const result = await this.callAuthAPI('sign_up', { 
+        const result = await this.callDbAPI('sign_up', { 
             email,
             password,
             username, 
@@ -352,7 +356,7 @@ export class AuthManager {
         }
 
         this.app.user = user;
-        this.app.updateAuthUI();
+        this.updateAuthUI();
         this.showMainApp();
     }
 
@@ -399,7 +403,7 @@ export class AuthManager {
     async signOut() {
         const app = this.app;
         try {
-            const result = await this.callAuthAPI('sign_out');
+            const result = await this.callDbAPI('sign_out');
             if (result.error) {
                 console.error('Logout error:', result.error);
             }
@@ -409,7 +413,7 @@ export class AuthManager {
 
         this.clearStoredAuthSession();
         app.user = null;
-        app.updateAuthUI();
+        this.updateAuthUI();
         this.showSignIn();
         document.getElementById('authContainer').classList.remove('hidden');
         document.getElementById('mainContainer').classList.add('hidden');

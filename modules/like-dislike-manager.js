@@ -1,6 +1,8 @@
+import { AuthManager } from './auth-manager.js';
 export class LikeDislikeManager {
     constructor(supabaseClient) {
         this.supabase = supabaseClient;
+        this.authManager = new AuthManager();
     }
 
     async vote(entryId, isLike) {
@@ -36,31 +38,26 @@ export class LikeDislikeManager {
 
     async getCounts(entryIds) {
         if (!entryIds || !entryIds.length) return [];
+        const result = await this.authManager.callDbAPI('get_like_dislike_counts', { entryIds }, '/api/rpc/likes');
 
-        const { data, error } = await this.supabase
-            .rpc('get_like_dislike_counts', { entry_ids: entryIds });
-
-        if (error) {
-            console.error('Error fetching counters:', error);
+        if (result.error) {
+            console.error('Error fetching counters:', result.error);
             return [];
         }
 
-        return data || [];
+        return result.data || [];
     }
 
     async getUserStatus(entryIds) {
-        const { data: { session } } = await this.supabase.auth.getSession();
         if (!session || !entryIds || !entryIds.length) return [];
+        const result = await this.authManager.callDbAPI('get_user_like_dislike_status', { entryIds }, '/api/rpc/likes');
 
-        const { data, error } = await this.supabase
-            .rpc('get_user_like_dislike_status', { entry_ids: entryIds });
-
-        if (error) {
-            console.error('Error fetching user status:', error);
+        if (result.error) {
+            console.error('Error fetching user status:', result.error);
             return [];
         }
 
-        return data || [];
+        return result.data || [];
     }
 
     async toggleVote(entryId, currentStatus, isLike) {

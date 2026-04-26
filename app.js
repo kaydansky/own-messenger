@@ -32,7 +32,6 @@ class DiaryApp {
         this._imgObserver = null;
         this.currentLanguage = this.initLanguage();
         this.user = null;
-        this.isAuthMode = true;
         this.searchQuery = '';
         this.isNotificationsEnabled = false;
         this.broadcastChannel = null; // Track the broadcast channel
@@ -288,12 +287,12 @@ class DiaryApp {
     async init() {
         this.initTheme();
         this.initEventListeners();
+        this.updateUI();
         
         // Check for navigation target from localStorage (e.g., from quote click)
         this.checkNavigationTarget();
-        
+
         this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
-        this.updateUI();
         
         if (this.user) {
             this.initPushNotifications();
@@ -347,24 +346,20 @@ class DiaryApp {
 
         try {
             // Fetch the private message from supabase
-            const { data: message, error } = await this.supabase
-                .from('private_messages')
-                .select('id, message_text, images, created_at, sender_id, contact_id')
-                .eq('id', messageId)
-                .single();
+            const result = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/notification');
 
-            if (error) {
-                console.error('Error fetching private message:', error);
+            if (result.error) {
+                console.error('Error fetching private message:', result.error);
                 return;
             }
 
-            if (!message) {
+            if (!result.message) {
                 console.warn('Private message not found');
                 return;
             }
 
             // Check that the logged user has access to the message (their ID = contact_id)
-            if (message.contact_id !== this.user.id) {
+            if (result.message.contact_id !== this.user.id) {
                 console.warn('User does not have access to this message');
                 // Optionally show an alert to the user
                 this.showToast(this.t('accessDenied') || 'You do not have access to this message');
@@ -372,7 +367,7 @@ class DiaryApp {
             }
 
             // Determine the contact user (sender)
-            const contactUserId = message.sender_id;
+            const contactUserId = result.message.sender_id;
             
             // Fetch contact username
             const { data: contactUser } = await this.supabase
@@ -1254,7 +1249,7 @@ class DiaryApp {
             }
         } finally {
             this.hideLoadingOverlay();
-            await this.broadcastManager.broadcastPublic();
+            // await this.broadcastManager.broadcastPublic();
             await this.updateContactsTabBadge();
         }
 
@@ -1308,92 +1303,26 @@ class DiaryApp {
 
     // Helper to fetch diary entries with optional filters
     async _fetchDiaryEntries({ dateRange, userId, date, limit, offset } = {}) {
-        let query = this.supabase
-            .from('diary_entries')
-            .select('*, parent_entry:parent_entry_id (id, username, created_at, text, images)')
-            .or(`fire_time.is.null,fire_time.lte.now`);
+        const result = await this.authManager.callDbAPI('get_diary_entries', { dateRange, userId, date, limit, offset }, '/api/rpc/diary');
 
-        if (dateRange) {
-            const [start, end] = dateRange;
-            query = query.gte('date', start).lte('date', end);
-        }
-        if (userId) {
-            query = query.eq('user_id', userId);
-        }
-        if (date) {
-            query = query.eq('date', date);
-        }
-
-        // Apply ordering: if userId is provided, order descending (newest first);
-        // otherwise order ascending (chronological)
-        if (userId) {
-            query = query.order('created_at', { ascending: false });
-        } else {
-            query = query.order('created_at', { ascending: true });
-        }
-
-        if (limit) {
-            query = query.limit(limit);
-        }
-        if (offset) {
-            query = query.range(offset, offset + (limit || 1) - 1);
-        }
-
-        const { data, error } = await query;
-        if (error) {
-            console.error('Error fetching diary entries:', error);
+        if (result.error) {
+            console.error('Error fetching diary entries:', result.error);
             return [];
         }
-        return data || [];
+
+        return result.data || [];
     }
 
     // Helper to fetch polls with optional filters
     async _fetchPolls({ dateRange, userId, date, limit, offset } = {}) {
-        let query = this.supabase
-            .from('polls')
-            .select(`
-                id,
-                user_id,
-                question,
-                date,
-                created_at,
-                username,
-                images,
-                poll_options (id, option_text, position)
-            `);
-
-        if (dateRange) {
-            const [start, end] = dateRange;
-            query = query.gte('date', start).lte('date', end);
-        }
-        if (userId) {
-            query = query.eq('user_id', userId);
-        }
-        if (date) {
-            query = query.eq('date', date);
-        }
-
-        // Apply ordering: if userId is provided, order descending (newest first);
-        // otherwise order ascending (chronological)
-        if (userId) {
-            query = query.order('created_at', { ascending: false });
-        } else {
-            query = query.order('created_at', { ascending: true });
-        }
-
-        if (limit) {
-            query = query.limit(limit);
-        }
-        if (offset) {
-            query = query.range(offset, offset + (limit || 1) - 1);
-        }
-
-        const { data, error } = await query;
-        if (error) {
-            console.error('Error fetching polls:', error);
+        const result = await this.authManager.callDbAPI('get_polls', { dateRange, userId, date, limit, offset }, '/api/rpc/polling');
+        
+        if (result.error) {
+            console.error('Error fetching polls:', resulterror);
             return [];
         }
-        return data || [];
+
+        return result.data || [];
     }
 
     // Process a raw diary entry into standardized format
@@ -1454,10 +1383,9 @@ class DiaryApp {
         if (!pollIds || pollIds.length === 0) return;
 
         try {
-            const { data: voteCounts } = await this.supabase
-                .rpc('get_poll_vote_counts', { poll_ids: pollIds });
+            const result = await this.authManager.callDbAPI('get_poll_vote_counts', { pollIds }, '/api/rpc/polling');
 
-            if (!voteCounts) return;
+            if (!result.voteCounts) return;
 
             // Determine which entries to update
             const entriesToUpdate = targetEntries || this.entries;
@@ -1466,7 +1394,7 @@ class DiaryApp {
 
             if (isGroupedByDate) {
                 // Update vote counts in grouped entries (by date)
-                voteCounts.forEach(voteCount => {
+                result.voteCounts.forEach(voteCount => {
                     for (const date in entriesToUpdate) {
                         const poll = entriesToUpdate[date].find(entry =>
                             entry.type === 'poll' &&
@@ -1484,7 +1412,7 @@ class DiaryApp {
                 });
             } else {
                 // Update vote counts in flat array
-                voteCounts.forEach(voteCount => {
+                result.voteCounts.forEach(voteCount => {
                     const poll = entriesToUpdate.find(entry =>
                         entry.type === 'poll' &&
                         entry.options.some(option => option.id === voteCount.option_id)
@@ -1508,13 +1436,9 @@ class DiaryApp {
         if (!this.user || !pollIds || pollIds.length === 0) return;
 
         try {
-            const { data: userVotes } = await this.supabase
-                .from('poll_votes')
-                .select('poll_id, option_id, user_id')
-                .in('poll_id', pollIds)
-                .eq('user_id', this.user.id);
+            const result = await this.authManager.callDbAPI('get_user_votes_for_polls', { pollIds }, '/api/rpc/polling');
 
-            if (!userVotes) return;
+            if (!result.userVotes) return;
 
             // Determine which entries to update
             const entriesToUpdate = targetEntries || this.entries;
@@ -1523,7 +1447,7 @@ class DiaryApp {
 
             if (isGroupedByDate) {
                 // Update user votes in grouped entries (by date)
-                userVotes.forEach(userVote => {
+                result.userVotes.forEach(userVote => {
                     for (const date in entriesToUpdate) {
                         const poll = entriesToUpdate[date].find(entry =>
                             entry.type === 'poll' && entry.id === userVote.poll_id
@@ -1537,7 +1461,7 @@ class DiaryApp {
                 });
             } else {
                 // Update user votes in flat array
-                userVotes.forEach(userVote => {
+                result.userVotes.forEach(userVote => {
                     const poll = entriesToUpdate.find(entry =>
                         entry.type === 'poll' && entry.id === userVote.poll_id
                     );
@@ -4571,14 +4495,10 @@ class DiaryApp {
         }
         const userId = this.user.id;
         try {
-            const { data, error } = await this.supabase
-                .from('private_messages')
-                .select('id, message_text, images, created_at, sender_id, contact_id, read')
-                .or(`sender_id.eq.${userId},contact_id.eq.${userId}`)
-                .order('created_at', { ascending: false });
-
-            if (error) {
-                console.error('Error fetching private messages:', error);
+            const result = await this.authManager.callDbAPI('get_private_messages_for_user_id', { userId }, '/api/rpc/private_message');
+            
+            if (result.error) {
+                console.error('Error fetching private messages:', result.error);
                 return new Map();
             }
 
@@ -4586,7 +4506,7 @@ class DiaryApp {
             const contactMap = new Map();
             const unreadCounts = new Map();
             
-            data.forEach(msg => {
+            result.data.forEach(msg => {
                 // Determine the other user's ID
                 const otherUserId = msg.sender_id === userId ? msg.contact_id : msg.sender_id;
                 if (!otherUserId) return;
@@ -4617,7 +4537,7 @@ class DiaryApp {
                 entry.unreadCount = unreadCounts.get(contactId) || 0;
             }
 
-            await this.broadcastManager.broadcastPrivate();
+            // await this.broadcastManager.broadcastPrivate();
             
             return contactMap;
         } catch (err) {

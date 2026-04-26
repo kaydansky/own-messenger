@@ -1,0 +1,33 @@
+import { createUserClient } from '../../lib/supabase-server.js';
+import { setHeaders } from '../../lib/headers.js';
+import { 
+    getPolls,
+    getPollVoteCounts,
+    getUserVotesForPolls
+} from '../../lib/polls.js';
+
+export default async function handler(req, res) {
+    setHeaders(req, res);
+
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+
+    const { dateRange, userId, date, limit, offset, pollIds } = req.body;
+    const supabase = createUserClient();
+
+    switch (action) {
+        case 'get_polls': {
+            const result = await getPolls(supabase, dateRange, userId, date, limit, offset);
+            return res.status(200).json(result);
+        }
+        case 'get_poll_vote_counts': {
+            const result = await getPollVoteCounts(supabase, pollIds);
+            return res.status(200).json(result);
+        }
+        case 'get_user_votes_for_polls': {
+            const result = await getUserVotesForPolls(supabase, pollIds);
+            return res.status(200).json(result);
+        }
+    }
+}
