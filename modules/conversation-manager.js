@@ -1410,9 +1410,10 @@ export class ConversationManager {
         avatarContainer.className = 'user-avatar-container';
 
         if (user.avatar_url) {
+            const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(user.avatar_url);
             const avatarImg = document.createElement('img');
             avatarImg.className = 'user-avatar';
-            avatarImg.src = user.avatar_url;
+            avatarImg.src = proxiedUrl;
             avatarImg.alt = user.username;
             avatarImg.loading = 'lazy';
             avatarContainer.appendChild(avatarImg);
@@ -1420,7 +1421,7 @@ export class ConversationManager {
             avatarContainer.addEventListener('click', (e) => {
                 e.stopPropagation();
                 // Open the image in modal
-                this.app.showImageModal(user.avatar_url);
+                this.app.showImageModal(proxiedUrl);
             });
         } else {
             const avatarPlaceholder = document.createElement('div');
