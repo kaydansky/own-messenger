@@ -2121,13 +2121,14 @@ class DiaryApp {
                     imgWrapper.className = 'reply-quote-image-wrapper';
                     imgWrapper.setAttribute('data-debug', `regular-parent-image-${index}`);
                     const img = document.createElement('img');
-                    img.src = imgUrl;
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
+                    img.src = proxiedUrl;
                     img.className = 'reply-quote-thumbnail';
                     img.loading = 'eager'; // Force eager loading on mobile
-                    img.setAttribute('data-debug-url', imgUrl);
+                    img.setAttribute('data-debug-url', proxiedUrl);
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(imgUrl);
+                        this.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
@@ -2613,11 +2614,12 @@ class DiaryApp {
                     const imgWrapper = document.createElement('div');
                     imgWrapper.className = 'reply-quote-image-wrapper';
                     const img = document.createElement('img');
-                    img.src = imgUrl;
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(proxiedUrl);
+                    img.src = proxiedUrl;
                     img.className = 'reply-quote-thumbnail';
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(imgUrl);
+                        this.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
@@ -4625,12 +4627,13 @@ class DiaryApp {
                     const imgWrapper = document.createElement('div');
                     imgWrapper.className = 'reply-quote-image-wrapper';
                     const img = document.createElement('img');
-                    img.src = imgUrl;
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
+                    img.src = proxiedUrl;
                     img.className = 'reply-quote-thumbnail';
                     img.loading = 'lazy';
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(imgUrl);
+                        this.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
