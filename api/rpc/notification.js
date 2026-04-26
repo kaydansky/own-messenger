@@ -1,8 +1,7 @@
 import { createUserClient } from '../../lib/supabase-server.js';
 import { setHeaders } from '../../lib/headers.js';
-import { 
-    getPrivateMessageById
-} from '../../lib/private-messages.js';
+import { getPrivateMessageById } from '../../lib/private-messages.js';
+import { initPushNotifications } from '../../lib/push-subscriptions.js';
 
 export default async function handler(req, res) {
     setHeaders(req, res);
@@ -11,12 +10,16 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { action, messageId } = req.query;
+    const { action, messageId, userId } = req.body;
     const supabase = createUserClient();
 
     switch (action) {
         case 'get_private_message_by_id': {
             const result = await getPrivateMessageById(supabase, messageId);
+            return res.status(200).json(result);
+        }
+        case 'init_push_notifications': {
+            const result = await initPushNotifications(supabase, userId);
             return res.status(200).json(result);
         }
     }

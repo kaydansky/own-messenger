@@ -589,13 +589,9 @@ class DiaryApp {
         const hasDismissed = localStorage.getItem('notificationBannerDismissed');
         if (hasDismissed) return;
         
-        const { data } = await this.supabase
-            .from('push_subscriptions')
-            .select('id')
-            .eq('user_id', this.user.id)
-            .maybeSingle();
+        const result = await this.authManager.callDbAPI('init_push_notifications', { userId: this.user.id }, '/api/rpc/notification');
         
-        if (data) return; // Already subscribed
+        if (result.data) return; // Already subscribed
         
         // Show banner for new users
         if (Notification.permission !== 'denied') {
@@ -4027,14 +4023,15 @@ class DiaryApp {
         const container = document.getElementById(`images-${entryId}`);
         if (!container) return;
         
-        for (const imageUrl of imageUrls) {
+        for (const imageUrl of imageUrls) { 
             const img = document.createElement('img');
+            const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imageUrl);
             img.className = 'image-thumbnail';
-            img.dataset.src = imageUrl;
+            img.dataset.src = proxiedUrl;
             img.loading = 'lazy';
             img.decoding = 'async';
             img.alt = this.t('image') || 'image';
-            img.onclick = () => this.showImageModal(imageUrl);
+            img.onclick = () => this.showImageModal(proxiedUrl);
 
             this.addImageDeleteHandlers(img, imageUrl, entryId);
             container.appendChild(img);
@@ -4058,8 +4055,8 @@ class DiaryApp {
             if (this._imgObserver) {
                 this._imgObserver.observe(img);
             } else {
-                // Fallback: set src immediately
-                img.src = imageUrl;
+                // Fallback: set proxied URL immediately
+                img.src = proxiedUrl;
             }
         }
     }
