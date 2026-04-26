@@ -139,7 +139,6 @@ export class AuthManager {
             if (app.selectedDate) {
                 app.renderEntries(app.selectedDate);
             }
-            // app.likeDislikeManager = new LikeDislikeManager(app.supabase);
         } else {
             this.showSignIn();
         }

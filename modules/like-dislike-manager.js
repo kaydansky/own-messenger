@@ -1,8 +1,8 @@
 import { AuthManager } from './auth-manager.js';
 export class LikeDislikeManager {
-    constructor(supabaseClient) {
+    constructor(supabaseClient, authManager) {
         this.supabase = supabaseClient;
-        this.authManager = new AuthManager();
+        this.authManager = authManager;
     }
 
     async vote(entryId, isLike) {
@@ -49,7 +49,7 @@ export class LikeDislikeManager {
     }
 
     async getUserStatus(entryIds) {
-        if (!session || !entryIds || !entryIds.length) return [];
+        if (!entryIds || !entryIds.length) return [];
         const result = await this.authManager.callDbAPI('get_user_like_dislike_status', { entryIds }, '/api/rpc/likes');
 
         if (result.error) {

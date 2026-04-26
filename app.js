@@ -292,11 +292,13 @@ class DiaryApp {
         // Check for navigation target from localStorage (e.g., from quote click)
         this.checkNavigationTarget();
 
-        this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
-        
+        // Initialize LikeDislikeManager for authenticated users
         if (this.user) {
+            this.likeDislikeManager = new LikeDislikeManager(this.supabase, this.authManager);
             this.initPushNotifications();
         }
+
+        this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
 
         this.handleNotificationClick();
         this.showEntries(this.selectedDate);
@@ -1197,7 +1199,7 @@ class DiaryApp {
         }
             
         this.showLoadingOverlay();
-        
+
         try {
             const lastDay = new Date(year, month + 1, 0).getDate();
             const startDate = `${monthKey}-01`;
@@ -5258,11 +5260,6 @@ class DiaryApp {
     async getAllEntryDates() {
         // Get dates from diary entries
         const resultEntry = await this.authManager.callDbAPI('get_dates_from_diary_entries', {}, '/api/rpc/diary');
-        const { data: entryData } = await this.supabase
-            .from('diary_entries')
-            .select('date')
-            .or(`fire_time.is.null,fire_time.lte.now`)
-            .order('date', { ascending: true });
         
         // Get dates from polls
         const resultPoll = await this.authManager.callDbAPI('get_dates_from_polls', {}, '/api/rpc/polling');
