@@ -1197,6 +1197,7 @@ class DiaryApp {
         }
             
         this.showLoadingOverlay();
+        
         try {
             const lastDay = new Date(year, month + 1, 0).getDate();
             const startDate = `${monthKey}-01`;
