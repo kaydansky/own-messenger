@@ -4495,7 +4495,7 @@ class DiaryApp {
         }
         const userId = this.user.id;
         try {
-            const result = await this.authManager.callDbAPI('get_private_messages_for_user_id', { userId }, '/api/rpc/private_message');
+            const result = await this.authManager.callDbAPI('get_private_messages_for_user_id', { userId }, '/api/rpc/private');
             
             if (result.error) {
                 console.error('Error fetching private messages:', result.error);

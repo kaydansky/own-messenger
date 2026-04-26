@@ -12,7 +12,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { entryIds } = req.body;
+    const { action, entryIds } = req.body;
     const supabase = createUserClient();
 
     switch (action) {

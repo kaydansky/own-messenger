@@ -11,7 +11,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { dateRange, userId, date, limit, offset } = req.body;
+    const { action, dateRange, userId, date, limit, offset } = req.body;
     const supabase = createUserClient();
 
     switch (action) {
