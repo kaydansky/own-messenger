@@ -1,7 +1,5 @@
-import { AuthManager } from './auth-manager.js';
 export class LikeDislikeManager {
-    constructor(supabaseClient, authManager) {
-        this.supabase = supabaseClient;
+    constructor(authManager) {
         this.authManager = authManager;
     }
 

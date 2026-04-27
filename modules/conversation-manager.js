@@ -1,6 +1,7 @@
 export class ConversationManager {
-    constructor(app) {
+    constructor(app, authManager) {
         this.app = app;
+        this.authManager = authManager;
     }
 
     async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {

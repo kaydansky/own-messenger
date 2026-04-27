@@ -14,14 +14,14 @@ class DiaryApp {
         this.supabase = null;
         this.currentDate = new Date();
         this.authManager = new AuthManager(this);
-        this.broadcastManager = new BroadcastManager(this);
+        this.broadcastManager = new BroadcastManager(this, this.authManager);
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
         this.calendarManager = new CalendarManager(this);
         this.entryManager = new EntryManager(this);
         this.pollManager = new PollManager(this);
         this.imageManager = new ImageManager(this);
-        this.conversationManager = new ConversationManager(this);
+        this.conversationManager = new ConversationManager(this, this.authManager);
         this.selectedDate = this.formatDateKey(new Date());
         this.likeDislikeManager = null;
         this.entries = {};
@@ -294,7 +294,7 @@ class DiaryApp {
 
         // Initialize LikeDislikeManager for authenticated users
         if (this.user) {
-            this.likeDislikeManager = new LikeDislikeManager(this.supabase, this.authManager);
+            this.likeDislikeManager = new LikeDislikeManager(this.authManager);
             this.initPushNotifications();
         }
 
