@@ -350,12 +350,12 @@ class DiaryApp {
             // Fetch the private message from supabase
             const result = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/notification');
 
-            if (result.error) {
+            if (result?.error) {
                 console.error('Error fetching private message:', result.error);
                 return;
             }
 
-            if (!result.message) {
+            if (!result?.message) {
                 console.warn('Private message not found');
                 return;
             }
@@ -372,13 +372,8 @@ class DiaryApp {
             const contactUserId = result.message.sender_id;
             
             // Fetch contact username
-            const { data: contactUser } = await this.supabase
-                .from('users')
-                .select('username')
-                .eq('id', contactUserId)
-                .single();
-
-            const contactUsername = contactUser?.username || 'Unknown';
+            const result = await this.authManager.callDbAPI('get_user', { userId: contactUserId}, '/api/rpc/users');
+            const contactUsername = result?.data.username || '?';
 
             // Navigate to contactsTab
             this.switchToContactsTab();
@@ -547,14 +542,8 @@ class DiaryApp {
                 });
             }
 
-            const { error } = await this.supabase
-                .from('push_subscriptions')
-                .insert({
-                    user_id: this.user.id,
-                    subscription: subscription.toJSON()
-                });
-
-            if (error) throw error;
+            const result = await this.authManager.callDbAPI('subscribe_user', { userId: this.user.id, subscription: subscription.toJSON() }, '/api/rpc/notification');
+            if (result?.error) throw error;
             
             await this.updateNotificationButtonState();
             this.showToast(this.t('notificationsEnabled'));
@@ -567,12 +556,8 @@ class DiaryApp {
     // Unsubscribe from notifications
     async unsubscribeFromNotifications() {
         try {
-            const { error } = await this.supabase
-                .from('push_subscriptions')
-                .delete()
-                .eq('user_id', this.user.id);
-
-            if (error) throw error;
+            const result = await this.authManager.callDbAPI('un_subscribe_user', { userId: this.user.id }, '/api/rpc/notification');
+            if (result?.error) throw error;
             
             await this.updateNotificationButtonState();
             this.showToast(this.t('notificationsDisabled'));
@@ -1313,7 +1298,7 @@ class DiaryApp {
         const result = await this.authManager.callDbAPI('get_polls', { dateRange, userId, date, limit, offset }, '/api/rpc/polling');
         
         if (result.error) {
-            console.error('Error fetching polls:', resulterror);
+            console.error('Error fetching polls:', result.error);
             return [];
         }
 
@@ -1516,14 +1501,11 @@ class DiaryApp {
                 needsSave = true;
             }
             
-            const { data } = await this.supabase
-                .from('diary_entries')
-                .upsert(payload)
-                .select();
-            
+            const result = await this.authManager.callDbAPI('save_entries', { payload }, '/api/rpc/diary');
+
             // Update the entry ID if it was a new entry
-            if (data && data[0] && (!entry.id || !entry.id.includes('-'))) {
-                entry.id = data[0].id;
+            if (result.data && result.data[0] && (!entry.id || !entry.id.includes('-'))) {
+                entry.id = result.data[0].id;
             }
             
             // Update originalText and originalImages after successful save
@@ -1554,22 +1536,24 @@ class DiaryApp {
         const q = query.trim();
 
         // Run both queries in parallel
-        const [entriesResult, pollsResult] = await Promise.all([
-            this.supabase
-                .from('diary_entries')
-                .select('*')
-                .ilike('text', `%${q}%`)
-                .limit(10),
-            this.supabase
-                .from('polls')
-                .select('*')
-                .ilike('question', `%${q}%`)
-                .limit(10)
-        ]);
+        // const [entriesResult, pollsResult] = await Promise.all([
+        //     this.supabase
+        //         .from('diary_entries')
+        //         .select('*')
+        //         .ilike('text', `%${q}%`)
+        //         .limit(10),
+        //     this.supabase
+        //         .from('polls')
+        //         .select('*')
+        //         .ilike('question', `%${q}%`)
+        //         .limit(10)
+        // ]);
+
+        const result = await this.authManager.callDbAPI('search_entries_polls', { query: q }, '/api/rpc/diary');
 
         // Combine results from both queries
-        const diaryEntries = entriesResult.data || [];
-        const polls = pollsResult.data || [];
+        const diaryEntries = result.entriesResult.data || [];
+        const polls = result.pollsResult.data || [];
         const data = [...diaryEntries, ...polls];
 
         if (data.length === 0) {

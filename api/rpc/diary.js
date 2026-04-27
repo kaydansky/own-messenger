@@ -2,7 +2,9 @@ import { createUserClient } from '../../lib/supabase-server.js';
 import { setHeaders } from '../../lib/headers.js';
 import { 
     getDiaryEntries,
-    getDatesFromDiaryEntries
+    getDatesFromDiaryEntries,
+    saveEntries,
+    searchEntriesPolls
 } from '../../lib/diary-entries.js';
 
 export default async function handler(req, res) {
@@ -12,7 +14,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { action, dateRange, userId, date, limit, offset } = req.body;
+    const { action, dateRange, userId, date, limit, offset, payload, query } = req.body;
     const supabase = createUserClient();
 
     switch (action) {
@@ -22,6 +24,14 @@ export default async function handler(req, res) {
         }
         case 'get_dates_from_diary_entries': {
             const result = await getDatesFromDiaryEntries(supabase);
+            return res.status(200).json(result);
+        }
+        case 'save_entries': {
+            const result = await saveEntries(supabase, payload);
+            return res.status(200).json(result);
+        }
+        case 'search_entries_polls': {
+            const result = await searchEntriesPolls(supabase, query);
             return res.status(200).json(result);
         }
     }

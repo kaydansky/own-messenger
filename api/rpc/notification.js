@@ -1,7 +1,7 @@
 import { createUserClient } from '../../lib/supabase-server.js';
 import { setHeaders } from '../../lib/headers.js';
 import { getPrivateMessageById } from '../../lib/private-messages.js';
-import { initPushNotifications } from '../../lib/push-subscriptions.js';
+import { initPushNotifications, subscribeUser, unSubscribeUser } from '../../lib/push-subscriptions.js';
 
 export default async function handler(req, res) {
     setHeaders(req, res);
@@ -10,7 +10,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { action, messageId, userId } = req.body;
+    const { action, messageId, userId, subscription } = req.body || {};
     const supabase = createUserClient();
 
     switch (action) {
@@ -20,6 +20,14 @@ export default async function handler(req, res) {
         }
         case 'init_push_notifications': {
             const result = await initPushNotifications(supabase, userId);
+            return res.status(200).json(result);
+        }
+        case 'subscribe_user': {
+            const result = await subscribeUser(supabase, subscription, userId);
+            return res.status(200).json(result);
+        }
+        case 'un_subscribe_user': {
+            const result = await unSubscribeUser(supabase, userId);
             return res.status(200).json(result);
         }
     }
