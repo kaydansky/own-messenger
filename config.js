@@ -7,9 +7,9 @@ const AUTH_TOKEN_KEY = 'sb-gduihiagukipudtpiiip-auth-token';
 const VAPID_PUBLIC_KEY = 'BCLXLvNmnL-Zs6JsqSm5D0nDU_ZZH4BfKXEne06bPrDNfbXEUdMdZ-pXWDM2GQvPj6s32Da7szWWDehbM88AOOk';
 
 // App URL
-const APP_URL = 'https://chat.snt-tishinka.ru';
+const APP_URL = 'https://snt-tishinka.vercel.app';
 
-const VERCEL_URL = 'https://private-diary-cloud.vercel.app';
+const VERCEL_URL = 'https://snt-tishinka.vercel.app';
 
 // Poll lifetime in seconds (e.g., 7 days)
 const POLL_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
