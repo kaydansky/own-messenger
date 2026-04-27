@@ -5,6 +5,7 @@ export class BroadcastManager {
         this.privateBroadcastChannel = null;
         this.app = app;
         this.authManager = authManager;
+        this.unreadBadgeCount = null; // Cache for unread count, null means needs refresh
 
         if (window.supabase?.createClient) {
             this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -16,11 +17,42 @@ export class BroadcastManager {
         }
     }
 
+    // Update badge count directly without fetching from database
+    _updateBadgeCount(delta) {
+        const badge = document.getElementById('contactsTabBadge');
+        if (!badge) return;
+
+        // If we don't have a cached count, fetch it once
+        if (this.unreadBadgeCount === null) {
+            this.app.updateContactsTabBadge();
+            return;
+        }
+
+        this.unreadBadgeCount = Math.max(0, this.unreadBadgeCount + delta);
+
+        if (this.unreadBadgeCount > 0) {
+            badge.textContent = this.unreadBadgeCount > 9 ? '9+' : this.unreadBadgeCount.toString();
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    // Sync badge count with database (call periodically or when cache is stale)
+    async syncBadgeCount() {
+        if (this.app.updateContactsTabBadge) {
+            await this.app.updateContactsTabBadge();
+            // Note: updateContactsTabBadge updates the DOM directly, we don't update cache here
+            // to avoid double-counting. Cache will be refreshed on next delta update.
+            this.unreadBadgeCount = null; // Reset cache to force refresh on next delta
+        }
+    }
+
     async broadcastPublicAPI() {
         const app = this.app;
         if (!app.user || app.user.is_anonymous === true) return;
         if (this.broadcastChannel?.type === 'public-polling') return;
-
+        
         const pollIntervalMs = 5000;
         let isSyncing = false;
 
@@ -314,8 +346,10 @@ export class BroadcastManager {
             if (contactsRefreshTimer) {
                 clearTimeout(contactsRefreshTimer);
             }
-            contactsRefreshTimer = setTimeout(() => {
-                app.conversationManager.loadContactsList(true);
+            contactsRefreshTimer = setTimeout(async () => {
+                await app.conversationManager.loadContactsList(true);
+                // Sync badge count with database after contacts refresh to correct any drift
+                await this.syncBadgeCount();
                 contactsRefreshTimer = null;
             }, 300);
         };
@@ -399,6 +433,14 @@ export class BroadcastManager {
                     }
                 }
 
+                // Update badge count efficiently: increment only if message is unread and for current user
+                // Message is for current user when they are the recipient (contact_id === userId)
+                const isIncomingMessage = data.contact_id === userId;
+                const isUnread = data.read === false;
+                if (isIncomingMessage && isUnread) {
+                    this._updateBadgeCount(1);
+                }
+
                 scheduleContactsRefresh();
             })
             .on('postgres_changes', {
@@ -436,6 +478,13 @@ export class BroadcastManager {
                     }
                 }
 
+                // Update badge count efficiently: decrement only if deleted message was unread and for current user
+                const isIncomingMessage = data.contact_id === userId;
+                const wasUnread = data.read === false;
+                if (isIncomingMessage && wasUnread) {
+                    this._updateBadgeCount(-1);
+                }
+
                 scheduleContactsRefresh();
             })
             .on('postgres_changes', {
@@ -444,6 +493,7 @@ export class BroadcastManager {
                 table: 'private_messages'
             }, async (payload) => {
                 const data = payload.new;
+                const oldData = payload.old;
                 if (data.sender_id !== userId && data.contact_id !== userId) {
                     return;
                 }
@@ -472,6 +522,22 @@ export class BroadcastManager {
                                 console.error('[Broadcast] Error re-rendering conversation after update:', error);
                             }
                         }
+                    }
+                }
+
+                // Update badge count efficiently: adjust based on read status change
+                // Only incoming messages (contact_id === userId) affect the badge
+                const isIncomingMessage = data.contact_id === userId;
+                if (isIncomingMessage && oldData && oldData.read !== undefined) {
+                    const wasUnread = oldData.read === false;
+                    const isUnread = data.read === false;
+                    
+                    if (wasUnread && !isUnread) {
+                        // Marked as read: decrement
+                        this._updateBadgeCount(-1);
+                    } else if (!wasUnread && isUnread) {
+                        // Marked as unread: increment
+                        this._updateBadgeCount(1);
                     }
                 }
 
@@ -547,6 +613,9 @@ export class BroadcastManager {
             this.privateBroadcastChannel.intervalId = null;
             console.log('[Broadcast] Stopped private messages polling');
         }
+        
+        // Reset badge cache to force refresh on next initialization
+        this.unreadBadgeCount = null;
     }
 
     // Restart public entries polling (if user is authenticated)

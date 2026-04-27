@@ -1227,8 +1227,6 @@ class DiaryApp {
             }
         } finally {
             this.hideLoadingOverlay();
-            // await this.broadcastManager.broadcastPublic();
-            await this.updateContactsTabBadge();
         }
 
         // After loading, return the last date in the month that has a diary entry.
@@ -4508,8 +4506,6 @@ class DiaryApp {
     // Load contacts list (for contacts section)
     async loadContactsList(forceReload = false) {
         const result = await this.conversationManager.loadContactsList(forceReload);
-        // Update tab badge after loading contacts
-        this.updateContactsTabBadge();
         return result;
     }
 
