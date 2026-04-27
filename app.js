@@ -11,7 +11,6 @@ import { ConversationManager } from './modules/conversation-manager.js';
 
 class DiaryApp {
     constructor() {
-        this.supabase = null;
         this.currentDate = new Date();
         this.authManager = new AuthManager(this);
         this.broadcastManager = new BroadcastManager(this, this.authManager);
@@ -34,7 +33,6 @@ class DiaryApp {
         this.user = null;
         this.searchQuery = '';
         this.isNotificationsEnabled = false;
-        this.broadcastChannel = null; // Track the broadcast channel
         this.parentEntry = null; // To hold parent entry data when replying
         this.conversationQuoteDisplay = null; // Quote display for conversation replies
         this.currentEntryIsPrivate = false; // Whether the current entry action is for a private message
@@ -348,20 +346,20 @@ class DiaryApp {
 
         try {
             // Fetch the private message from supabase
-            const result = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/notification');
+            const resultMessages = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/notification');
 
-            if (result?.error) {
-                console.error('Error fetching private message:', result.error);
+            if (resultMessages?.error) {
+                console.error('Error fetching private message:', resultMessages.error);
                 return;
             }
 
-            if (!result?.message) {
+            if (!resultMessages?.message) {
                 console.warn('Private message not found');
                 return;
             }
 
             // Check that the logged user has access to the message (their ID = contact_id)
-            if (result.message.contact_id !== this.user.id) {
+            if (resultMessages.message.contact_id !== this.user.id) {
                 console.warn('User does not have access to this message');
                 // Optionally show an alert to the user
                 this.showToast(this.t('accessDenied') || 'You do not have access to this message');
@@ -372,8 +370,8 @@ class DiaryApp {
             const contactUserId = result.message.sender_id;
             
             // Fetch contact username
-            const result = await this.authManager.callDbAPI('get_user', { userId: contactUserId}, '/api/rpc/users');
-            const contactUsername = result?.data.username || '?';
+            const resultUser = await this.authManager.callDbAPI('get_user', { userId: contactUserId}, '/api/rpc/users');
+            const contactUsername = resultUser?.data.username || '?';
 
             // Navigate to contactsTab
             this.switchToContactsTab();
@@ -1416,7 +1414,7 @@ class DiaryApp {
         if (!this.user || !pollIds || pollIds.length === 0) return;
 
         try {
-            const result = await this.authManager.callDbAPI('get_user_votes_for_polls', { pollIds }, '/api/rpc/polling');
+            const result = await this.authManager.callDbAPI('get_user_votes_for_polls', { pollIds: pollIds, userId: this.user.id }, '/api/rpc/polling');
 
             if (!result.userVotes) return;
 
@@ -5004,6 +5002,11 @@ class DiaryApp {
                     'Content-Type': 'application/json'
                 }
             });
+            
+            // Stop all broadcast polling before signing out
+            if (this.broadcastManager && this.broadcastManager.stopBroadcasting) {
+                this.broadcastManager.stopBroadcasting();
+            }
             
             await this.supabase.auth.signOut();
             this.showToast(this.t('accountDeleted'));

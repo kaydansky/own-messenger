@@ -1,13 +1,25 @@
 export class BroadcastManager {
     constructor(app, authManager) {
+        this.supabase = null;
+        this.broadcastChannel = null;
+        this.privateBroadcastChannel = null;
         this.app = app;
         this.authManager = authManager;
+
+        if (window.supabase?.createClient) {
+            this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+
+        if (!this.supabase) {
+            console.error('Supabase failed to initialize on client');
+            return;
+        }
     }
 
-    async broadcastPublic() {
+    async broadcastPublicAPI() {
         const app = this.app;
         if (!app.user || app.user.is_anonymous === true) return;
-        if (app.broadcastChannel?.type === 'public-polling') return;
+        if (this.broadcastChannel?.type === 'public-polling') return;
 
         const pollIntervalMs = 5000;
         let isSyncing = false;
@@ -43,11 +55,11 @@ export class BroadcastManager {
                         .sort()
                 );
 
-                if (app.broadcastChannel?.lastSignature !== nextSignature) {
+                if (this.broadcastChannel?.lastSignature !== nextSignature) {
                     if (!app.entries) app.entries = {};
                     app.entries[app.selectedDate] = nextEntries;
                     app.showEntries(app.selectedDate);
-                    app.broadcastChannel.lastSignature = nextSignature;
+                    this.broadcastChannel.lastSignature = nextSignature;
                 }
             } catch (error) {
                 console.error('[Broadcast] Error syncing public entries:', error);
@@ -56,7 +68,7 @@ export class BroadcastManager {
             }
         };
 
-        app.broadcastChannel = {
+        this.broadcastChannel = {
             type: 'public-polling',
             intervalId: null,
             pollIntervalMs,
@@ -70,17 +82,17 @@ export class BroadcastManager {
             syncPublicEntries();
         }, pollIntervalMs);
 
-        app.broadcastChannel.intervalId = intervalId;
+        this.broadcastChannel.intervalId = intervalId;
 
         console.log('[Broadcast] Started public entries polling via /api/rpc/broadcast');
     }
 
-    async broadcastPrivate() {
+    async broadcastPrivateAPI() {
         const app = this.app;
         if (!app.user || app.user.is_anonymous === true) {
             return;
         }
-        if (app.privateBroadcastChannel?.type === 'private-polling') {
+        if (this.privateBroadcastChannel?.type === 'private-polling') {
             return;
         }
 
@@ -168,7 +180,7 @@ export class BroadcastManager {
                             .sort()
                     );
 
-                    if (app.privateBroadcastChannel?.lastSignature !== nextSignature) {
+                    if (this.privateBroadcastChannel?.lastSignature !== nextSignature) {
                         app.conversationMessages = processed;
                         const conversationContainer = document.getElementById('conversationMessages');
                         if (conversationContainer) {
@@ -176,7 +188,7 @@ export class BroadcastManager {
                             await app.renderConversationMessages(app.conversationMessages, conversationContainer);
                             conversationContainer.scrollTop = conversationContainer.scrollHeight;
                         }
-                        app.privateBroadcastChannel.lastSignature = nextSignature;
+                        this.privateBroadcastChannel.lastSignature = nextSignature;
                     }
                 }
 
@@ -192,7 +204,7 @@ export class BroadcastManager {
             }
         };
 
-        app.privateBroadcastChannel = {
+        this.privateBroadcastChannel = {
             type: 'private-polling',
             intervalId: null,
             pollIntervalMs,
@@ -210,10 +222,287 @@ export class BroadcastManager {
             syncPrivateMessages();
         }, pollIntervalMs);
 
-        app.privateBroadcastChannel.intervalId = intervalId;
+        this.privateBroadcastChannel.intervalId = intervalId;
 
         console.log('[Broadcast] Started private messages polling via /api/rpc/broadcast');
     }
+
+    async broadcastPublic() {
+        const app = this.app;
+        if (!app.user || app.user.is_anonymous === true) return;
+        if (this.broadcastChannel) return;
+
+        this.broadcastChannel = this.supabase.channel('diary:entries', { config: { private: true } })
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'diary_entries'
+            }, (payload) => {
+                const data = payload.new;
+                if (app.user.id === data.user_id) return;
+                if (data.fire_time && new Date(data.fire_time) > new Date()) return;
+
+                const newEntry = {
+                    id: data.id,
+                    user_id: data.user_id,
+                    username: data.username,
+                    text: data.text,
+                    images: data.images || [],
+                    type: 'entry',
+                    createdAt: data.created_at,
+                    updatedAt: data.updated_at,
+                    isEdited: data.is_edited || false,
+                    editDate: data.edit_date || null
+                };
+
+                if (!app.entries[data.date]) {
+                    app.entries[data.date] = [];
+                }
+                app.entries[data.date].push(newEntry);
+                app.showEntries(app.selectedDate);
+            })
+            .on('postgres_changes', {
+                event: 'DELETE',
+                schema: 'public',
+                table: 'diary_entries'
+            }, (payload) => {
+                const data = payload.old;
+                const deletedId = data.id;
+                
+                if (!app.entries || !app.selectedDate || !app.entries[app.selectedDate]) {
+                    console.warn('Cannot delete entry: entries or selectedDate missing', { entries: app.entries, selectedDate: app.selectedDate });
+                    return;
+                }
+                app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== deletedId);
+                app.showEntries(app.selectedDate);
+            })
+            .subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                    console.log('Subscribed to diary realtime channel');
+                } else {
+                    console.log('Channel status:', status);
+                }
+            });
+    }
+
+    async broadcastPrivate() {
+        const app = this.app;
+        if (!app.user || app.user.is_anonymous === true) {
+            return;
+        }
+        if (this.privateBroadcastChannel) {
+            return;
+        }
+
+        const userId = app.user.id;
+        const usernameCache = new Map();
+        let userCacheInitialized = false;
+        let contactsRefreshTimer = null;
+
+        const getCurrentUsername = () => app.user?.user_metadata?.username || app.user?.email || 'Unknown';
+
+        const ensureUsernameCache = async () => {
+            if (userCacheInitialized) return;
+            const users = await app.fetchUsers();
+            users.forEach((u) => usernameCache.set(u.id, u.username));
+            usernameCache.set(userId, getCurrentUsername());
+            userCacheInitialized = true;
+        };
+
+        const scheduleContactsRefresh = () => {
+            if (!app.conversationManager?.loadContactsList) return;
+            if (contactsRefreshTimer) {
+                clearTimeout(contactsRefreshTimer);
+            }
+            contactsRefreshTimer = setTimeout(() => {
+                app.conversationManager.loadContactsList(true);
+                contactsRefreshTimer = null;
+            }, 300);
+        };
+
+        const channel = this.supabase.channel('private:messages', { config: { private: true } });
+        
+        this.privateBroadcastChannel = channel
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'private_messages'
+            }, async (payload) => {
+                const data = payload.new;
+                if (data.sender_id !== userId && data.contact_id !== userId) {
+                    return;
+                }
+
+                await ensureUsernameCache();
+                const senderUsername = usernameCache.get(data.sender_id) || null;
+                const forwarded_from_username = data.forwarded_from
+                    ? (usernameCache.get(data.forwarded_from) || null)
+                    : null;
+
+                const otherUserId = data.sender_id === userId ? data.contact_id : data.sender_id;
+
+                let parent_entry = null;
+                if (data.parent_entry_id) {
+                    const parentMsg = app.conversationMessages?.find(msg => msg.id === data.parent_entry_id);
+                    if (parentMsg) {
+                        parent_entry = {
+                            id: parentMsg.id,
+                            username: parentMsg.username || null,
+                            text: app.truncateQuote(parentMsg.text) || null,
+                            images: parentMsg.images || [],
+                            createdAt: parentMsg.createdAt || parentMsg.created_at || null
+                        };
+                    }
+                }
+
+                const date = new Date(data.created_at).toISOString().split('T')[0];
+                const rawMessage = {
+                    id: data.id,
+                    user_id: data.sender_id,
+                    username: senderUsername,
+                    text: data.message_text,
+                    images: data.images || [],
+                    created_at: data.created_at,
+                    updated_at: data.edit_timestamp || data.created_at,
+                    is_edited: data.edited || false,
+                    edit_date: data.edit_timestamp || null,
+                    read: data.read || false,
+                    read_timestamp: data.read_timestamp || null,
+                    type: 'private_message',
+                    date,
+                    contact_id: data.contact_id,
+                    parent_entry,
+                    forwarded_from_id: data.forwarded_from || null,
+                    forwarded_from_username
+                };
+
+                const newMessage = app._processDiaryEntry(rawMessage, null);
+
+                if (app.currentViewingUserId === otherUserId) {
+                    if (!Array.isArray(app.conversationMessages)) {
+                        app.conversationMessages = [];
+                    }
+
+                    if (!app.conversationMessages.find(msg => msg.id === newMessage.id)) {
+                        app.conversationMessages.push(newMessage);
+                        app.conversationMessages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+
+                        const conversationContainer = document.getElementById('conversationMessages');
+                        if (conversationContainer) {
+                            try {
+                                await app.renderConversationMessages([newMessage], conversationContainer);
+                                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+                            } catch (error) {
+                                console.error('[Broadcast] Error rendering message:', error);
+                            }
+                        }
+                    }
+                }
+
+                scheduleContactsRefresh();
+            })
+            .on('postgres_changes', {
+                event: 'DELETE',
+                schema: 'public',
+                table: 'private_messages'
+            }, async (payload) => {
+                const data = payload.old;
+
+                let userInvolved = false;
+                if (data.sender_id !== undefined || data.contact_id !== undefined) {
+                    userInvolved = data.sender_id === userId || data.contact_id === userId;
+                } else {
+                    userInvolved = true;
+                }
+                if (!userInvolved) {
+                    return;
+                }
+
+                const deletedId = data.id;
+                if (Array.isArray(app.conversationMessages)) {
+                    const index = app.conversationMessages.findIndex(msg => msg.id === deletedId);
+
+                    if (index !== -1) {
+                        app.conversationMessages.splice(index, 1);
+
+                        const conversationContainer = document.getElementById('conversationMessages');
+                        if (conversationContainer) {
+                            try {
+                                await app.renderConversationMessages(app.conversationMessages, conversationContainer, false, true);
+                            } catch (error) {
+                                console.error('[Broadcast] Error re-rendering conversation:', error);
+                            }
+                        }
+                    }
+                }
+
+                scheduleContactsRefresh();
+            })
+            .on('postgres_changes', {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'private_messages'
+            }, async (payload) => {
+                const data = payload.new;
+                if (data.sender_id !== userId && data.contact_id !== userId) {
+                    return;
+                }
+
+                const updatedId = data.id;
+                if (Array.isArray(app.conversationMessages)) {
+                    const index = app.conversationMessages.findIndex(msg => msg.id === updatedId);
+                    if (index !== -1) {
+                        const existing = app.conversationMessages[index];
+                        app.conversationMessages[index] = {
+                            ...existing,
+                            text: data.message_text ?? existing.text,
+                            images: data.images ?? existing.images,
+                            isEdited: data.edited ?? existing.isEdited,
+                            editDate: data.edit_timestamp ?? existing.editDate,
+                            read: data.read ?? existing.read,
+                            readTimestamp: data.read_timestamp ?? existing.readTimestamp,
+                            updatedAt: data.edit_timestamp || data.created_at || existing.updatedAt
+                        };
+
+                        const conversationContainer = document.getElementById('conversationMessages');
+                        if (conversationContainer) {
+                            try {
+                                await app.renderConversationMessages(app.conversationMessages, conversationContainer, false, true);
+                            } catch (error) {
+                                console.error('[Broadcast] Error re-rendering conversation after update:', error);
+                            }
+                        }
+                    }
+                }
+
+                scheduleContactsRefresh();
+            })
+            .on('broadcast', { event: 'typing' }, (payload) => {
+                const { userId: typingUserId, contactId, isTyping, username } = payload.payload;
+                if (contactId !== userId) return;
+
+                if (app.currentViewingUserId === typingUserId) {
+                    app.showTypingIndicator(typingUserId, username, isTyping);
+                }
+            })
+            .on('error', (error) => {
+                console.error('[Broadcast] Private messages channel error:', error);
+            })
+            .on('close', () => {
+                console.log('[Broadcast] Private messages channel closed');
+            })
+            .subscribe((status, err) => {
+                if (err) {
+                    console.error('[Broadcast] Private messages channel subscription error:', err);
+                }
+                if (status === 'SUBSCRIBED') {
+                    console.log('[Broadcast] Subscribed to private messages realtime channel');
+                } else {
+                    console.log('[Broadcast] Private messages channel status:', status);
+                }
+            });
+    }
+
 
     // Send typing indicator to a contact
     async sendTypingIndicator(contactId, isTyping) {
@@ -221,14 +510,14 @@ export class BroadcastManager {
         if (!app.user || app.user.is_anonymous === true) return;
         
         // Ensure broadcast channel is initialized
-        if (!app.privateBroadcastChannel) {
+        if (!this.privateBroadcastChannel) {
             await this.broadcastPrivate();
             // If still not available after initialization, exit
-            if (!app.privateBroadcastChannel) return;
+            if (!this.privateBroadcastChannel) return;
         }
 
         try {
-            await app.privateBroadcastChannel.send({
+            await this.privateBroadcastChannel.send({
                 type: 'broadcast',
                 event: 'typing',
                 payload: {
@@ -241,5 +530,60 @@ export class BroadcastManager {
         } catch (error) {
             console.error('Failed to send typing indicator:', error);
         }
+    }
+
+    // Stop all broadcast polling intervals
+    stopBroadcasting() {
+        const app = this.app;
+        
+        if (this.broadcastChannel?.intervalId) {
+            clearInterval(this.broadcastChannel.intervalId);
+            this.broadcastChannel.intervalId = null;
+            console.log('[Broadcast] Stopped public entries polling');
+        }
+        
+        if (this.privateBroadcastChannel?.intervalId) {
+            clearInterval(this.privateBroadcastChannel.intervalId);
+            this.privateBroadcastChannel.intervalId = null;
+            console.log('[Broadcast] Stopped private messages polling');
+        }
+    }
+
+    // Restart public entries polling (if user is authenticated)
+    restartPublicBroadcasting() {
+        const app = this.app;
+        if (!app.user || app.user.is_anonymous === true) return;
+        
+        if (this.broadcastChannel?.type === 'public-polling') {
+            this.broadcastChannel.lastSignature = null;
+            if (this.broadcastChannel.intervalId) {
+                clearInterval(this.broadcastChannel.intervalId);
+            }
+            app.broadcastPublic();
+        } else {
+            app.broadcastPublic();
+        }
+    }
+
+    // Restart private messages polling (if user is authenticated)
+    restartPrivateBroadcasting() {
+        const app = this.app;
+        if (!app.user || app.user.is_anonymous === true) return;
+        
+        if (this.privateBroadcastChannel?.type === 'private-polling') {
+            this.privateBroadcastChannel.lastSignature = null;
+            if (this.privateBroadcastChannel.intervalId) {
+                clearInterval(this.privateBroadcastChannel.intervalId);
+            }
+            app.broadcastPrivate();
+        } else {
+            app.broadcastPrivate();
+        }
+    }
+
+    // Restart all broadcast polling
+    restartBroadcasting() {
+        this.restartPublicBroadcasting();
+        this.restartPrivateBroadcasting();
     }
 }    

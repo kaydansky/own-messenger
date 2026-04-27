@@ -357,6 +357,11 @@ export class AuthManager {
         this.app.user = user;
         this.updateAuthUI();
         this.showMainApp();
+        
+        // Restart broadcast polling after successful sign-up
+        if (this.app.broadcastManager && this.app.broadcastManager.restartBroadcasting) {
+            this.app.broadcastManager.restartBroadcasting();
+        }
     }
 
 
@@ -410,6 +415,11 @@ export class AuthManager {
             console.error('Logout error:', error);
         }
 
+        // Stop all broadcast polling before clearing auth state
+        if (app.broadcastManager && app.broadcastManager.stopBroadcasting) {
+            app.broadcastManager.stopBroadcasting();
+        }
+
         this.clearStoredAuthSession();
         app.user = null;
         this.updateAuthUI();
@@ -418,6 +428,29 @@ export class AuthManager {
         document.getElementById('mainContainer').classList.add('hidden');
         app.hideHeaderMenu();
         app.showToast(app.t('loggedOut'));
+    }
+
+    async signIn(email, password) {
+        const result = await this.callDbAPI('sign_in', { email, password });
+        if (result.error) throw new Error(result.error.message);
+
+        const session = result.data?.session || null;
+        const user = result.data?.user || session?.user || null;
+
+        if (!session?.access_token) {
+            throw new Error('Sign-in did not return an access token.');
+        }
+
+        this.saveAuthSession(session);
+        this.app.user = user;
+
+        this.updateAuthUI();
+        this.showMainApp();
+        
+        // Restart broadcast polling after successful sign-in
+        if (this.app.broadcastManager && this.app.broadcastManager.restartBroadcasting) {
+            this.app.broadcastManager.restartBroadcasting();
+        }
     }
 
 

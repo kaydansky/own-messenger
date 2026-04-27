@@ -27,7 +27,7 @@ export default async function handler(req, res) {
             return res.status(200).json(result);
         }
         case 'get_user_votes_for_polls': {
-            const result = await getUserVotesForPolls(supabase, pollIds);
+            const result = await getUserVotesForPolls(supabase, pollIds, userId);
             return res.status(200).json(result);
         }
         case 'get_dates_from_polls': {
