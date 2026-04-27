@@ -203,9 +203,10 @@ class DiaryApp {
             localStorage.setItem('selectedTab', tabId);
             // Load data for specific tabs
             if (tabId === 'contactsTab') {
-                this.loadContactsList();
+                this.loadContactsList(true);
             } else if (tabId === 'chatTab') {
-                this.goBackFromConversation();
+                // Update service worker that conversation is no longer being viewed
+                this.updateServiceWorkerConversationState(false, null);
             }
         };
 
@@ -969,7 +970,7 @@ class DiaryApp {
             conversationBackBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 // Removed stopPropagation to avoid conflicts with other handlers
-                this.goBackFromConversation();
+                this._handleConversationBack();
             });
         }
         
@@ -5763,9 +5764,6 @@ class DiaryApp {
         this.isLoadingMoreMessages = false;
         this.conversationHasMoreMessages = true;
         
-        // Update service worker that conversation is no longer being viewed
-        this.updateServiceWorkerConversationState(false, null);
-        
         // Clear any pending reply quote
         this.hideConversationQuote();
         
@@ -5777,10 +5775,6 @@ class DiaryApp {
         
         // Refresh the contacts list to update last message preview
         this.loadContactsList(true).catch(err => console.error('Failed to refresh contacts list:', err));
-    }
-
-    goBackFromConversation() {
-        this._handleConversationBack();
     }
 
     truncateMessage(text, maxLength = 50) {
