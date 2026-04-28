@@ -286,7 +286,6 @@ class DiaryApp {
     async init() {
         this.initTheme();
         this.initEventListeners();
-        this.updateUI();
         
         // Check for navigation target from localStorage (e.g., from quote click)
         this.checkNavigationTarget();
@@ -298,7 +297,7 @@ class DiaryApp {
         }
 
         this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
-
+        this.updateUI();
         this.handleNotificationClick();
         this.showEntries(this.selectedDate);
         
