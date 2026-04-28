@@ -541,7 +541,7 @@ class DiaryApp {
             }
 
             const result = await this.authManager.callDbAPI('subscribe_user', { userId: this.user.id, subscription: subscription.toJSON() }, '/api/rpc/notification');
-            if (result?.error) throw error;
+            if (result?.error) throw result.error;
             
             await this.updateNotificationButtonState();
             this.showToast(this.t('notificationsEnabled'));
