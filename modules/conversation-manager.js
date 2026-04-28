@@ -662,7 +662,7 @@ export class ConversationManager {
                 const clonedBtn = freshImageBtn.cloneNode(true);
                 freshImageBtn.parentNode.replaceChild(clonedBtn, freshImageBtn);
                 freshImageBtn = clonedBtn; // update reference to the new button
-                const imageClickListener = () => app.handlePrivateMessageImageUpload(contactUserId);
+                const imageClickListener = () => this.app.imageManager.handlePrivateMessageImageUpload(contactUserId);
                 freshImageBtn.addEventListener('click', imageClickListener);
                 freshImageBtn._imageClickListener = imageClickListener;
             }
