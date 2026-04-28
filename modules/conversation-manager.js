@@ -1,7 +1,6 @@
 export class ConversationManager {
-    constructor(app, authManager) {
+    constructor(app) {
         this.app = app;
-        this.authManager = authManager;
     }
 
     async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {
@@ -10,7 +9,7 @@ export class ConversationManager {
         const userId = app.user.id;
 
         try {
-            const result = await this.authManager.callDbAPI('get_private_conversation', { userId, contactId: contactUserId, limit, beforeDate }, '/api/rpc/private');
+            const result = await this.app.authManager.callDbAPI('get_private_conversation', { userId, contactId: contactUserId, limit, beforeDate }, '/api/rpc/private');
 
             if (result?.error) {
                 console.error('Error fetching private conversation:', result.error);
@@ -563,7 +562,7 @@ export class ConversationManager {
 
         if (originalEntry.parent_entry_id) payload.parent_entry_id = originalEntry.parent_entry_id;
 
-        const result = await this.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
+        const result = await this.app.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
 
         if (result?.error) throw result.error;
 
@@ -1176,7 +1175,7 @@ export class ConversationManager {
 
         // Mark messages as read in Supabase
         if (idsToMarkRead.length > 0) {
-            this.authManager.callDbAPI('mark_messages_as_read', { idsToMarkRead, date: new Date().toISOString() }, '/api/rpc/private');
+            this.app.authManager.callDbAPI('mark_messages_as_read', { idsToMarkRead, date: new Date().toISOString() }, '/api/rpc/private');
         }
 
         if (prepend && container.firstChild) {
@@ -1232,7 +1231,7 @@ export class ConversationManager {
                     edited: true,
                     edit_timestamp: new Date().toISOString()
                 };
-                const resultUpdate = await this.authManager.callDbAPI('update_private_message', { payload: updatePayload, messageId: app.editingEntryId }, '/api/rpc/private');
+                const resultUpdate = await this.app.authManager.callDbAPI('update_private_message', { payload: updatePayload, messageId: app.editingEntryId }, '/api/rpc/private');
 
                 if (resultUpdate?.error) throw resultUpdate.error;
                 data = resultUpdate.data;
@@ -1253,7 +1252,7 @@ export class ConversationManager {
                 // }
             } else {
                 // Insert new message
-                const resultInsert = await this.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
+                const resultInsert = await this.app.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
 
                 if (resultInsert?.error) throw resultInsert.error;
                 data = resultInsert.data;

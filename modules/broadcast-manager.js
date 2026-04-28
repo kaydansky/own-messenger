@@ -1,10 +1,9 @@
 export class BroadcastManager {
-    constructor(app, authManager) {
+    constructor(app) {
         this.supabase = null;
         this.broadcastChannel = null;
         this.privateBroadcastChannel = null;
         this.app = app;
-        this.authManager = authManager;
         this.unreadBadgeCount = null; // Cache for unread count, null means needs refresh
 
         if (window.supabase?.createClient) {
@@ -62,7 +61,7 @@ export class BroadcastManager {
 
             isSyncing = true;
             try {
-                const result = await this.authManager.callDbAPI(
+                const result = await this.app.authManager.callDbAPI(
                     'get_public_broadcast_entries',
                     { date: app.selectedDate },
                     '/api/rpc/broadcast'
@@ -137,7 +136,7 @@ export class BroadcastManager {
 
             isSyncing = true;
             try {
-                const result = await this.authManager.callDbAPI(
+                const result = await this.app.authManager.callDbAPI(
                     'get_private_broadcast_messages',
                     { userId: app.user.id },
                     '/api/rpc/broadcast'

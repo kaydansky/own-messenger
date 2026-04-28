@@ -13,14 +13,14 @@ class DiaryApp {
     constructor() {
         this.currentDate = new Date();
         this.authManager = new AuthManager(this);
-        this.broadcastManager = new BroadcastManager(this, this.authManager);
+        this.broadcastManager = new BroadcastManager(this);
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
         this.calendarManager = new CalendarManager(this);
         this.entryManager = new EntryManager(this);
         this.pollManager = new PollManager(this);
-        this.imageManager = new ImageManager(this, this.authManager);
-        this.conversationManager = new ConversationManager(this, this.authManager);
+        this.imageManager = new ImageManager(this);
+        this.conversationManager = new ConversationManager(this);
         this.selectedDate = this.formatDateKey(new Date());
         this.likeDislikeManager = null;
         this.entries = {};
