@@ -505,13 +505,8 @@ class DiaryApp {
                 return;
             }
 
-            // Robust check: supports object (single row) or array (multiple rows)
-            const data = result?.data;
-            if (Array.isArray(data)) {
-                this.isNotificationsEnabled = data.length > 0;
-            } else {
-                this.isNotificationsEnabled = !!data;
-            }
+            // data is now a boolean (true/false) from the backend
+            this.isNotificationsEnabled = result.data === true;
 
             const icon = notificationsBtn.querySelector('i');
             const span = notificationsBtn.querySelector('span');
