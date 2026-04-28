@@ -105,19 +105,17 @@ export class ImageManager {
         };
 
         if (app.parentEntry && app.parentEntry.id) {
-            // console.log('attachImageToPrivateMessage: parentEntry exists, id:', app.parentEntry.id, 'payload will include parent_entry_id');
             payload.parent_entry_id = app.parentEntry.id;
-        } else {
-            console.log('attachImageToPrivateMessage: parentEntry is null or undefined or missing id:', app.parentEntry);
         }
 
         try {
-            const { data, error } = await app.supabase
-                .from('private_messages')
-                .insert(payload)
-                .select()
-                .single();
-            if (error) throw error;
+            const result = await app.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
+            
+            if (result?.error) {
+                throw result.error;
+            }
+            
+            const data = result.data;
 
             const conversationContainer = document.getElementById('conversationMessages');
             if (conversationContainer) {

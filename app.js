@@ -798,7 +798,7 @@ class DiaryApp {
             if (!this.user || this.user.is_anonymous === true) return alert(this.t('signInToAddImages'));
             // Reset currentEntryId to ensure a new entry is created
             this.currentEntryId = null;
-            this.handleImageUpload();
+            this.imageManager.handleImageUpload();
         });
         // this.shareDayBtn.addEventListener('click', () => this.shareDay());
         this.imageModalClose.addEventListener('click', () => this.closeImageModal());
@@ -814,7 +814,7 @@ class DiaryApp {
                     if (!this.currentEntryId) {
                         this.createEntryForImageUpload();
                     }
-                    this.processImageFile(file);
+                    this.imageManager.processImageFile(file);
                 }
             } else {
                 // User cancelled file selection or no file selected
@@ -836,7 +836,7 @@ class DiaryApp {
                     if (!this.currentEntryId) {
                         this.createEntryForImageUpload();
                     }
-                    this.processImageFile(file);
+                    this.imageManager.processImageFile(file);
                 }
             } else {
                 // User cancelled camera or no photo taken
@@ -3236,9 +3236,9 @@ class DiaryApp {
             }
         } else if (action === 'image') {
             if (this.currentEntryIsPrivate) {
-                this.handlePrivateMessageImageUpload(this.currentPrivateMessageContactId);
+                this.imageManager.handlePrivateMessageImageUpload(this.currentPrivateMessageContactId);
             } else {
-                this.handleImageUpload();
+                this.imageManager.handleImageUpload();
             }
         }
     }
@@ -3570,29 +3570,6 @@ class DiaryApp {
         }
     }
 
-    // Handle image upload
-    handleImageUpload() {
-        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        
-        if (isMobile) {
-            this.showMobileOptions();
-        } else {
-            this.fileInput.click();
-        }
-    }
-
-    // Handle image upload for private messages
-    handlePrivateMessageImageUpload(contactUserId) {
-        this.currentPrivateMessageContactId = contactUserId;
-        const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-        
-        if (isMobile) {
-            this.showMobileOptions();
-        } else {
-            this.fileInput.click();
-        }
-    }
-
     // Handle avatar upload from gallery
     handleAvatarUpload() {
         this.isAvatarUpload = true;
@@ -3616,71 +3593,6 @@ class DiaryApp {
             this.cameraInput.click();
         } else {
             this.cameraInput.click();
-        }
-    }
-
-    // Show mobile options
-    showMobileOptions() {
-        this.mobileImageOptions.classList.add('show');
-    }
-
-    // Hide mobile options
-    hideMobileOptions() {
-        this.mobileImageOptions.classList.remove('show');
-    }
-
-    // Process image file
-    async processImageFile(file) {
-        if (!file) return;
-        
-        // If currentEntryDate is not set, try to use selectedDate
-        if (!this.currentEntryDate) {
-            this.currentEntryDate = this.selectedDate;
-        }
-        
-        // If still not set, default to today
-        if (!this.currentEntryDate) {
-            this.currentEntryDate = this.formatDateKey(new Date());
-        }
-        
-        this.hideMobileOptions();
-        
-        // Use currentEntryDate consistently for finding entries
-        const entryDate = this.currentEntryDate;
-        const entry = this.currentEntryId && this.entries[entryDate]
-            ? this.entries[entryDate].find(e => e.id === this.currentEntryId)
-            : null;
-        
-        if (file.size > 15 * 1024 * 1024) {
-            alert(this.t('imageTooLarge'));
-            return;
-        }
-        
-        try {
-            // Compress image before upload (main thread compression)
-            const compressedBlob = await this.compressImage(file, 1920, 1920);
-            
-            // Log compression ratio for diagnostics
-            const ratio = ((1 - compressedBlob.size / file.size) * 100).toFixed(1);
-            // console.log(`Image compressed: ${(file.size / 1024).toFixed(0)}KB → ${(compressedBlob.size / 1024).toFixed(0)}KB (${ratio}% reduction)`);
-            const imageUrl = await this.saveImage(compressedBlob);
-            
-            // Check if this is for a private message
-            if (this.currentPrivateMessageContactId) {
-                await this.attachImageToPrivateMessage(imageUrl, this.currentPrivateMessageContactId);
-                this.currentPrivateMessageContactId = null;
-            } else if (entry && entry.type === 'poll') {
-                await this.attachImageToPoll(imageUrl, entry);
-            } else {
-                await this.attachImageToEntry(imageUrl);
-            }
-            
-            // Reset file input to allow selecting the same file again
-            this.fileInput.value = '';
-            this.cameraInput.value = '';
-        } catch (error) {
-            console.error('Error processing image:', error);
-            alert(this.t('alertImageProcessingFailed'));
         }
     }
 
@@ -3733,200 +3645,9 @@ class DiaryApp {
         }
     }
 
-    async attachImageToPoll(imageUrl, poll) {
-        if (!poll.images) poll.images = [];
-        poll.images.push(imageUrl);
-        
-        const result = await this.authManager.callDbAPI('attach_images_to_poll', { pollId: poll.id, images: poll.images }, '/api/rpc/polling');
-        
-        if (result?.error) {
-            console.error('Error attaching images to poll:', result.error);
-            alert(this.t('alertImageProcessingFailed'));
-            return;
-        }
-        
-        // Use currentEntryDate if available, otherwise use poll's date or selectedDate
-        const targetDate = this.currentEntryDate || poll.date || this.selectedDate;
-        
-        this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
-        this.renderEntries(targetDate);
-        this.renderCalendar();
-        // await this.sendPushNotification('image', poll.id);
-        
-        // Reset currentEntryDate after successful attachment
-        this.currentEntryDate = null;
-    }
-
-    // Attach image to private message
-    async attachImageToPrivateMessage(imageUrl, contactUserId) {
-        if (!this.user || !contactUserId) return;
-        
-        // Create a private message with the image
-        const payload = {
-            sender_id: this.user.id,
-            contact_id: contactUserId,
-            message_text: '', // Empty text for image-only message
-            images: [imageUrl],
-            created_at: new Date().toISOString(),
-            read: false,
-            edited: false
-        };
-        
-        try {
-            const { data, error } = await this.supabase
-                .from('private_messages')
-                .insert(payload)
-                .select()
-                .single();
-
-            if (error) throw error;
-            
-            // Add to local conversation state if we have a conversation container
-            const conversationContainer = document.getElementById('conversationMessages');
-            if (conversationContainer) {
-                // Get sender username from user metadata
-                const senderUsername = this.user.user_metadata?.username || null;
-                // Create a temporary entry object for rendering (matching diary_entries format)
-                const tempEntry = {
-                    id: data.id,
-                    user_id: data.sender_id,
-                    username: senderUsername,
-                    text: data.message_text,
-                    images: data.images,
-                    createdAt: data.created_at,
-                    type: 'entry',
-                    contact_id: contactUserId
-                };
-
-                // Keep local conversation state in sync
-                if (!Array.isArray(this.conversationMessages)) {
-                    this.conversationMessages = [];
-                }
-                this.conversationMessages.push(tempEntry);
-
-                // Use the shared conversation renderer so the long-press/right-click handlers attach properly
-                this.renderConversationMessages([tempEntry], conversationContainer);
-                conversationContainer.scrollTop = conversationContainer.scrollHeight;
-            }
-            
-            // Send push notification for image
-            await this.sendPushNotification('image', data.id, this.t('entryContainsImages'));
-            
-        } catch (error) {
-            console.error('Error attaching image to private message:', error);
-            alert(this.t('alertImageProcessingFailed'));
-        }
-    }
-
-    // Attach image to entry
-    async attachImageToEntry(imageUrl) {
-        let entryRef;
-        
-        // Use currentEntryDate if available, otherwise fall back to selectedDate
-        const targetDate = this.currentEntryDate || this.selectedDate;
-        
-        if (this.currentEntryId) {
-            // Ensure entries array exists for the target date
-            if (!this.entries[targetDate]) {
-                this.entries[targetDate] = [];
-            }
-            
-            const entry = this.entries[targetDate].find(e => e.id === this.currentEntryId);
-            if (entry) {
-                if (!entry.images) entry.images = [];
-                entry.images.push(imageUrl);
-                entryRef = entry;
-            }
-            this.currentEntryId = null;
-        } else {
-            if (!this.entries[targetDate]) {
-                this.entries[targetDate] = [];
-            }
-            
-            // Check if there's already an entry for today without text
-            let existingEmptyEntry = this.entries[targetDate].find(e =>
-                e.type === 'entry' && (!e.text || e.text.trim() === '') &&
-                (!e.images || e.images.length === 0)
-            );
-            
-            if (existingEmptyEntry) {
-                // Use the existing empty entry
-                if (!existingEmptyEntry.images) existingEmptyEntry.images = [];
-                existingEmptyEntry.images.push(imageUrl);
-                entryRef = existingEmptyEntry;
-            } else {
-                // Create a new entry
-                const newEntry = {
-                    id: Date.now().toString(),
-                    user_id: this.user.id,
-                    username: this.user.user_metadata?.username || null,
-                    text: '',
-                    images: [imageUrl],
-                    type: 'entry',
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString()
-                };
-                this.entries[targetDate].push(newEntry);
-                entryRef = newEntry;
-            }
-        }
-
-        await this.saveEntries();
-        this.renderEntries(targetDate);
-        this.renderCalendar();
-        
-        // Send push notification for image
-        if (entryRef && entryRef.id) {
-            await this.sendPushNotification('image', entryRef.id, this.t('entryContainsImages'));
-        }
-        
-        // Reset currentEntryDate after successful attachment
-        this.currentEntryDate = null;
-    }
-
-    // Create entry for image upload
+    // Create entry for image upload (delegated to ImageManager)
     createEntryForImageUpload() {
-        // Only create a new entry if currentEntryId is not already set
-        // (which happens when uploading from entry actions)
-        if (this.currentEntryId) {
-            return;
-        }
-        
-        // Ensure selectedDate is set, default to today if not
-        if (!this.selectedDate) {
-            this.selectedDate = this.formatDateKey(new Date());
-        }
-        
-        // Set currentEntryDate to selectedDate for image processing
-        this.currentEntryDate = this.selectedDate;
-        
-        if (!this.entries[this.selectedDate]) {
-            this.entries[this.selectedDate] = [];
-        }
-
-        // Check if there's already an entry for today without text or images
-        let existingEmptyEntry = this.entries[this.selectedDate].find(e =>
-            e.type === 'entry' && (!e.text || e.text.trim() === '') &&
-            (!e.images || e.images.length === 0)
-        );
-        
-        if (!existingEmptyEntry) {
-            // Create a new empty entry for the image
-            const newEntry = {
-                id: Date.now().toString(),
-                user_id: this.user.id,
-                username: this.user.user_metadata?.username || null,
-                text: '',
-                images: [],
-                type: 'entry',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            };
-            this.entries[this.selectedDate].push(newEntry);
-            this.currentEntryId = newEntry.id;
-        } else {
-            this.currentEntryId = existingEmptyEntry.id;
-        }
+        return this.imageManager.createEntryForImageUpload();
     }
     
     // Show image modal
