@@ -465,24 +465,17 @@ export class ImageManager {
         if (!this.app.user) return;
         if (!confirm(this.app.t('deleteAvatarConfirm'))) return;
 
-        const { data, error } = await this.app.supabase
-            .from('users')
-            .select('username, avatar_url')
-            .eq('id', this.app.user.id)
-            .single();
+        const result = await this.app.authManager.callDbAPI('get_user', { userId: this.app.user.id }, '/api/rpc/users');
             
-        if (error) {
-            console.error(error);
+        if (result?.error) {
+            console.error(result.error);
             return;
         }
 
-        if (!data.avatar_url) return;
+        if (!result.data.avatar_url) return;
 
         await this.deleteImageFromStorage(data.avatar_url);
-
-        await this.app.supabase.from('users')
-            .update({ avatar_url: null })
-            .eq('id', this.app.user.id);
+        await this.app.authManager.callDbAPI('update_avatar', { userId: this.app.user.id }, '/api/rpc/users');
 
         if (this.app.user.user_metadata) {
             this.app.user.user_metadata.avatar_url = null;

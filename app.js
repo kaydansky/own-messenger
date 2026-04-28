@@ -19,7 +19,7 @@ class DiaryApp {
         this.calendarManager = new CalendarManager(this);
         this.entryManager = new EntryManager(this);
         this.pollManager = new PollManager(this);
-        this.imageManager = new ImageManager(this);
+        this.imageManager = new ImageManager(this, this.authManager);
         this.conversationManager = new ConversationManager(this, this.authManager);
         this.selectedDate = this.formatDateKey(new Date());
         this.likeDislikeManager = null;
