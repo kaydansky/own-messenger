@@ -851,14 +851,14 @@ class DiaryApp {
         document.getElementById('selectImageBtn').addEventListener('click', () => this.fileInput.click());
         document.getElementById('cancelImageBtn').addEventListener('click', () => this.hideMobileOptions());
         document.getElementById('shareImageBtn').addEventListener('click', () => this.shareImage());
-        document.getElementById('deleteImageBtn').addEventListener('click', () => this.confirmImageDelete());
+        document.getElementById('deleteImageBtn').addEventListener('click', () => this.imageManager.confirmImageDelete());
         document.getElementById('shareImageModalBtn').addEventListener('click', () => {
             const entry = this.entries[this.selectedDate]?.find(e => e.id === this.currentImageEntryId);
             if (entry) {
                 this.shareImage(this.selectedDate, entry);
             }
         });
-        document.getElementById('deleteImageModalBtn').addEventListener('click', () => this.confirmImageDelete());
+        document.getElementById('deleteImageModalBtn').addEventListener('click', () => this.imageManager.confirmImageDelete());
         document.getElementById('cancelImageActionsBtn').addEventListener('click', () => this.hideImageActionsModal());
         this.saveEntryBtn.addEventListener('click', () => this.doneEntry());
         this.clearEntryBtn.addEventListener('click', () => this.hideEntryForm());
@@ -3375,7 +3375,7 @@ class DiaryApp {
             // Handle diary entry deletion (existing behavior)
             if (entry && entry.images) {
                 for (const imageUrl of entry.images) {
-                    await this.deleteImageFromStorage(imageUrl);
+                    await this.imageManager.deleteImageFromStorage(imageUrl);
                 }
             }
 
@@ -3833,65 +3833,6 @@ class DiaryApp {
         // } else {
         //     alert(this.t('imageSharingNotSupported'));
         // }
-    }
-
-    // Confirm image deletion
-    confirmImageDelete() {
-        if (!this.currentImageUrl) return;
-        
-        this.hideImageContextMenu();
-        this.hideImageActionsModal();
-        if (confirm(this.t('deleteImageConfirm'))) {
-            this.deleteImage(this.currentImageUrl, this.currentImageEntryId);
-        }
-    }
-
-    // Delete image from storage
-    async deleteImageFromStorage(imageUrl) {
-        const urlParts = imageUrl.split('/object/public/diary-images/');
-        if (urlParts.length > 1) {
-            const filePath = decodeURIComponent(urlParts[1]);
-            await this.authManager.callDbAPI('delete_image', { fileName: filePath }, 'api/rpc/storage');
-        }
-    }
-
-    // Delete image
-    async deleteImage(imageUrl, entryId) {
-        await this.deleteImageFromStorage(imageUrl);
-        
-        const entry = this.entries[this.selectedDate].find(e => e.id === entryId);
-        const table = entry.type === 'poll' ? 'polls' : 'diary_entries';
-
-        if (entry && entry.images) {
-            entry.images = entry.images.filter(img => img !== imageUrl);
-            if (entry.images.length === 0) {
-                delete entry.images;
-            }
-            
-            await this.supabase
-                .from(table)
-                .update({ 
-                    images: entry.images || [],
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', entryId);
-            
-            if ((!entry.text || entry.text.trim() === '') && !entry.images && entry.type !== 'poll') {
-                await this.supabase
-                    .from('diary_entries')
-                    .delete()
-                    .eq('id', entryId);
-                    
-                this.entries[this.selectedDate] = this.entries[this.selectedDate].filter(e => e.id !== entryId);
-                if (this.entries[this.selectedDate].length === 0) {
-                    delete this.entries[this.selectedDate];
-                }
-            }
-        }
-        
-        this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
-        this.renderEntries(this.selectedDate);
-        this.renderCalendar();
     }
 
     // Toggle header menu

@@ -388,7 +388,7 @@ export class ImageManager {
         this.hideImageContextMenu();
         this.hideImageActionsModal();
         if (confirm(app.t('deleteImageConfirm'))) {
-            app.deleteImage(app.currentImageUrl, app.currentImageEntryId);
+            this.deleteImage(app.currentImageUrl, app.currentImageEntryId);
         }
     }
 
@@ -397,7 +397,7 @@ export class ImageManager {
         const urlParts = imageUrl.split('/object/public/diary-images/');
         if (urlParts.length > 1) {
             const filePath = decodeURIComponent(urlParts[1]);
-            await app.supabase.storage.from('diary-images').remove([filePath]);
+            await app.authManager.callDbAPI('delete_image', { fileName: filePath }, 'api/rpc/storage');
         }
     }
 
@@ -414,17 +414,41 @@ export class ImageManager {
         const app = this.app;
         await this.deleteImageFromStorage(imageUrl);
         const entry = app.entries[app.selectedDate].find(e => e.id === entryId);
-        const table = entry.type === 'poll' ? 'polls' : 'diary_entries';
 
         if (entry && entry.images) {
             entry.images = entry.images.filter(img => img !== imageUrl);
             if (entry.images.length === 0) delete entry.images;
-            await app.supabase.from(table)
-                .update({ images: entry.images || [], updated_at: new Date().toISOString() })
-                .eq('id', entryId);
+
+            const updateResult = await app.authManager.callDbAPI(
+                'update_entry_images',
+                {
+                    entryId,
+                    images: entry.images || [],
+                    updatedAt: new Date().toISOString(),
+                    table: entry.type === 'poll' ? 'polls' : 'diary_entries'
+                },
+                '/api/rpc/entries'
+            );
+
+            if (updateResult?.error) {
+                console.error('Error updating entry images:', updateResult.error);
+                alert(app.t('alertImageProcessingFailed'));
+                return;
+            }
 
             if ((!entry.text || entry.text.trim() === '') && !entry.images && entry.type !== 'poll') {
-                await app.supabase.from('diary_entries').delete().eq('id', entryId);
+                const deleteResult = await app.authManager.callDbAPI(
+                    'delete_entry',
+                    { entryId },
+                    '/api/rpc/entries'
+                );
+
+                if (deleteResult?.error) {
+                    console.error('Error deleting empty entry:', deleteResult.error);
+                    alert(app.t('alertImageProcessingFailed'));
+                    return;
+                }
+
                 app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== entryId);
                 if (app.entries[app.selectedDate].length === 0) {
                     delete app.entries[app.selectedDate];
