@@ -4586,25 +4586,23 @@ class DiaryApp {
         this.hideAccountModal();
         
         try {
-            const { data: { session } } = await this.supabase.auth.getSession();
-            
-            await fetch(`${SUPABASE_URL}/functions/v1/delete-account`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${session.access_token}`,
-                    'Content-Type': 'application/json'
-                }
-            });
-            
+            const result = await this.authManager.callDbAPI('delete_account', {}, '/api/rpc/auth');
+
+            if (result?.error) {
+                console.error('Failed to delete account:', result.error);
+                this.showToast(this.t('failedToDeleteAccount'));
+                return;
+            }
+
             // Stop all broadcast polling before signing out
             if (this.broadcastManager && this.broadcastManager.stopBroadcasting) {
                 this.broadcastManager.stopBroadcasting();
             }
-            
-            await this.supabase.auth.signOut();
+
+            await this.authManager.signOut();
             this.showToast(this.t('accountDeleted'));
         } catch (error) {
-            // console.error('Failed to delete account:', error);
+            console.error('Failed to delete account:', error);
             this.showToast(this.t('failedToDeleteAccount'));
         }
     }

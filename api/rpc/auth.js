@@ -1,4 +1,4 @@
-import { createUserClient } from '../../lib/supabase-server.js';
+import { createUserClient, createAdminClient } from '../../lib/supabase-server.js';
 import { setHeaders } from '../../lib/headers.js';
 import { 
     getUser,
@@ -15,7 +15,8 @@ import {
     updatePassword,
     cleanUpRegistrationCodes,
     addRegistrationCode,
-    updateUsername
+    updateUsername,
+    deleteAccount
 } from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
@@ -91,6 +92,11 @@ export default async function handler(req, res) {
         }
         case 'add_registration_code': {
             const result = await addRegistrationCode(supabase, code);
+            return res.status(200).json(result);
+        }
+        case 'delete_account': {
+            const supabaseAdmin = createAdminClient();
+            const result = await deleteAccount(supabase, supabaseAdmin, token);
             return res.status(200).json(result);
         }
         default: {
