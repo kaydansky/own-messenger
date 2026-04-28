@@ -3,7 +3,8 @@ import { setHeaders } from '../../lib/headers.js';
 import { 
     saveImage,
     getUrl,
-    deleteImage 
+    deleteImage,
+    deleteAllUserImages
 } from '../../lib/storage.js';
 
 export default async function handler(req, res) {
@@ -50,6 +51,14 @@ export default async function handler(req, res) {
                 return res.status(400).json({ error: { message: 'fileName is required' } });
             }
             const result = await deleteImage(supabase, fileName);
+            return res.status(200).json(result);
+        }
+        case 'delete_all_user_images': {
+            const { userId } = req.body || {};
+            if (!userId) {
+                return res.status(400).json({ error: { message: 'userId is required' } });
+            }
+            const result = await deleteAllUserImages(supabase, userId);
             return res.status(200).json(result);
         }
         default: {

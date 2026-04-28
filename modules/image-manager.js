@@ -403,11 +403,11 @@ export class ImageManager {
 
     async deleteAllUserImages() {
         const app = this.app;
-        const { data: files } = await app.supabase.storage.from('diary-images').list(app.user.id);
-        if (files && files.length > 0) {
-            const filePaths = files.map(file => `${app.user.id}/${file.name}`);
-            await app.supabase.storage.from('diary-images').remove(filePaths);
-        }
+        await app.authManager.callDbAPI(
+            'delete_all_user_images',
+            { userId: app.user.id },
+            '/api/rpc/storage'
+        );
     }
 
     async deleteImage(imageUrl, entryId) {

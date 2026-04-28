@@ -3855,20 +3855,6 @@ class DiaryApp {
         }
     }
 
-    // Delete all user images from storage
-    async deleteAllUserImages() {
-        const { data: files } = await this.supabase.storage
-            .from('diary-images')
-            .list(this.user.id);
-        
-        if (files && files.length > 0) {
-            const filePaths = files.map(file => `${this.user.id}/${file.name}`);
-            await this.supabase.storage
-                .from('diary-images')
-                .remove(filePaths);
-        }
-    }
-
     // Delete image
     async deleteImage(imageUrl, entryId) {
         await this.deleteImageFromStorage(imageUrl);
@@ -4657,7 +4643,7 @@ class DiaryApp {
         
         this.hideAccountModal();
         
-        await this.deleteAllUserImages();
+        await this.imageManager.deleteAllUserImages();
         
         await this.supabase
             .from('diary_entries')
