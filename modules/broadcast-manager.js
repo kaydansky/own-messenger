@@ -6,14 +6,22 @@ export class BroadcastManager {
         this.app = app;
         this.unreadBadgeCount = null; // Cache for unread count, null means needs refresh
 
-        if (window.supabase?.createClient) {
-            this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        }
+        // Do NOT fail here if the CDN hasn't loaded yet.
+        // We'll try to create the client lazily when realtime is actually needed.
+        this._initSupabase();
+    }
 
-        if (!this.supabase) {
-            console.error('Supabase failed to initialize on client');
-            return;
+    _initSupabase() {
+        if (this.supabase) return true;
+        if (typeof window !== 'undefined' && window.supabase?.createClient) {
+            try {
+                this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                return true;
+            } catch (err) {
+                console.warn('[Broadcast] Supabase client creation failed:', err);
+            }
         }
+        return false;
     }
 
     // Update badge count directly without fetching from database
@@ -261,6 +269,13 @@ export class BroadcastManager {
     async broadcastPublic() {
         const app = this.app;
         if (!app.user || app.user.is_anonymous === true) return;
+
+        // If Supabase isn't available, fall back to API polling so the app still works
+        if (!this._initSupabase()) {
+            console.warn('[Broadcast] Supabase not available, falling back to public polling');
+            return this.broadcastPublicAPI();
+        }
+
         if (this.broadcastChannel) return;
 
         this.broadcastChannel = this.supabase.channel('diary:entries', { config: { private: true } })
@@ -321,6 +336,13 @@ export class BroadcastManager {
         if (!app.user || app.user.is_anonymous === true) {
             return;
         }
+
+        // If Supabase isn't available, fall back to API polling so the app still works
+        if (!this._initSupabase()) {
+            console.warn('[Broadcast] Supabase not available, falling back to private polling');
+            return this.broadcastPrivateAPI();
+        }
+
         if (this.privateBroadcastChannel) {
             return;
         }
@@ -581,6 +603,11 @@ export class BroadcastManager {
             if (!this.privateBroadcastChannel) return;
         }
 
+        // If we're using the polling fallback, typing indicators aren't supported
+        if (this.privateBroadcastChannel.type === 'private-polling') {
+            return;
+        }
+
         try {
             await this.privateBroadcastChannel.send({
                 type: 'broadcast',
@@ -654,4 +681,4 @@ export class BroadcastManager {
         this.restartPublicBroadcasting();
         this.restartPrivateBroadcasting();
     }
-}    
+}
