@@ -293,7 +293,7 @@ class DiaryApp {
 
         // Initialize LikeDislikeManager for authenticated users
         if (this.user) {
-            this.likeDislikeManager = new LikeDislikeManager(this.authManager);
+            this.likeDislikeManager = new LikeDislikeManager(this);
             this.initPushNotifications();
         }
 
