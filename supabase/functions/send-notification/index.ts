@@ -4,7 +4,7 @@ import webpush from 'npm:web-push@3.6.6'
 
 serve(async (req) => {
   // CORS
-  const siteUrl = 'https://chat.snt-tishinka.ru'
+  const siteUrl = 'https://snt-tishinka.vercel.app'
   const allowedOrigin = siteUrl.replace(/\/$/, '') || '*'
   const corsHeaders: Record<string, string> = {
     'Access-Control-Allow-Origin': allowedOrigin,
