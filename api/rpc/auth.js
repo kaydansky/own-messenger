@@ -11,7 +11,11 @@ import {
     cleanSignUpCode,
     signOut,
     removeChannel,
-    resetPassword
+    resetPassword,
+    updatePassword,
+    cleanUpRegistrationCodes,
+    addRegistrationCode,
+    updateUsername
 } from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
@@ -71,6 +75,22 @@ export default async function handler(req, res) {
         }
         case 'reset_password': {
             const result = await resetPassword(supabase, email, redirectTo);
+            return res.status(200).json(result);
+        }
+        case 'update_password': {
+            const result = await updatePassword(supabase, password);
+            return res.status(200).json(result);
+        }
+        case 'update_username': {
+            const result = await updateUsername(supabase, username);
+            return res.status(200).json(result);
+        }
+        case 'clean_up_registration_codes': {
+            const result = await cleanUpRegistrationCodes(supabase, cutoff);
+            return res.status(200).json(result);
+        }
+        case 'add_registration_code': {
+            const result = await addRegistrationCode(supabase, code);
             return res.status(200).json(result);
         }
         default: {

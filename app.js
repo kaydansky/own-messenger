@@ -3948,9 +3948,9 @@ class DiaryApp {
             return;
         }
         
-        const { error } = await this.supabase.auth.updateUser({ password: newPassword });
+        const result = await this.authManager.callDbAPI('update_password', { password: newPassword }, '/api/rpc/auth');
 
-        if (error) {
+        if (result?.error) {
             alert(this.t('passwordUpdateError'));
         } else {
             alert(this.t('passwordUpdated'));
@@ -4435,13 +4435,10 @@ class DiaryApp {
     async cleanUpRegistrationCodes() {
         try {
             const cutoff = new Date(Date.now() - REGISTER_LINK_LIFETIME_SECONDS * 1000).toISOString();
-            const { error: error_delete } = await this.supabase
-                .from('signup_codes')
-                .delete()
-                .lt('created_at', cutoff);
-            
-            if (error_delete) {
-                console.warn('Failed to cleanup old signup codes (non-critical):', error_delete.message);
+            const result = await this.authManager.callDbAPI('clean_up_registration_codes', { cutoff }, '/api/rpc/auth');
+
+            if (result?.error) {
+                console.warn('Failed to cleanup old signup codes (non-critical):', result.error.message);
             }
         } catch (cleanupError) {
             console.warn('Signup codes cleanup failed (non-critical):', cleanupError.message);
@@ -4461,11 +4458,9 @@ class DiaryApp {
                 
                 // Insert new signup code - if this fails, share without referral code
                 try {
-                    const { error: error_insert } = await this.supabase
-                        .from('signup_codes')
-                        .insert({hash_code: hash});
+                    const result = await this.authManager.callDbAPI('add_registration_code', { hash }, '/api/rpc/auth');
                     
-                    if (error_insert) {
+                    if (result?.error) {
                         console.warn('Failed to save signup hash, sharing without referral:', error_insert.message);
                         hash = null; // Share without referral code
                     }
@@ -4517,22 +4512,20 @@ class DiaryApp {
         }
         
         try {
-            const { data: existingUsers } = await this.supabase
-                .from('diary_entries')
-                .select('username')
-                .ilike('username', newUsername)
-                .limit(1);
+            // const { data: existingUsers } = await this.supabase
+            //     .from('diary_entries')
+            //     .select('username')
+            //     .ilike('username', newUsername)
+            //     .limit(1);
             
-            if (existingUsers && existingUsers.length > 0) {
-                alert(this.t('usernameTaken'));
-                return;
-            }
+            // if (existingUsers && existingUsers.length > 0) {
+            //     alert(this.t('usernameTaken'));
+            //     return;
+            // }
             
-            const { error } = await this.supabase.auth.updateUser({
-                data: { username: newUsername }
-            });
+            const result = await this.authManager.callDbAPI('update_username', { newUsername }, '/api/rpc/auth');
             
-            if (error) throw error;
+            if (result?.error) throw result.error;
             
             this.user.user_metadata.username = newUsername;
             this.updateAuthUI();
@@ -4554,13 +4547,10 @@ class DiaryApp {
         
         this.hideAccountModal();
         
-        const { error } = await this.supabase
-            .from('diary_entries')
-            .delete()
-            .eq('user_id', this.user.id);
-        
-        if (error) {
-            alert(this.t('errorDeletingEntries') + error.message);
+        const result = await this.authManager.callDbAPI('delete_user_entries', { userId: this.user.id }, '/api/rpc/auth');
+
+        if (result?.error) {
+            alert(this.t('errorDeletingEntries') + result.error.message);
             return;
         }
         
@@ -4578,17 +4568,14 @@ class DiaryApp {
         
         this.hideAccountModal();
         
-        await this.imageManager.deleteAllUserImages();
-        
-        await this.supabase
-            .from('diary_entries')
-            .update({ images: [] })
-            .eq('user_id', this.user.id);
-        
+        await this.imageManager.deleteAllUserImages();        
+        await this.authManager.callDbAPI('delete_user_images', { userId: this.user.id }, '/api/rpc/auth');
         await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
+        
         if (this.selectedDate) {
             this.renderEntries(this.selectedDate);
         }
+        
         this.showToast(this.t('allImagesDeleted'));
     }
 

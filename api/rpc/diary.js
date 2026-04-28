@@ -6,7 +6,9 @@ import {
     saveEntries,
     saveEntry,
     searchEntriesPolls,
-    deleteEntry
+    deleteEntry,
+    deleteUserEntries,
+    deleteUserImages
 } from '../../lib/diary-entries.js';
 
 export default async function handler(req, res) {
@@ -42,6 +44,14 @@ export default async function handler(req, res) {
         }
         case 'delete_entry': {
             const result = await deleteEntry(supabase, id);
+            return res.status(200).json(result);
+        }
+        case 'delete_user_entries': {
+            const result = await deleteUserEntries(supabase, userId);
+            return res.status(200).json(result);
+        }
+        case 'delete_user_images': {
+            const result = await deleteUserImages(supabase, userId);
             return res.status(200).json(result);
         }
     }
