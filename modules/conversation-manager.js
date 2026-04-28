@@ -10,25 +10,14 @@ export class ConversationManager {
         const userId = app.user.id;
 
         try {
-            let query = app.supabase
-                .from('private_messages')
-                .select('*')
-                .or(`and(sender_id.eq.${userId},contact_id.eq.${contactUserId}),and(sender_id.eq.${contactUserId},contact_id.eq.${userId})`);
+            const result = await this.authManager.callDbAPI('get_private_conversation', { userId, contactId: contactUserId, limit, beforeDate }, '/api/rpc/private');
 
-            if (beforeDate) {
-                query = query.lt('created_at', beforeDate);
-            }
-
-            const { data, error } = await query
-                .order('created_at', { ascending: false })
-                .order('id', { ascending: false })
-                .limit(limit);
-            if (error) {
-                console.error('Error fetching private conversation:', error);
+            if (result?.error) {
+                console.error('Error fetching private conversation:', result.error);
                 return [];
             }
 
-            const chronologicalData = [...data].reverse();
+            const chronologicalData = [...result.data].reverse();
             const users = await app.fetchUsers();
             const userMap = new Map(users.map(u => [u.id, u.username]));
             if (app.user && app.user.id) {
@@ -571,12 +560,14 @@ export class ConversationManager {
             read: false,
             edited: false
         };
+
         if (originalEntry.parent_entry_id) payload.parent_entry_id = originalEntry.parent_entry_id;
 
-        const { data, error } = await app.supabase.from('private_messages').insert(payload).select().single();
-        if (error) throw error;
+        const result = await this.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
 
-        await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text), recipientId);
+        if (result?.error) throw result.error;
+
+        await app.sendPushNotification('private_message', result.data.id, app.truncateMessage(result.data.message_text), recipientId);
     }
 
     async showUserEntriesModal(userId, username) {
@@ -1184,15 +1175,8 @@ export class ConversationManager {
         });
 
         // Mark messages as read in Supabase
-        // console.log('Marking messages as read with IDs:', idsToMarkRead);
         if (idsToMarkRead.length > 0) {
-            app.supabase
-                .from('private_messages')
-                .update({ read: true, read_timestamp: new Date().toISOString() })
-                .in('id', idsToMarkRead)
-                .then(({ error }) => {
-                    if (error) console.error('Failed to mark messages as read:', error);
-                });
+            this.authManager.callDbAPI('mark_messages_as_read', { idsToMarkRead, date: new Date().toISOString() }, '/api/rpc/private');
         }
 
         if (prepend && container.firstChild) {
@@ -1248,14 +1232,10 @@ export class ConversationManager {
                     edited: true,
                     edit_timestamp: new Date().toISOString()
                 };
-                const { data: updated, error } = await app.supabase
-                    .from('private_messages')
-                    .update(updatePayload)
-                    .eq('id', app.editingEntryId)
-                    .select()
-                    .single();
-                if (error) throw error;
-                data = updated;
+                const resultUpdate = await this.authManager.callDbAPI('update_private_message', { payload: updatePayload, messageId: app.editingEntryId }, '/api/rpc/private');
+
+                if (resultUpdate?.error) throw resultUpdate.error;
+                data = resultUpdate.data;
 
                 // Update local conversationMessages entry
                 const messageIndex = app.conversationMessages.findIndex(msg => msg.id === app.editingEntryId);
@@ -1273,13 +1253,10 @@ export class ConversationManager {
                 // }
             } else {
                 // Insert new message
-                const { data: inserted, error } = await app.supabase
-                    .from('private_messages')
-                    .insert(payload)
-                    .select()
-                    .single();
-                if (error) throw error;
-                data = inserted;
+                const resultInsert = await this.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
+
+                if (resultInsert?.error) throw resultInsert.error;
+                data = resultInsert.data;
 
                 const conversationContainer = document.getElementById('conversationMessages');
                 if (conversationContainer) {

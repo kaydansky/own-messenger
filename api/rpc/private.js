@@ -4,7 +4,10 @@ import {
     getPrivateMessageById,
     getPrivateMessagesForUserId,
     deleteMessage,
-    savePrivateMessage
+    savePrivateMessage,
+    getPrivateConversation,
+    markMessagesAsRead,
+    updatePrivateMessage
 } from '../../lib/private-messages.js';
 
 export default async function handler(req, res) {
@@ -14,7 +17,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { action, userId, messageId, payload } = req.body || {};
+    const { action, userId, messageId, payload, contactId, limit, beforeDate, idsToMarkRead, date } = req.body || {};
     const supabase = createUserClient();
 
     switch (action) {
@@ -32,6 +35,19 @@ export default async function handler(req, res) {
         }
         case 'save_private_message': {
             const result = await savePrivateMessage(supabase, payload);
+            return res.status(200).json(result);
+        }
+        case 'get_private_conversation': {
+            const result = await getPrivateConversation(supabase, userId, contactId, limit, beforeDate);
+            return res.status(200).json(result);
+        }
+        case 'mark_messages_as_read': {
+            const result = await markMessagesAsRead(supabase, idsToMarkRead, date);
+            if (result?.error) console.error('Failed to mark messages as read:', result.error);
+            return res.status(200).json(result);
+        }
+        case 'update_private_message': {
+            const result = await updatePrivateMessage(supabase, payload, messageId);
             return res.status(200).json(result);
         }
     }
