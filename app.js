@@ -4305,7 +4305,7 @@ class DiaryApp {
                 
                 // Insert new signup code - if this fails, share without referral code
                 try {
-                    const result = await this.authManager.callDbAPI('add_registration_code', { hash }, '/api/rpc/auth');
+                    const result = await this.authManager.callDbAPI('add_registration_code', { code: hash }, '/api/rpc/auth');
                     
                     if (result?.error) {
                         console.warn('Failed to save signup hash, sharing without referral:', error_insert.message);
