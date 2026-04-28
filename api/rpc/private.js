@@ -17,8 +17,9 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const { action, userId, messageId, payload, contactId, limit, beforeDate, idsToMarkRead, date } = req.body || {};
-    const supabase = createUserClient();
+    const supabase = createUserClient(token);
 
     switch (action) {
         case 'get_private_message_by_id': {

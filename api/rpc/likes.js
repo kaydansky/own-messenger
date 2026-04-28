@@ -14,8 +14,9 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const { action, entryIds, entryId, userId, isLike } = req.body || {};
-    const supabase = createUserClient();
+    const supabase = createUserClient(token);
 
     switch (action) {
         case 'get_like_dislike_counts': {

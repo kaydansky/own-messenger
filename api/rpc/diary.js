@@ -18,8 +18,9 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const { action, dateRange, userId, date, limit, offset, payload, query, id } = req.body || {};
-    const supabase = createUserClient();
+    const supabase = createUserClient(token);
 
     switch (action) {
         case 'get_diary_entries': {

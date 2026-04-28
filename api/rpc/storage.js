@@ -14,7 +14,8 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const supabase = createUserClient();
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
+    const supabase = createUserClient(token);
 
     // Handle FormData for blob uploads
     let action, fileName, blob;
