@@ -951,7 +951,7 @@ class DiaryApp {
                 if (name.startsWith('poll-')) {
                     const pollId = name.replace('poll-', '');
                     const optionId = input.value;
-                    this.voteOnPoll(pollId, optionId);
+                    this.pollManager.voteOnPoll(pollId, optionId);
                 }
             });
         }
@@ -1073,7 +1073,7 @@ class DiaryApp {
             this.showPollForm();
         });
 
-        this.savePollBtn.addEventListener('click', () => this.savePoll());
+        this.savePollBtn.addEventListener('click', () => this.pollManager.savePoll());
         this.clearPollBtn.addEventListener('click', () => this.hidePollForm());
         
         // Setup auto-expandable textarea for pollQuestion
@@ -2487,81 +2487,6 @@ class DiaryApp {
         return li;
     }
 
-    // Vote on a poll
-    async voteOnPoll(pollId, optionId) {
-        if (!this.user) {
-            alert(this.t('alertSignInToVote'));
-            this.renderEntries(this.selectedDate);
-            return;
-        }
-
-        // if (!this.user) {
-        //     try {
-        //         // Attempt anonymous sign-in
-        //         const { data, error } = await this.supabase.auth.signInAnonymously();
-        //         if (error) throw error;
-                
-        //         // Update local user state
-        //         this.user = data.user;
-                
-        //         // Refresh UI to reflect logged-in status
-        //         this.updateAuthUI();
-                
-        //     } catch (err) {
-        //         console.error('Anonymous auth failed:', err);
-        //         alert(this.t('alertSignInToVote'));
-        //         return;
-        //     }
-        // }
-
-        try {
-            // Check if user has already voted
-            const resultCheck = await this.authManager.callDbAPI('check_user_voted', { pollId, userId: this.user.id }, '/api/rpc/polling/');
-
-            if (resultCheck?.existingVote) {
-                alert(this.t('alertAlreadyVoted'));
-                // Re-render to show the current state
-                this.renderEntries(this.selectedDate);
-                return;
-            }
-
-            if (!confirm(this.t('confirmVote'))) {
-                // Re-render to reset the selected radio button
-                this.renderEntries(this.selectedDate);
-                return;
-            }
-
-            // Insert the vote
-            const resultVote = await this.authManager.callDbAPI('insert_vote', { pollId, userId: this.user.id, optionId }, '/api/rpc/polling/');
-
-            if (resultVote?.error) throw resultVote.error;
-
-            // Update local entries data with the user's vote
-            const entries = this.entries[this.selectedDate] || [];
-            const poll = entries.find(entry => entry.type === 'poll' && entry.id === pollId);
-            
-            if (poll) {
-                // Add user vote to the poll object
-                poll.userVote = {
-                    poll_id: pollId,
-                    option_id: optionId
-                };
-
-                // Update vote count for the selected option
-                const option = poll.options.find(opt => opt.id === optionId);
-                if (option) {
-                    option.votes = (option.votes || 0) + 1;
-                }
-            }
-
-            // Update the poll display with new vote count
-            this.renderEntries(this.selectedDate);
-        } catch (error) {
-            console.error('Error voting on poll:', error);
-            alert(this.t('alertFailedToVote'));
-        }
-    }
-
     // Show entry form
     async showEntryForm() {
         // Always navigate to today's page if not already there
@@ -2842,112 +2767,6 @@ class DiaryApp {
     hideAiForm() {
         this.aiForm.classList.add('hidden');
         this.aiTextarea.value = '';
-    }
-
-    // Save poll to Supabase
-    async savePoll() {
-        const question = this.pollQuestion.value.trim();
-        const optionInputs = this.pollOptionsContainer.querySelectorAll('.poll-option-input');
-        
-        // Validate question (max 300 characters)
-        if (!question) {
-            alert(this.t('alertNoQuestion'));
-            return;
-        }
-        
-        if (question.length > 300) {
-            alert(this.t('alertTooLongQuestion'));
-            return;
-        }
-        
-        // Collect and validate options (max 100 characters each, at least 2 non-empty options)
-        const options = [];
-        for (const input of optionInputs) {
-            const value = input.value.trim();
-            if (value) {
-                if (value.length > 100) {
-                    alert(this.t('alertTooLongOption'));
-                    return;
-                }
-                options.push(value);
-            }
-        }
-        
-        if (options.length < 2) {
-            alert(this.t('alertMinOptions'));
-            return;
-        }
-        
-        // Disable save button and show loading state
-        this.savePollBtn.disabled = true;
-        this.savePollBtn.classList.add('spinning');
-        const username = this.user.user_metadata?.username || null;
-        
-        try {
-            // Insert poll into polls table
-            const resultSave = await this.authManager.callDbAPI('save_poll', { question, userId: this.user.id, date: this.selectedDate, username}, '/api/rpc/polling');
-            
-            if (resultSave?.pollError) throw resultSave.pollError;
-            
-            // Insert options into poll_options table
-            const optionsData = options.map((option, index) => ({
-                poll_id: resultSave.pollData.id,
-                option_text: option,
-                position: index + 1
-            }));
-            
-            const resultOptions = await this.authManager.callDbAPI('save_poll_options', { options: optionsData }, '/api/rpc/polling');
-            
-            if (resultOptions?.optionsError) throw resultOptions.optionsError;
-            
-            // Add the new poll to the entries object so it appears immediately
-            const optionsSaved = resultOptions.optionsInsertData.map(optionData => ({
-                    id: optionData.id, // Use actual database ID
-                    text: optionData.option_text,
-                    position: optionData.position,
-                    votes: 0
-                }));
-
-            // Create options for AI vote (without position and votes)
-            // const optionsForAiVote = resultOptions.optionsInsertData.map(optionData => ({
-            //     id: optionData.id,
-            //     text: optionData.option_text
-            // }));
-
-            const newPoll = {
-                id: resultSave.pollData.id,
-                user_id: this.user.id,
-                question: question,
-                options: optionsSaved,
-                createdAt: new Date().toISOString(),
-                username: username,
-                type: 'poll'
-            };
-            
-            // Initialize the date array if it doesn't exist
-            if (!this.entries[this.selectedDate]) {
-                this.entries[this.selectedDate] = [];
-            }
-
-            // Add the new poll to the entries
-            this.entries[this.selectedDate].push(newPoll);
-            
-            // Reset form and hide it
-            this.hidePollForm();
-            this.showToast(this.t('pollCreated'));
-            // Render entries immediately - the poll is already in this.entries
-            this.renderEntries(this.selectedDate);
-            // await this.generateAiReply(question, username, resultSave.pollData.id, null, true);
-            // await this.voteAiPoll(question, resultSave.pollData.id, optionsForAiVote);
-            await this.sendPushNotification('poll', resultSave.pollData.id, this.truncateMessage(question));
-        } catch (error) {
-            console.error('Error saving poll:', error);
-            alert(this.t('alertFailedToCreatePoll'));
-        } finally {
-            // Re-enable save button and remove loading state
-            this.savePollBtn.disabled = false;
-            this.savePollBtn.classList.remove('spinning');
-        }
     }
 
     // Finish editing entry

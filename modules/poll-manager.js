@@ -144,54 +144,54 @@ export class PollManager {
 
     async voteOnPoll(pollId, optionId) {
         const app = this.app;
+        
         if (!app.user) {
-            try {
-                const { data, error } = await app.supabase.auth.signInAnonymously();
-                if (error) throw error;
-                app.user = data.user;
-                app.updateAuthUI();
-            } catch (err) {
-                console.error('Anonymous auth failed:', err);
-                alert(app.t('alertSignInToVote'));
-                return;
-            }
+            alert(app.t('alertSignInToVote'));
+            app.renderEntries(app.selectedDate);
+            return;
         }
 
         try {
-            const { data: existingVote } = await app.supabase
-                .from('poll_votes')
-                .select('id')
-                .eq('poll_id', pollId)
-                .eq('user_id', app.user.id)
-                .maybeSingle();
+            // Check if user has already voted
+            const resultCheck = await app.authManager.callDbAPI('check_user_voted', { pollId, userId: app.user.id }, '/api/rpc/polling/');
 
-            if (existingVote) {
+            if (resultCheck?.existingVote) {
                 alert(app.t('alertAlreadyVoted'));
+                // Re-render to show the current state
                 app.renderEntries(app.selectedDate);
                 return;
             }
 
             if (!confirm(app.t('confirmVote'))) {
+                // Re-render to reset the selected radio button
                 app.renderEntries(app.selectedDate);
                 return;
             }
 
-            const { error } = await app.supabase
-                .from('poll_votes')
-                .insert({
-                    poll_id: pollId,
-                    option_id: optionId,
-                    user_id: app.user.id
-                });
-            if (error) throw error;
+            // Insert the vote
+            const resultVote = await app.authManager.callDbAPI('insert_vote', { pollId, userId: app.user.id, optionId }, '/api/rpc/polling/');
 
+            if (resultVote?.error) throw resultVote.error;
+
+            // Update local entries data with the user's vote
             const entries = app.entries[app.selectedDate] || [];
             const poll = entries.find(entry => entry.type === 'poll' && entry.id === pollId);
+            
             if (poll) {
-                poll.userVote = { poll_id: pollId, option_id: optionId };
+                // Add user vote to the poll object
+                poll.userVote = {
+                    poll_id: pollId,
+                    option_id: optionId
+                };
+
+                // Update vote count for the selected option
                 const option = poll.options.find(opt => opt.id === optionId);
-                if (option) option.votes = (option.votes || 0) + 1;
+                if (option) {
+                    option.votes = (option.votes || 0) + 1;
+                }
             }
+
+            // Update the poll display with new vote count
             app.renderEntries(app.selectedDate);
         } catch (error) {
             console.error('Error voting on poll:', error);
@@ -249,15 +249,18 @@ export class PollManager {
         const question = app.pollQuestion.value.trim();
         const optionInputs = app.pollOptionsContainer.querySelectorAll('.poll-option-input');
 
+        // Validate question (max 300 characters)
         if (!question) {
             alert(app.t('alertNoQuestion'));
             return;
         }
+        
         if (question.length > 300) {
             alert(app.t('alertTooLongQuestion'));
             return;
         }
 
+        // Collect and validate options (max 100 characters each, at least 2 non-empty options)
         const options = [];
         for (const input of optionInputs) {
             const value = input.value.trim();
@@ -269,69 +272,71 @@ export class PollManager {
                 options.push(value);
             }
         }
+        
         if (options.length < 2) {
             alert(app.t('alertMinOptions'));
             return;
         }
 
+        // Disable save button and show loading state
         app.savePollBtn.disabled = true;
         app.savePollBtn.classList.add('spinning');
         const username = app.user.user_metadata?.username || null;
 
         try {
-            const { data: pollData, error: pollError } = await app.supabase
-                .from('polls')
-                .insert({
-                    question,
-                    user_id: app.user.id,
-                    date: app.selectedDate,
-                    username
-                })
-                .select()
-                .single();
-            if (pollError) throw pollError;
-
+            // Insert poll into polls table
+            const resultSave = await app.authManager.callDbAPI('save_poll', { question, userId: app.user.id, date: app.selectedDate, username}, '/api/rpc/polling');
+            
+            if (resultSave?.pollError) throw resultSave.pollError;
+            
+            // Insert options into poll_options table
             const optionsData = options.map((option, index) => ({
-                poll_id: pollData.id,
+                poll_id: resultSave.pollData.id,
                 option_text: option,
                 position: index + 1
             }));
 
-            const { data: optionsInsertData, error: optionsError } = await app.supabase
-                .from('poll_options')
-                .insert(optionsData)
-                .select();
-            if (optionsError) throw optionsError;
-
-            const optionsSaved = optionsInsertData.map(optionData => ({
-                id: optionData.id,
-                text: optionData.option_text,
-                position: optionData.position,
-                votes: 0
-            }));
+            const resultOptions = await app.authManager.callDbAPI('save_poll_options', { options: optionsData }, '/api/rpc/polling');
+            
+            if (resultOptions?.optionsError) throw resultOptions.optionsError;
+            
+            // Add the new poll to the entries object so it appears immediately
+            const optionsSaved = resultOptions.optionsInsertData.map(optionData => ({
+                    id: optionData.id, // Use actual database ID
+                    text: optionData.option_text,
+                    position: optionData.position,
+                    votes: 0
+                }));
 
             const newPoll = {
-                id: pollData.id,
+                id: resultSave.pollData.id,
                 user_id: app.user.id,
-                question,
+                question: question,
                 options: optionsSaved,
                 createdAt: new Date().toISOString(),
-                username,
+                username: username,
                 type: 'poll'
             };
 
+            // Initialize the date array if it doesn't exist
             if (!app.entries[app.selectedDate]) {
                 app.entries[app.selectedDate] = [];
             }
+
+            // Add the new poll to the entries
             app.entries[app.selectedDate].push(newPoll);
+            
+            // Reset form and hide it
             this.hidePollForm();
             app.showToast(app.t('pollCreated'));
+            // Render entries immediately - the poll is already in app.entries
             app.renderEntries(app.selectedDate);
-            await app.sendPushNotification('poll', pollData.id, app.truncateMessage(question));
+            await app.sendPushNotification('poll', resultSave.pollData.id, app.truncateMessage(question));
         } catch (error) {
             console.error('Error saving poll:', error);
             alert(app.t('alertFailedToCreatePoll'));
         } finally {
+            // Re-enable save button and remove loading state
             app.savePollBtn.disabled = false;
             app.savePollBtn.classList.remove('spinning');
         }
