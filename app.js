@@ -2896,7 +2896,7 @@ class DiaryApp {
             }
 
             // Focus on newly added entry
-            this.scrollToEntry(data.id);
+            this.scrollToEntry(result.data.id);
             this.replyQuoteDisplay.classList.add('hidden');
             await this.sendPushNotification('entry', result.data.id, this.truncateMessage(result.data.text)); // Send notification
         } catch (error) {
