@@ -10,7 +10,8 @@ import {
     updateAvatarColor,
     cleanSignUpCode,
     signOut,
-    removeChannel
+    removeChannel,
+    resetPassword
 } from '../../lib/auth-service.js';
 
 export default async function handler(req, res) {
@@ -23,7 +24,7 @@ export default async function handler(req, res) {
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const supabase = createUserClient();
 
-    const { action, code, cutoff, email, password, username, avatarColor, refreshToken } = req.body;
+    const { action, code, cutoff, email, password, username, avatarColor, refreshToken, redirectTo } = req.body || {};
 
     switch (action) {
         case 'get_user': {
@@ -66,6 +67,10 @@ export default async function handler(req, res) {
         }
         case 'remove_channel': {
             const result = await removeChannel();
+            return res.status(200).json(result);
+        }
+        case 'reset_password': {
+            const result = await resetPassword(supabase, email, redirectTo);
             return res.status(200).json(result);
         }
         default: {

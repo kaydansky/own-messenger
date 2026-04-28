@@ -3863,18 +3863,14 @@ class DiaryApp {
 
         accountAvatarEl.innerHTML = '';
 
-        const { data, error } = await this.supabase
-            .from('users')
-            .select('id, email, username, created_at, avatar_url, avatar_color')
-            .eq('id', this.user.id)
-            .single();
-            
-        if (error) {
-            console.error(error);
+        const result = await this.authManager.callDbAPI('get_user', { userId: this.user.id}, '/api/rpc/users');
+              
+        if (result?.error) {
+            console.error(result.error);
         }
 
-        const username = data?.username || 'Unknown';
-        const avatarUrl = data?.avatar_url || null;
+        const username = result.data?.username || 'Unknown';
+        const avatarUrl = result.data?.avatar_url || null;
         
         if (avatarUrl) {
             const img = document.createElement('img');
@@ -3921,11 +3917,9 @@ class DiaryApp {
         const email = this.resetEmail.value.trim();
         if (!email) return;
 
-        const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/`
-        });
+        const result = await this.authManager.callDbAPI('reset_password', { email, redirectTo: `${window.location.origin}/` }, '/api/rpc/auth');
 
-        if (error) {
+        if (result?.error) {
             alert(this.t('resetEmailError'));
         } else {
             alert(this.t('resetEmailSent'));
