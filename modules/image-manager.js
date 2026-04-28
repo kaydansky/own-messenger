@@ -74,10 +74,14 @@ export class ImageManager {
         const app = this.app;
         if (!poll.images) poll.images = [];
         poll.images.push(imageUrl);
-        await app.supabase
-            .from('polls')
-            .update({ images: poll.images })
-            .eq('id', poll.id);
+        
+        const result = await app.authManager.callDbAPI('attach_images_to_poll', { pollId: poll.id, images: poll.images }, '/api/rpc/polling');
+        
+        if (result?.error) {
+            console.error('Error attaching images to poll:', result.error);
+            alert(app.t('alertImageProcessingFailed'));
+            return;
+        }
 
         const targetDate = app.currentEntryDate || poll.date || app.selectedDate;
         app.loadEntriesForMonth(app.currentDate.getFullYear(), app.currentDate.getMonth(), true);

@@ -1755,23 +1755,39 @@ class DiaryApp {
     }
 
     // Save image to Supabase Storage
-    async saveImage(blob) {
-        const fileName = `${this.user.id}/${Date.now()}.jpg`;
+    async saveImage(blob, fileName = null) {
+        // Use provided fileName or generate default
+        if (!fileName) {
+            fileName = `${this.user.id}/${Date.now()}.jpg`;
+        }
         
-        const { data, error } = await this.supabase.storage
-            .from('diary-images')
-            .upload(fileName, blob);
+        // Upload image using FormData to properly handle blob
+        const token = this.authManager.getStoredAuthToken();
+        const formData = new FormData();
+        formData.append('action', 'save_image');
+        formData.append('fileName', fileName);
+        formData.append('blob', blob);
+        
+        const response = await fetch(VERCEL_URL + '/api/rpc/storage', {
+            method: 'POST',
+            headers: {
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+                // Don't set Content-Type header - browser will set it with boundary for FormData
+            },
+            body: formData
+        });
+        
+        const resultSave = await response.json();
 
-        if (error) {
-            console.error('Supabase storage upload failed:', error);
-            throw new Error(`Image upload failed: ${error.message}`);
+        if (resultSave?.error) {
+            console.error('Supabase storage upload failed:', resultSave.error);
+            throw new Error(`Image upload failed: ${resultSave.error.message}`);
         }
 
-        const { data: { publicUrl } } = this.supabase.storage
-            .from('diary-images')
-            .getPublicUrl(fileName);
+        // Get public URL
+        const resultUrl = await this.authManager.callDbAPI('get_url', { fileName }, '/api/rpc/storage');
 
-        return publicUrl;
+        return resultUrl?.publicUrl;
     }
 
     // Get image from Supabase Storage
@@ -2473,41 +2489,36 @@ class DiaryApp {
 
     // Vote on a poll
     async voteOnPoll(pollId, optionId) {
-        // if (!this.user) {
-        //     alert(this.t('alertSignInToVote'));
-        //     this.renderEntries(this.selectedDate);
-        //     return;
-        // }
-
         if (!this.user) {
-            try {
-                // Attempt anonymous sign-in
-                const { data, error } = await this.supabase.auth.signInAnonymously();
-                if (error) throw error;
-                
-                // Update local user state
-                this.user = data.user;
-                
-                // Refresh UI to reflect logged-in status
-                this.updateAuthUI();
-                
-            } catch (err) {
-                console.error('Anonymous auth failed:', err);
-                alert(this.t('alertSignInToVote'));
-                return;
-            }
+            alert(this.t('alertSignInToVote'));
+            this.renderEntries(this.selectedDate);
+            return;
         }
+
+        // if (!this.user) {
+        //     try {
+        //         // Attempt anonymous sign-in
+        //         const { data, error } = await this.supabase.auth.signInAnonymously();
+        //         if (error) throw error;
+                
+        //         // Update local user state
+        //         this.user = data.user;
+                
+        //         // Refresh UI to reflect logged-in status
+        //         this.updateAuthUI();
+                
+        //     } catch (err) {
+        //         console.error('Anonymous auth failed:', err);
+        //         alert(this.t('alertSignInToVote'));
+        //         return;
+        //     }
+        // }
 
         try {
             // Check if user has already voted
-            const { data: existingVote } = await this.supabase
-                .from('poll_votes')
-                .select('id')
-                .eq('poll_id', pollId)
-                .eq('user_id', this.user.id)
-                .maybeSingle();
+            const resultCheck = await this.authManager.callDbAPI('check_user_voted', { pollId, userId: this.user.id }, '/api/rpc/polling/');
 
-            if (existingVote) {
+            if (resultCheck?.existingVote) {
                 alert(this.t('alertAlreadyVoted'));
                 // Re-render to show the current state
                 this.renderEntries(this.selectedDate);
@@ -2521,15 +2532,9 @@ class DiaryApp {
             }
 
             // Insert the vote
-            const { error } = await this.supabase
-                .from('poll_votes')
-                .insert({
-                    poll_id: pollId,
-                    option_id: optionId,
-                    user_id: this.user.id
-                });
+            const resultVote = await this.authManager.callDbAPI('insert_vote', { pollId, userId: this.user.id, optionId }, '/api/rpc/polling/');
 
-            if (error) throw error;
+            if (resultVote?.error) throw resultVote.error;
 
             // Update local entries data with the user's vote
             const entries = this.entries[this.selectedDate] || [];
@@ -2880,35 +2885,23 @@ class DiaryApp {
         
         try {
             // Insert poll into polls table
-            const { data: pollData, error: pollError } = await this.supabase
-                .from('polls')
-                .insert({
-                    question: question,
-                    user_id: this.user.id,
-                    date: this.selectedDate,
-                    username: username,
-                })
-                .select()
-                .single();
+            const resultSave = await this.authManager.callDbAPI('save_poll', { question, userId: this.user.id, date: this.selectedDate, username}, '/api/rpc/polling');
             
-            if (pollError) throw pollError;
+            if (resultSave?.pollError) throw resultSave.pollError;
             
             // Insert options into poll_options table
             const optionsData = options.map((option, index) => ({
-                poll_id: pollData.id,
+                poll_id: resultSave.pollData.id,
                 option_text: option,
                 position: index + 1
             }));
             
-            const { data: optionsInsertData, error: optionsError } = await this.supabase
-                .from('poll_options')
-                .insert(optionsData)
-                .select();
+            const resultOptions = await this.authManager.callDbAPI('save_poll_options', { options: optionsData }, '/api/rpc/polling');
             
-            if (optionsError) throw optionsError;
+            if (resultOptions?.optionsError) throw resultOptions.optionsError;
             
             // Add the new poll to the entries object so it appears immediately
-            const optionsSaved = optionsInsertData.map(optionData => ({
+            const optionsSaved = resultOptions.optionsInsertData.map(optionData => ({
                     id: optionData.id, // Use actual database ID
                     text: optionData.option_text,
                     position: optionData.position,
@@ -2916,13 +2909,13 @@ class DiaryApp {
                 }));
 
             // Create options for AI vote (without position and votes)
-            const optionsForAiVote = optionsInsertData.map(optionData => ({
-                id: optionData.id,
-                text: optionData.option_text
-            }));
+            // const optionsForAiVote = resultOptions.optionsInsertData.map(optionData => ({
+            //     id: optionData.id,
+            //     text: optionData.option_text
+            // }));
 
             const newPoll = {
-                id: pollData.id,
+                id: resultSave.pollData.id,
                 user_id: this.user.id,
                 question: question,
                 options: optionsSaved,
@@ -2944,9 +2937,9 @@ class DiaryApp {
             this.showToast(this.t('pollCreated'));
             // Render entries immediately - the poll is already in this.entries
             this.renderEntries(this.selectedDate);
-            // await this.generateAiReply(question, username, pollData.id, null, true);
-            // await this.voteAiPoll(question, pollData.id, optionsForAiVote);
-            await this.sendPushNotification('poll', pollData.id, this.truncateMessage(question));
+            // await this.generateAiReply(question, username, resultSave.pollData.id, null, true);
+            // await this.voteAiPoll(question, resultSave.pollData.id, optionsForAiVote);
+            await this.sendPushNotification('poll', resultSave.pollData.id, this.truncateMessage(question));
         } catch (error) {
             console.error('Error saving poll:', error);
             alert(this.t('alertFailedToCreatePoll'));
@@ -3039,35 +3032,31 @@ class DiaryApp {
         }
 
         try {
-            const { data, error } = await this.supabase
-                .from('diary_entries')
-                .upsert(payload)
-                .select()
-                .single();
-
-            if (error) throw error;
+            const result = await this.authManager.callDbAPI('save_entry', { payload }, '/api/rpc/diary');
+ 
+            if (result?.error) throw result.error;
 
             // Only generate AI reply for new entries, not edits
             // if (!this.editingEntryId) {
-            //     await this.generateAiReply(data.text, data.username, data.id, this.parentEntry?.id || null);
+            //     await this.generateAiReply(result.data.text, result.data.username, result.data.id, this.parentEntry?.id || null);
             // }
 
             // Add new entry to local state immediately
             if (!this.editingEntryId) {
                 if (!this.entries[this.selectedDate]) this.entries[this.selectedDate] = [];
                 this.entries[this.selectedDate].push({
-                    id: data.id,
+                    id: result.data.id,
                     type: 'entry',
-                    user_id: data.user_id,
-                    username: data.username,
-                    text: data.text,
-                    createdAt: data.created_at,
-                    updatedAt: data.updated_at,
-                    isEdited: data.is_edited || false,
-                    editDate: data.edit_date || null,
+                    user_id: result.data.user_id,
+                    username: result.data.username,
+                    text: result.data.text,
+                    createdAt: result.data.created_at,
+                    updatedAt: result.data.updated_at,
+                    isEdited: result.data.is_edited || false,
+                    editDate: result.data.edit_date || null,
                     parentEntry: this.parentEntry || null,
-                    originalText: data.text,
-                    originalImages: [...(data.images || [])] // deep copy
+                    originalText: result.data.text,
+                    originalImages: [...(result.data.images || [])] // deep copy
                 });
             }
 
@@ -3091,7 +3080,7 @@ class DiaryApp {
             // Focus on newly added entry
             this.scrollToEntry(data.id);
             this.replyQuoteDisplay.classList.add('hidden');
-            await this.sendPushNotification('entry', data.id, this.truncateMessage(data.text)); // Send notification
+            await this.sendPushNotification('entry', result.data.id, this.truncateMessage(result.data.text)); // Send notification
         } catch (error) {
             console.error('Error saving entry:', error);
             this.showToast(this.t('errorSavingEntry'));
@@ -3381,10 +3370,7 @@ class DiaryApp {
         
         if (entry.type === 'poll') {
             // Delete poll and related data
-            await this.supabase
-                .from('polls')
-                .delete()
-                .eq('id', id);
+            await this.authManager.callDbAPI('delete_poll', { pollId: id }, '/api/rpc/polling');
         } else {
             // Handle diary entry deletion (existing behavior)
             if (entry && entry.images) {
@@ -3393,10 +3379,7 @@ class DiaryApp {
                 }
             }
 
-            await this.supabase
-                .from('diary_entries')
-                .delete()
-                .eq('id', id);
+            await this.authManager.callDbAPI('delete_entry', { id }, '/api/rpc/diary');
         }
 
         await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
@@ -3416,10 +3399,7 @@ class DiaryApp {
         }
 
         // Delete from Supabase
-        await this.supabase
-            .from('private_messages')
-            .delete()
-            .eq('id', id);
+        await this.authManager.callDbAPI('delete_message', { messageId: id }, '/api/rpc/private');
 
         // Remove from local state
         const index = this.conversationMessages.findIndex(msg => msg.id === id);
@@ -3726,28 +3706,13 @@ class DiaryApp {
             const compressedBlob = await this.compressImage(file, 800, 800); // Smaller dimensions for avatar
             const fileName = `avatars/${this.user.id}/${Date.now()}.jpg`;
             
-            // Upload to Supabase Storage
-            const { data, error } = await this.supabase.storage
-                .from('diary-images')
-                .upload(fileName, compressedBlob, {
-                    cacheControl: '3600',
-                    upsert: true // Overwrite existing avatar
-                });
-            
-            if (error) throw error;
-            
-            // Get public URL
-            const { data: { publicUrl } } = this.supabase.storage
-                .from('diary-images')
-                .getPublicUrl(fileName);
+            // Use saveImage method for consistency with custom fileName
+            const publicUrl = await this.saveImage(compressedBlob, fileName);
             
             // Update users table with avatar_url
-            const { error: updateError } = await this.supabase
-                .from('users')
-                .update({ avatar_url: publicUrl })
-                .eq('id', this.user.id);
-            
-            if (updateError) throw updateError;
+            const result = await this.authManager.callDbAPI('update_avatar', { avatarUrl: publicUrl, userId: this.user.id }, '/api/rpc/users');
+
+            if (result?.error) throw result.error;
             
             // Update local user metadata if needed
             if (this.user.user_metadata) {
@@ -3771,10 +3736,14 @@ class DiaryApp {
     async attachImageToPoll(imageUrl, poll) {
         if (!poll.images) poll.images = [];
         poll.images.push(imageUrl);
-        await this.supabase
-            .from('polls')
-            .update({ images: poll.images })
-            .eq('id', poll.id);
+        
+        const result = await this.authManager.callDbAPI('attach_images_to_poll', { pollId: poll.id, images: poll.images }, '/api/rpc/polling');
+        
+        if (result?.error) {
+            console.error('Error attaching images to poll:', result.error);
+            alert(this.t('alertImageProcessingFailed'));
+            return;
+        }
         
         // Use currentEntryDate if available, otherwise use poll's date or selectedDate
         const targetDate = this.currentEntryDate || poll.date || this.selectedDate;
@@ -3809,7 +3778,7 @@ class DiaryApp {
                 .insert(payload)
                 .select()
                 .single();
-            
+
             if (error) throw error;
             
             // Add to local conversation state if we have a conversation container
@@ -3901,7 +3870,7 @@ class DiaryApp {
                 entryRef = newEntry;
             }
         }
-        
+
         await this.saveEntries();
         this.renderEntries(targetDate);
         this.renderCalendar();
@@ -3934,7 +3903,7 @@ class DiaryApp {
         if (!this.entries[this.selectedDate]) {
             this.entries[this.selectedDate] = [];
         }
-        
+
         // Check if there's already an entry for today without text or images
         let existingEmptyEntry = this.entries[this.selectedDate].find(e =>
             e.type === 'entry' && (!e.text || e.text.trim() === '') &&
@@ -4161,9 +4130,7 @@ class DiaryApp {
         const urlParts = imageUrl.split('/object/public/diary-images/');
         if (urlParts.length > 1) {
             const filePath = decodeURIComponent(urlParts[1]);
-            await this.supabase.storage
-                .from('diary-images')
-                .remove([filePath]);
+            await this.authManager.callDbAPI('delete_image', { fileName: filePath }, 'api/rpc/storage');
         }
     }
 
@@ -4467,7 +4434,7 @@ class DiaryApp {
                     unreadCounts.set(otherUserId, (unreadCounts.get(otherUserId) || 0) + 1);
                 }
             });
-            
+
             // Add unreadCount to each contact entry
             for (const [contactId, entry] of contactMap) {
                 entry.unreadCount = unreadCounts.get(contactId) || 0;

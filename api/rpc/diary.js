@@ -4,7 +4,9 @@ import {
     getDiaryEntries,
     getDatesFromDiaryEntries,
     saveEntries,
-    searchEntriesPolls
+    saveEntry,
+    searchEntriesPolls,
+    deleteEntry
 } from '../../lib/diary-entries.js';
 
 export default async function handler(req, res) {
@@ -14,7 +16,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { action, dateRange, userId, date, limit, offset, payload, query } = req.body;
+    const { action, dateRange, userId, date, limit, offset, payload, query, id } = req.body || {};
     const supabase = createUserClient();
 
     switch (action) {
@@ -30,8 +32,16 @@ export default async function handler(req, res) {
             const result = await saveEntries(supabase, payload);
             return res.status(200).json(result);
         }
+        case 'save_entry': {
+            const result = await saveEntry(supabase, payload);
+            return res.status(200).json(result);
+        }
         case 'search_entries_polls': {
             const result = await searchEntriesPolls(supabase, query);
+            return res.status(200).json(result);
+        }
+        case 'delete_entry': {
+            const result = await deleteEntry(supabase, id);
             return res.status(200).json(result);
         }
     }

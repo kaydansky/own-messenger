@@ -2,7 +2,8 @@ import { createUserClient } from '../../lib/supabase-server.js';
 import { setHeaders } from '../../lib/headers.js';
 import { 
     getUsers,
-    getUser
+    getUser,
+    updatreAvatar
 } from '../../lib/users.js';
 
 export default async function handler(req, res) {
@@ -12,7 +13,7 @@ export default async function handler(req, res) {
         return res.status(200).end();
     }
 
-    const { action, userId } = req.body || {};
+    const { action, userId, avatarUrl } = req.body || {};
     const supabase = createUserClient();
 
     switch (action) {
@@ -22,6 +23,10 @@ export default async function handler(req, res) {
         }
         case 'get_user': {
             const result = await getUser(supabase, userId);
+            return res.status(200).json(result);
+        }
+        case 'update_avatar': {
+            const result = await updatreAvatar(supabase, userId, avatarUrl);
             return res.status(200).json(result);
         }
     }
