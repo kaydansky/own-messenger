@@ -286,27 +286,30 @@ class DiaryApp {
     async init() {
         this.initTheme();
         this.initEventListeners();
-        
-        // Check for navigation target from localStorage (e.g., from quote click)
         this.checkNavigationTarget();
 
         // Initialize LikeDislikeManager for authenticated users
         if (this.user) {
             this.likeDislikeManager = new LikeDislikeManager(this);
+            await this.updateNotificationButtonState(); // <-- SYNC STATE FROM DB
             this.initPushNotifications();
         }
 
-        this.selectedDate = await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());
+        this.selectedDate = await this.loadEntriesForMonth(
+            this.currentDate.getFullYear(),
+            this.currentDate.getMonth()
+        );
         this.updateUI();
         this.handleNotificationClick();
         this.showEntries(this.selectedDate);
-        
-        // Load contacts list (non‑blocking)
-        this.loadContactsList().catch(err => console.error('Failed to load contacts list:', err));
-        
-        // Start private messages broadcast channel
+        this.loadContactsList().catch(err =>
+            console.error('Failed to load contacts list:', err)
+        );
+
         if (this.user && this.user.is_anonymous !== true) {
-            this.broadcastManager.broadcastPrivate().catch(err => console.error('Failed to start private broadcast:', err));
+            this.broadcastManager.broadcastPrivate().catch(err =>
+                console.error('Failed to start private broadcast:', err)
+            );
         }
     }
 
@@ -487,20 +490,44 @@ class DiaryApp {
     // Update notification button state
     async updateNotificationButtonState() {
         const notificationsBtn = document.getElementById('notificationsBtn');
-        const result = await this.authManager.callDbAPI('init_push_notifications', { userId: this.user.id }, '/api/rpc/notification');
-        
-        this.isNotificationsEnabled = !!result.data;
-        const icon = notificationsBtn.querySelector('i');
-        const span = notificationsBtn.querySelector('span');
-        
-        if (this.isNotificationsEnabled) {
-            icon.className = 'bi bi-bell-slash';
-            span.setAttribute('data-i18n', 'turnOffNotifications');
-            span.textContent = this.t('turnOffNotifications');
-        } else {
-            icon.className = 'bi bi-bell';
-            span.setAttribute('data-i18n', 'turnOnNotifications');
-            span.textContent = this.t('turnOnNotifications');
+        if (!notificationsBtn || !this.user) return;
+
+        try {
+            const result = await this.authManager.callDbAPI(
+                'init_push_notifications',
+                { userId: this.user.id },
+                '/api/rpc/notification'
+            );
+
+            if (result?.error) {
+                console.error('Error checking notification state:', result.error);
+                this.isNotificationsEnabled = false;
+                return;
+            }
+
+            // Robust check: supports object (single row) or array (multiple rows)
+            const data = result?.data;
+            if (Array.isArray(data)) {
+                this.isNotificationsEnabled = data.length > 0;
+            } else {
+                this.isNotificationsEnabled = !!data;
+            }
+
+            const icon = notificationsBtn.querySelector('i');
+            const span = notificationsBtn.querySelector('span');
+
+            if (this.isNotificationsEnabled) {
+                icon.className = 'bi bi-bell-slash';
+                span.setAttribute('data-i18n', 'turnOffNotifications');
+                span.textContent = this.t('turnOffNotifications');
+            } else {
+                icon.className = 'bi bi-bell';
+                span.setAttribute('data-i18n', 'turnOnNotifications');
+                span.textContent = this.t('turnOnNotifications');
+            }
+        } catch (error) {
+            console.error('Failed to update notification button state:', error);
+            this.isNotificationsEnabled = false;
         }
     }
 
@@ -541,8 +568,12 @@ class DiaryApp {
             }
 
             const result = await this.authManager.callDbAPI('subscribe_user', { userId: this.user.id, subscription: subscription.toJSON() }, '/api/rpc/notification');
-            if (result?.error) throw result.error;
-            
+            if (result?.error) {
+                // If subscription already exists in DB, treat as success
+                const isDuplicate = result.error.message && result.error.message.includes('duplicate key value violates unique constraint');
+                if (!isDuplicate) throw result.error;
+            }
+
             await this.updateNotificationButtonState();
             this.showToast(this.t('notificationsEnabled'));
         } catch (error) {
@@ -554,8 +585,12 @@ class DiaryApp {
     // Unsubscribe from notifications
     async unsubscribeFromNotifications() {
         try {
-            const result = await this.authManager.callDbAPI('un_subscribe_user', { userId: this.user.id }, '/api/rpc/notification');
-            if (result?.error) throw error;
+            const result = await this.authManager.callDbAPI(
+                'un_subscribe_user',
+                { userId: this.user.id },
+                '/api/rpc/notification'
+            );
+            if (result?.error) throw result.error; // Fixed: was `throw error`
             
             await this.updateNotificationButtonState();
             this.showToast(this.t('notificationsDisabled'));
@@ -569,11 +604,10 @@ class DiaryApp {
     async initPushNotifications() {
         const hasDismissed = localStorage.getItem('notificationBannerDismissed');
         if (hasDismissed) return;
-        
-        const result = await this.authManager.callDbAPI('init_push_notifications', { userId: this.user.id }, '/api/rpc/notification');
-        
-        if (result.data) return; // Already subscribed
-        
+
+        // State was already synced in init() via updateNotificationButtonState()
+        if (this.isNotificationsEnabled) return; // Already subscribed
+
         // Show banner for new users
         if (Notification.permission !== 'denied') {
             this.showNotificationBanner();
@@ -675,7 +709,7 @@ class DiaryApp {
                 console.warn('No active service worker available');
                 return;
             }
-            
+
             sw.postMessage({
                 type: 'CONVERSATION_STATE_UPDATE',
                 isViewingConversation: isViewingConversation,
