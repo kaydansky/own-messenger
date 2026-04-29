@@ -4,12 +4,29 @@ import webpush from 'npm:web-push@3.6.6'
 
 serve(async (req) => {
   // CORS
-  const siteUrl = 'https://snt-tishinka.vercel.app'
-  const allowedOrigin = siteUrl.replace(/\/$/, '') || '*'
+  const siteUrl = (Deno.env.get('SITE_URL') || 'https://snt-tishinka.vercel.app').replace(/\/$/, '')
+  const requestOrigin = req.headers.get('origin') || ''
+  const allowAllOrigins = Deno.env.get('CORS_ALLOW_ALL') === 'true'
+  const allowedOrigins = new Set([
+    siteUrl,
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://192.168.1.100:8080'
+  ])
+
+  const allowOrigin = allowAllOrigins
+    ? '*'
+    : requestOrigin && allowedOrigins.has(requestOrigin)
+      ? requestOrigin
+      : siteUrl
+
   const corsHeaders: Record<string, string> = {
-    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey, x-client-info',
+    'Vary': 'Origin',
   }
 
   const json = (body: unknown, status = 200) =>
