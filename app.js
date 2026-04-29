@@ -210,6 +210,9 @@ class DiaryApp {
                 this.authManager.showSignIn();
                 tabId = 'chatTab';
             }
+
+            if (tabId === 'chatTab') _handleConversationBack();
+            
             // Update active button
             tabButtons.forEach(btn => {
                 if (btn.dataset.tab === tabId) {
