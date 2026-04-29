@@ -37,6 +37,8 @@ export default async function handler(req, res) {
             if (!fileName || !blob) {
                 return res.status(400).json({ error: { message: 'fileName and blob are required' } });
             }
+            // Convert base64 string to Buffer if sent as JSON
+            const fileBlob = typeof blob === 'string' ? Buffer.from(blob, 'base64') : blob;
             const result = await saveImage(supabase, fileName, blob);
             return res.status(200).json(result);
         }

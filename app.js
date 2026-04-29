@@ -1788,21 +1788,24 @@ class DiaryApp {
         if (!fileName) {
             fileName = `${this.user.id}/${Date.now()}.jpg`;
         }
+
+        // Convert blob to base64 for JSON transport
+        const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
         
         // Upload image using FormData to properly handle blob
-        const token = this.authManager.getStoredAuthToken();
-        const formData = new FormData();
-        formData.append('action', 'save_image');
-        formData.append('fileName', fileName);
-        formData.append('blob', blob);
-        
+        const token = this.authManager.getStoredAuthToken();     
         const response = await fetch(VERCEL_URL + '/api/rpc/storage', {
             method: 'POST',
             headers: {
+                'Content-Type': 'application/json',
                 ...(token ? { Authorization: `Bearer ${token}` } : {})
-                // Don't set Content-Type header - browser will set it with boundary for FormData
             },
-            body: formData
+            body: JSON.stringify({ action: 'save_image', fileName, blob: base64 })
         });
         
         const responseText = await response.text();
