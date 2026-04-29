@@ -19,7 +19,12 @@ export class AuthManager {
             body: JSON.stringify({ action, ...params })
         });
 
-        return await response.json();
+        const text = await response.text();
+        try {
+            return JSON.parse(text);
+        } catch {
+            return { error: { message: text || `Server error: ${response.status}` } };
+        }
     }
 
     clearStoredAuthSession() {
@@ -327,7 +332,7 @@ export class AuthManager {
         this.updateAuthUI();
         this.showMainApp();
     }
-
+        
 
     async signUp(email, password, username) {
         const valid = await this.checkRegistrationLink(this.urlParams.get('code'));

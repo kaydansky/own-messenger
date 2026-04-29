@@ -1805,7 +1805,13 @@ class DiaryApp {
             body: formData
         });
         
-        const resultSave = await response.json();
+        const responseText = await response.text();
+        let resultSave;
+        try {
+            resultSave = JSON.parse(responseText);
+        } catch {
+            throw new Error(`Image upload failed: ${responseText || `Server error ${response.status}`}`);
+        }
 
         if (resultSave?.error) {
             console.error('Supabase storage upload failed:', resultSave.error);
@@ -2014,7 +2020,7 @@ class DiaryApp {
             this.replyBtnSeparator.classList.add('hidden');
             return;
         }
-
+        
         if (this.entries && this.entries[this.selectedDate] && this.entries[this.selectedDate].length > 0) {
             this.replyButton.classList.remove('hidden');
             this.replyBtnSeparator.classList.remove('hidden');
@@ -2023,7 +2029,7 @@ class DiaryApp {
             this.replyBtnSeparator.classList.add('hidden');
         }
     }
-
+        
     toggleAddPollBtn() {
         if (!this.user || this.user.is_anonymous === true) return;
 
@@ -2059,7 +2065,7 @@ class DiaryApp {
             const pollElement = document.querySelector(
             `.entry-item[data-poll-id="${entry.id}"]`
             );
-
+            
             if (!pollElement) return;
 
             const countdownEl = pollElement.querySelector(
@@ -2075,7 +2081,7 @@ class DiaryApp {
                 clearInterval(pollCountdowns.get(entry.id));
                 pollCountdowns.delete(entry.id);
             }
-
+            
             if (!isExpired && !pollCountdowns.has(entry.id)) {
                 const intervalId = setInterval(() => {
                     const nowExpired = this.isPollExpired(entry);
@@ -2486,7 +2492,7 @@ class DiaryApp {
             if (e.target.closest('input[type="radio"]') || e.target.closest('.menu-btn')) {
                 return;
             }
-            
+
             const pollDate = date; // date parameter is poll.date
             if (pollDate) {
                 const [year, month, day] = pollDate.split('-').map(Number);
