@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.11.2';
+const CACHE_NAME = 'diary-cloud-v1.11.3';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -164,12 +164,12 @@ self.addEventListener('message', event => {
             isAppFocused: event.data.isAppFocused
         });
 
-        if (clientId) {
-            console.log('[Service Worker] Conversation state updated:', {
-                clientId,
-                state: conversationStateByClient.get(clientId)
-            });
-        }
+        // if (clientId) {
+        //     console.log('[Service Worker] Conversation state updated:', {
+        //         clientId,
+        //         state: conversationStateByClient.get(clientId)
+        //     });
+        // }
     }
 });
 
@@ -193,9 +193,9 @@ self.addEventListener('push', event => {
             const suppressNotification = await shouldSuppressPrivateMessageNotification(senderUserId);
 
             if (suppressNotification) {
-                console.log('[Service Worker] Suppressing private message notification for active focused conversation', {
-                    senderUserId
-                });
+                // console.log('[Service Worker] Suppressing private message notification for active focused conversation', {
+                //     senderUserId
+                // });
                 return;
             }
         }

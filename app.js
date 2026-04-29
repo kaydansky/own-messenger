@@ -211,8 +211,8 @@ class DiaryApp {
                 tabId = 'chatTab';
             }
 
-            if (tabId === 'chatTab') _handleConversationBack();
-            
+            if (tabId === 'chatTab') this._handleConversationBack();
+
             // Update active button
             tabButtons.forEach(btn => {
                 if (btn.dataset.tab === tabId) {
