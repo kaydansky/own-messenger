@@ -393,7 +393,7 @@ export class ImageManager {
         const urlParts = imageUrl.split('/object/public/diary-images/');
         if (urlParts.length > 1) {
             const filePath = decodeURIComponent(urlParts[1]);
-            await app.authManager.callDbAPI('delete_image', { fileName: filePath }, 'api/rpc/storage');
+            await app.authManager.callDbAPI('delete_image', { fileName: filePath }, '/api/rpc/storage');
         }
     }
 
