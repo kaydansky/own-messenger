@@ -362,6 +362,7 @@ class DiaryApp {
             return;
         }
 
+        this.switchToChatTab();
         const [year, month] = date.split('-').map(Number);
         this.currentDate = new Date(year, month - 1, 1);
         this.selectedDate = date;
@@ -469,6 +470,34 @@ class DiaryApp {
 
         // Load contacts list
         this.loadContactsList();
+        
+        return true;
+    }
+
+    switchToChatTab() {
+        const tabButtons = document.querySelectorAll('.main-tab');
+        const tabPanes = document.querySelectorAll('.tab-pane');
+
+        // Update active button
+        tabButtons.forEach(btn => {
+            if (btn.dataset.tab === 'chatTab') {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        // Show active pane
+        tabPanes.forEach(pane => {
+            if (pane.id === 'chatTab') {
+                pane.classList.add('active');
+            } else {
+                pane.classList.remove('active');
+            }
+        });
+
+        // Save selected tab to localStorage
+        localStorage.setItem('selectedTab', 'chatTab');
         
         return true;
     }
