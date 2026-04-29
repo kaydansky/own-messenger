@@ -1465,7 +1465,7 @@ class DiaryApp {
         try {
             const result = await this.authManager.callDbAPI('get_poll_vote_counts', { pollIds }, '/api/rpc/polling');
 
-            if (!result.voteCounts) return;
+            if (!result) return;
 
             // Determine which entries to update
             const entriesToUpdate = targetEntries || this.entries;
@@ -1474,7 +1474,7 @@ class DiaryApp {
 
             if (isGroupedByDate) {
                 // Update vote counts in grouped entries (by date)
-                result.voteCounts.forEach(voteCount => {
+                result.forEach(voteCount => {
                     for (const date in entriesToUpdate) {
                         const poll = entriesToUpdate[date].find(entry =>
                             entry.type === 'poll' &&
@@ -1492,7 +1492,7 @@ class DiaryApp {
                 });
             } else {
                 // Update vote counts in flat array
-                result.voteCounts.forEach(voteCount => {
+                result.forEach(voteCount => {
                     const poll = entriesToUpdate.find(entry =>
                         entry.type === 'poll' &&
                         entry.options.some(option => option.id === voteCount.option_id)
