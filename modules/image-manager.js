@@ -28,16 +28,12 @@ export class ImageManager {
         this.app.mobileImageOptions.classList.add('show');
     }
 
-    hideMobileOptions() {
-        this.app.mobileImageOptions.classList.remove('show');
-    }
-
     async processImageFile(file) {
         const app = this.app;
         if (!file) return;
         if (!app.currentEntryDate) app.currentEntryDate = app.selectedDate;
         if (!app.currentEntryDate) app.currentEntryDate = app.formatDateKey(new Date());
-        this.hideMobileOptions();
+        app.hideMobileOptions();
 
         const entryDate = app.currentEntryDate;
         const entry = app.currentEntryId && app.entries[entryDate]

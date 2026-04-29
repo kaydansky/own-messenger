@@ -17,29 +17,32 @@ export default async function handler(req, res) {
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const supabase = createUserClient(token);
 
-    // Handle FormData for blob uploads
-    let action, fileName, blob;
-    
-    if (req.headers['content-type']?.includes('multipart/form-data')) {
-        const formData = await req.formData();
-        action = formData.get('action');
-        fileName = formData.get('fileName');
-        blob = formData.get('blob');
-    } else {
-        const requestBody = req.body || {};
-        action = requestBody.action;
-        fileName = requestBody.fileName;
-        blob = requestBody.blob;
-    }
+    // Handle upload request body
+    let action, fileName, blob, contentType;
+
+    const requestBody = req.body || {};
+    action = requestBody.action;
+    fileName = requestBody.fileName;
+    blob = requestBody.blob;
+    contentType = (requestBody.contentType || 'image/jpeg').split(';')[0].trim();
 
     switch(action) {
         case 'save_image': {
             if (!fileName || !blob) {
                 return res.status(400).json({ error: { message: 'fileName and blob are required' } });
             }
+
+            // Some clients may send a data URL (data:image/jpeg;base64,....), not pure base64.
+            const base64Payload = typeof blob === 'string'
+                ? blob.replace(/^data:[^;]+;base64,/, '')
+                : blob;
+
             // Convert base64 string to Buffer if sent as JSON
-            const fileBlob = typeof blob === 'string' ? Buffer.from(blob, 'base64') : blob;
-            const result = await saveImage(supabase, fileName, blob);
+            const fileBlob = typeof base64Payload === 'string'
+                ? Buffer.from(base64Payload, 'base64')
+                : base64Payload;
+            
+            const result = await saveImage(supabase, fileName, fileBlob, contentType, token);
             return res.status(200).json(result);
         }
         case 'get_url': {

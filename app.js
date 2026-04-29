@@ -1797,15 +1797,21 @@ class DiaryApp {
             reader.readAsDataURL(blob);
         });
         
-        // Upload image using FormData to properly handle blob
+        // Upload image as base64 payload with explicit mime type
         const token = this.authManager.getStoredAuthToken();     
+        const detectedContentType = blob?.type || 'image/jpeg';
         const response = await fetch(VERCEL_URL + '/api/rpc/storage', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 ...(token ? { Authorization: `Bearer ${token}` } : {})
             },
-            body: JSON.stringify({ action: 'save_image', fileName, blob: base64 })
+            body: JSON.stringify({
+                action: 'save_image',
+                fileName,
+                blob: base64,
+                contentType: detectedContentType
+            })
         });
         
         const responseText = await response.text();
@@ -3709,6 +3715,10 @@ class DiaryApp {
     // Hide language modal
     hideLanguageModal() {
         this.modalManager.hide('language');
+    }
+
+    hideMobileOptions() {
+        this.mobileImageOptions.classList.remove('show');
     }
 
     // Fill account modal user info (avatar + username)

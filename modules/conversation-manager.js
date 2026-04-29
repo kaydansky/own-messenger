@@ -1097,16 +1097,18 @@ export class ConversationManager {
             if (entry.text && entry.text.trim()) textSpan.textContent = entry.text;
             if (entry.images && entry.images.length > 0) {
                 entry.images.forEach(imgUrl => {
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
                     const imgWrapper = document.createElement('div');
                     imgWrapper.className = 'conversation-image-wrapper';
                     const img = document.createElement('img');
-                    img.src = imgUrl;
+                    img.src = proxiedUrl;
                     img.className = 'conversation-image-thumbnail';
                     img.loading = 'lazy';
                     img.addEventListener('click', (e) => { 
                         e.preventDefault();
+                        e.stopPropagation();
                         app.hideEntryActionsModal();
-                        app.showImageModal(imgUrl);
+                        app.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     textSpan.appendChild(imgWrapper);
