@@ -7,7 +7,7 @@ export class ImageManager {
         const app = this.app;
         const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         if (isMobile) {
-            app.showMobileOptions();
+            this.showMobileOptions();
         } else {
             app.fileInput.click();
         }

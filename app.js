@@ -831,6 +831,7 @@ class DiaryApp {
         this.entryTextarea = document.getElementById('entryTextarea');
         this.saveEntryBtn = document.getElementById('saveEntryBtn');
         this.clearEntryBtn = document.getElementById('clearEntryBtn');
+        this.clearCacheBtn = document.getElementById('clearCacheBtn');
         
         // Reply quote elements
         this.replyQuoteDisplay = document.getElementById('replyQuoteDisplay');
@@ -1152,6 +1153,10 @@ class DiaryApp {
         });
         document.getElementById('closeUserEntriesBtn').addEventListener('click', () => this.hideUserEntriesModal());
         document.getElementById('loadMoreEntriesBtn').addEventListener('click', () => this.loadMoreUserEntries());
+        
+        if (!this.user || (this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru')) {
+            this.clearCacheBtn.classList.add('hidden');
+        }
         
         document.getElementById('clearCacheBtn').addEventListener('click', () => this.clearCache());
         document.addEventListener('click', () => this.hideHeaderMenu());
