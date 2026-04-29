@@ -153,7 +153,7 @@ export class PollManager {
 
         try {
             // Check if user has already voted
-            const resultCheck = await app.authManager.callDbAPI('check_user_voted', { pollId, userId: app.user.id }, '/api/rpc/polling/');
+        const resultCheck = await app.authManager.callDbAPI('check_user_voted', { pollId, userId: app.user.id }, '/api/rpc/polling');
 
             if (resultCheck?.existingVote) {
                 alert(app.t('alertAlreadyVoted'));
