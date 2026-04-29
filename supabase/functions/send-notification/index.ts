@@ -160,7 +160,9 @@ serve(async (req) => {
         url: '/',
         date: date,
         entryId: entryId,
-        type: type
+        type: type,       // sender id for suppression matching
+        senderUserId: userId,    // optional alias for SW compatibility
+        contactId: contactId
       }
     })
 

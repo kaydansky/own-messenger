@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.11.1';
+const CACHE_NAME = 'diary-cloud-v1.11.2';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -99,12 +99,18 @@ self.addEventListener('fetch', event => {
 const CONVERSATION_STATE_MAX_AGE_MS = 60000;
 const conversationStateByClient = new Map();
 
+function normalizeId(value) {
+    if (value === null || value === undefined) return null;
+    const str = String(value).trim();
+    return str.length > 0 ? str : null;
+}
+
 function setConversationStateForClient(clientId, nextState) {
     if (!clientId) return;
 
     conversationStateByClient.set(clientId, {
         isViewingConversation: nextState.isViewingConversation === true,
-        viewingUserId: nextState.viewingUserId || null,
+        viewingUserId: normalizeId(nextState.viewingUserId),
         isAppFocused: nextState.isAppFocused === true,
         lastUpdated: Date.now()
     });
@@ -118,7 +124,8 @@ function setConversationStateForClient(clientId, nextState) {
 }
 
 async function shouldSuppressPrivateMessageNotification(senderUserId) {
-    if (!senderUserId) return false;
+    const normalizedSenderUserId = normalizeId(senderUserId);
+    if (!normalizedSenderUserId) return false;
 
     const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (!windowClients || windowClients.length === 0) return false;
@@ -133,10 +140,8 @@ async function shouldSuppressPrivateMessageNotification(senderUserId) {
         if (!state) continue;
 
         const stateIsFresh = (now - (state.lastUpdated || 0)) < CONVERSATION_STATE_MAX_AGE_MS;
-        const isMatchingConversation = Boolean(
-            state.viewingUserId &&
-            state.viewingUserId === senderUserId
-        );
+        const isMatchingConversation =
+            normalizeId(state.viewingUserId) === normalizedSenderUserId;
 
         if (stateIsFresh && state.isViewingConversation && state.isAppFocused && isMatchingConversation) {
             return true;
@@ -184,7 +189,7 @@ self.addEventListener('push', event => {
         const notificationType = pushData.type;
 
         if (notificationType === 'private_message') {
-            const senderUserId = pushData.userId || pushData.senderUserId || null;
+            const senderUserId = pushData.senderUserId;
             const suppressNotification = await shouldSuppressPrivateMessageNotification(senderUserId);
 
             if (suppressNotification) {
