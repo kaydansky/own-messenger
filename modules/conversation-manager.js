@@ -798,6 +798,13 @@ export class ConversationManager {
         if (contactsListSection) contactsListSection.classList.add('hidden');
         if (conversationSection) conversationSection.classList.remove('hidden');
         if (conversationContactName) conversationContactName.textContent = contactUsername;
+
+        // Re-sync after DOM visibility change to keep SW focus-state accurate
+        await app.updateServiceWorkerConversationState(
+            true,
+            contactUserId,
+            document.visibilityState === 'visible' && document.hasFocus()
+        );
         if (conversationMessages) conversationMessages.innerHTML = '';
 
         if (conversationMessages) {

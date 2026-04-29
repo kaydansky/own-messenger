@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.10.7';
+const CACHE_NAME = 'diary-cloud-v1.10.8';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -94,55 +94,119 @@ self.addEventListener('fetch', event => {
     );
 });
 
-// Global state for conversation view
-let conversationState = {
-    isViewingConversation: false,
-    viewingUserId: null,
-    lastUpdated: 0
-};
+// Per-client state for conversation view.
+// This avoids stale/global mismatches when multiple tabs are open.
+const CONVERSATION_STATE_MAX_AGE_MS = 60000;
+const conversationStateByClient = new Map();
+
+function setConversationStateForClient(clientId, nextState) {
+    if (!clientId) return;
+
+    conversationStateByClient.set(clientId, {
+        isViewingConversation: nextState.isViewingConversation === true,
+        viewingUserId: nextState.viewingUserId || null,
+        isAppFocused: nextState.isAppFocused === true,
+        lastUpdated: Date.now()
+    });
+
+    const now = Date.now();
+    for (const [id, state] of conversationStateByClient.entries()) {
+        if (!state || (now - (state.lastUpdated || 0)) > (CONVERSATION_STATE_MAX_AGE_MS * 2)) {
+            conversationStateByClient.delete(id);
+        }
+    }
+}
+
+async function shouldSuppressPrivateMessageNotification(senderUserId) {
+    if (!senderUserId) return false;
+
+    const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!windowClients || windowClients.length === 0) return false;
+
+    const now = Date.now();
+
+    for (const client of windowClients) {
+        const isClientVisibleAndFocused = client.visibilityState === 'visible' && client.focused === true;
+        if (!isClientVisibleAndFocused) continue;
+
+        const state = conversationStateByClient.get(client.id);
+        if (!state) continue;
+
+        const stateIsFresh = (now - (state.lastUpdated || 0)) < CONVERSATION_STATE_MAX_AGE_MS;
+        const isMatchingConversation = Boolean(
+            state.viewingUserId &&
+            state.viewingUserId === senderUserId
+        );
+
+        if (stateIsFresh && state.isViewingConversation && state.isAppFocused && isMatchingConversation) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
         self.skipWaiting();
     }
-    
-    // Update conversation state from client
+
     if (event.data && event.data.type === 'CONVERSATION_STATE_UPDATE') {
-        conversationState = {
-            isViewingConversation: event.data.isViewingConversation || false,
-            viewingUserId: event.data.viewingUserId || null,
-            lastUpdated: Date.now()
-        };
-        console.log('[Service Worker] Conversation state updated:', conversationState);
+        const clientId = event.source && event.source.id ? event.source.id : null;
+        setConversationStateForClient(clientId, {
+            isViewingConversation: event.data.isViewingConversation,
+            viewingUserId: event.data.viewingUserId,
+            isAppFocused: event.data.isAppFocused
+        });
+
+        if (clientId) {
+            console.log('[Service Worker] Conversation state updated:', {
+                clientId,
+                state: conversationStateByClient.get(clientId)
+            });
+        }
     }
 });
 
 // Push notification handler
 self.addEventListener('push', event => {
-    const data = event.data ? event.data.json() : {};
-    const notificationType = data.data?.type;
-    // console.log(conversationState);
-    
-    // Check if we should suppress this notification
-    console.log('[Service Worker] Conversation state in service worker:', conversationState.isViewingConversation);
-    if (notificationType === 'private_message' && conversationState.isViewingConversation) {
-        // User is viewing a conversation, suppress private message notification
-        console.log('[Service Worker] Suppressing private message notification - user is viewing conversation');
-        return;
-    }
-    
-    const options = {
-        body: data.body || 'Новое сообщение | Тишинка',
-        icon: data.icon || 'assets/icons/favicon-16x16.png',
-        badge: data.badge || 'assets/icons/favicon-32x32.png',
-        vibrate: [200, 100, 200],
-        tag: 'diary-entry-update',
-        renotify: true,
-        data: data.data || {}
-    };
-    event.waitUntil(
-        self.registration.showNotification(data.title || 'PWA Чат', options)
-    );
+    event.waitUntil((async () => {
+        let payload = {};
+
+        try {
+            payload = event.data ? event.data.json() : {};
+        } catch (error) {
+            console.error('[Service Worker] Failed to parse push payload as JSON:', error);
+            payload = {};
+        }
+
+        const pushData = payload.data || {};
+        const notificationType = pushData.type;
+
+        if (notificationType === 'private_message') {
+            const senderUserId = pushData.userId || pushData.senderUserId || null;
+            const suppressNotification = await shouldSuppressPrivateMessageNotification(senderUserId);
+
+            if (suppressNotification) {
+                console.log('[Service Worker] Suppressing private message notification for active focused conversation', {
+                    senderUserId
+                });
+                return;
+            }
+        }
+
+        const options = {
+            body: payload.body || 'Новое сообщение | Тишинка',
+            icon: payload.icon || 'assets/icons/favicon-16x16.png',
+            badge: payload.badge || 'assets/icons/favicon-32x32.png',
+            vibrate: [200, 100, 200],
+            tag: 'diary-entry-update',
+            renotify: true,
+            data: pushData
+        };
+
+        await self.registration.showNotification(payload.title || 'PWA Чат', options);
+    })());
 });
 
 // Notification click handler

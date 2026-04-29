@@ -60,6 +60,7 @@ class DiaryApp {
         
         this.initServiceWorker();
         this.initElements();
+        this._bindConversationFocusStateEvents();
         this.registerModals();
         this.initAuth();
     }
@@ -87,6 +88,32 @@ class DiaryApp {
             this.eventRegistry.add(navigator.serviceWorker, 'controllerchange', controllerChangeHandler);
             this.eventRegistry.add(window, 'beforeunload', () => this.eventRegistry.clear());
         }
+    }
+
+    _bindConversationFocusStateEvents() {
+        if (this._conversationFocusStateEventsBound) return;
+        this._conversationFocusStateEventsBound = true;
+
+        const syncState = () => {
+            const isConversationVisible = Boolean(
+                this.currentViewingUserId &&
+                this.conversationSection &&
+                !this.conversationSection.classList.contains('hidden')
+            );
+
+            this.updateServiceWorkerConversationState(
+                isConversationVisible,
+                isConversationVisible ? this.currentViewingUserId : null,
+                document.visibilityState === 'visible' && document.hasFocus()
+            );
+        };
+
+        this._syncConversationFocusState = syncState;
+
+        document.addEventListener('visibilitychange', syncState);
+        ['focus', 'blur', 'pageshow', 'pagehide'].forEach(eventName => {
+            window.addEventListener(eventName, syncState);
+        });
     }
 
     // Initialize language from localStorage or browser
@@ -686,12 +713,15 @@ class DiaryApp {
     }
 
     // Update service worker with current conversation state
-    async updateServiceWorkerConversationState(isViewingConversation = false, viewingUserId = null) {
-        // console.log('Conversation state in app.js:', isViewingConversation);
+    async updateServiceWorkerConversationState(isViewingConversation = false, viewingUserId = null, isAppFocused = null) {
         if (!('serviceWorker' in navigator)) {
             console.warn('Service worker not supported');
             return;
         }
+        
+        const focused = isAppFocused === null
+            ? (document.visibilityState === 'visible' && document.hasFocus())
+            : isAppFocused === true;
         
         try {
             // Wait for service worker to be ready
@@ -708,9 +738,9 @@ class DiaryApp {
             sw.postMessage({
                 type: 'CONVERSATION_STATE_UPDATE',
                 isViewingConversation: isViewingConversation,
-                viewingUserId: viewingUserId
+                viewingUserId: viewingUserId,
+                isAppFocused: focused
             });
-            // console.log('Sent conversation state update to service worker:', { isViewingConversation, viewingUserId });
         } catch (error) {
             console.error('Failed to update service worker conversation state:', error);
         }
@@ -5240,6 +5270,11 @@ class DiaryApp {
             window.removeEventListener('popstate', this._conversationPopStateHandler);
             this._conversationPopStateHandler = null;
         }
+        
+        // Immediately sync SW state to avoid suppressing notifications after leaving conversation
+        this.updateServiceWorkerConversationState(false, null).catch(err =>
+            console.error('Failed to sync service worker conversation state:', err)
+        );
         
         // Refresh the contacts list to update last message preview
         this.loadContactsList(true).catch(err => console.error('Failed to refresh contacts list:', err));
