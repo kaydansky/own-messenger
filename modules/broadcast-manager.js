@@ -12,16 +12,31 @@ export class BroadcastManager {
     }
 
     _initSupabase() {
-        if (this.supabase) return true;
+        if (this.supabase) {
+            this._ensureRealtimeAuth();
+            return true;
+        }
         if (typeof window !== 'undefined' && window.supabase?.createClient) {
             try {
                 this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                this._ensureRealtimeAuth();
                 return true;
             } catch (err) {
                 console.warn('[Broadcast] Supabase client creation failed:', err);
             }
         }
         return false;
+    }
+
+    // Private channels require an authenticated JWT on the Realtime client.
+    // Because this app manages its own auth session, we must push the token
+    // into Supabase realtime explicitly.
+    _ensureRealtimeAuth() {
+        if (!this.supabase) return;
+        const token = this.app.authManager?.getStoredAuthToken?.();
+        if (token) {
+            this.supabase.realtime.setAuth(token);
+        }
     }
 
     // Update badge count directly without fetching from database
