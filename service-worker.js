@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.10.9';
+const CACHE_NAME = 'diary-cloud-v1.11.0';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -213,16 +213,34 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
     event.notification.close();
     
-    const data = event.notification.data || {};
-    let url = '/';
-    
-    if (data.date && data.entryId && data.type) {
-        url = `/?date=${data.date}&entryId=${data.entryId}&type=${data.type}`;
-    }
-    
-    event.waitUntil(
-        clients.openWindow(url)
-    );
+    event.waitUntil((async () => {
+        const data = event.notification?.data || {};
+        const targetUrl = new URL('/', self.location.origin);
+
+        if (data.type) targetUrl.searchParams.set('type', data.type);
+        if (data.entryId) targetUrl.searchParams.set('entryId', data.entryId);
+        if (data.date) targetUrl.searchParams.set('date', data.date);
+        if (data.contactId) targetUrl.searchParams.set('contactId', data.contactId);
+
+        const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const appClient = windowClients.find(client => {
+            try {
+                return new URL(client.url).origin === self.location.origin;
+            } catch {
+                return false;
+            }
+        });
+
+        if (appClient) {
+            if (typeof appClient.navigate === 'function') {
+                await appClient.navigate(targetUrl.toString());
+            }
+            await appClient.focus();
+            return;
+        }
+
+        await clients.openWindow(targetUrl.toString());
+    })());
 });
 
 // Handle push subscription change (e.g., when the browser refreshes the subscription)

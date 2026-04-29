@@ -347,24 +347,33 @@ class DiaryApp {
         const entryId = params.get('entryId');
         const type = params.get('type');
         
-        if (type && type !== 'private_message') {
-            const [year, month] = date.split('-').map(Number);
-            this.currentDate = new Date(year, month - 1, 1);
-            this.selectedDate = date;
-            this.loadEntriesForMonth(year, month - 1).then(() => {
-                this.renderCalendar();
-                this.showEntries(date);
-                this.entriesSection.classList.remove('hidden');
-                if (entryId) {
-                    this.scrollToEntry(entryId);
-                }
-            });
-            window.history.replaceState({}, '', '/');
-        } else if (type) {
+        if (!type) return;
+
+        if (type === 'private_message') {
             // Handle private message notification
             this.handlePrivateMessageNotification(entryId);
             window.history.replaceState({}, '', '/');
+            return;
         }
+
+        if (!date) {
+            console.warn('Notification click missing date for non-private type:', { type, entryId });
+            window.history.replaceState({}, '', '/');
+            return;
+        }
+
+        const [year, month] = date.split('-').map(Number);
+        this.currentDate = new Date(year, month - 1, 1);
+        this.selectedDate = date;
+        this.loadEntriesForMonth(year, month - 1).then(() => {
+            this.renderCalendar();
+            this.showEntries(date);
+            this.entriesSection.classList.remove('hidden');
+            if (entryId) {
+                this.scrollToEntry(entryId);
+            }
+        });
+        window.history.replaceState({}, '', '/');
     }
 
     // Handle private message notification
@@ -373,7 +382,7 @@ class DiaryApp {
             console.warn('No message ID or user not logged in');
             return;
         }
-
+        
         try {
             // Fetch the private message from supabase
             const resultMessages = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/notification');
@@ -397,14 +406,20 @@ class DiaryApp {
             }
 
             // Determine the contact user (sender)
-            const contactUserId = result.message.sender_id;
-            
+            const contactUserId = resultMessages.message.sender_id;
+
+            if (!contactUserId) {
+                console.warn('Private message sender is missing');
+                return;
+            }
+
             // Fetch contact username
             const resultUser = await this.authManager.callDbAPI('get_user', { userId: contactUserId}, '/api/rpc/users');
-            const contactUsername = resultUser?.data.username || '?';
+            const contactUsername = resultUser?.data?.username || '?';
 
             // Navigate to contactsTab
-            this.switchToContactsTab();
+            const switched = this.switchToContactsTab();
+            if (!switched) return;
 
             // Open conversation with the contact
             await this.conversationManager.showPrivateConversation(contactUserId, contactUsername);
@@ -413,7 +428,7 @@ class DiaryApp {
             setTimeout(() => {
                 this.scrollToPrivateMessage(messageId);
             }, 500);
-
+            
         } catch (error) {
             console.error('Error handling private message notification:', error);
         }
@@ -2874,7 +2889,7 @@ class DiaryApp {
             this.user.email === 'info@kaydansky.ru'
         );
         const entryDate = isAdmin ? this.selectedDate : this.formatDateKey(new Date());
-
+        
         const payload = {
             user_id: this.user.id,
             username: this.user.user_metadata?.username || null,
