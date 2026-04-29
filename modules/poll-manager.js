@@ -169,7 +169,7 @@ export class PollManager {
             }
 
             // Insert the vote
-            const resultVote = await app.authManager.callDbAPI('insert_vote', { pollId, userId: app.user.id, optionId }, '/api/rpc/polling/');
+            const resultVote = await app.authManager.callDbAPI('insert_vote', { pollId, userId: app.user.id, optionId }, '/api/rpc/polling');
 
             if (resultVote?.error) throw resultVote.error;
 
