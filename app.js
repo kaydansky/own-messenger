@@ -1281,12 +1281,8 @@ class DiaryApp {
             } catch (e) {
                 this.entries = Object.assign({}, this._monthCache.get(monthKey));
             }
-            // Compute and return the last date that has a diary entry (or any entry as fallback)
+            // Compute and return the last date that has any content
             const cachedDates = Object.keys(this.entries).sort().reverse();
-            for (const d of cachedDates) {
-                const items = this.entries[d] || [];
-                if (items.some(i => i.type === 'entry')) return d;
-            }
             for (const d of cachedDates) {
                 if ((this.entries[d] || []).length > 0) return d;
             }
@@ -1341,16 +1337,12 @@ class DiaryApp {
             this.hideLoadingOverlay();
         }
 
-        // After loading, return the last date in the month that has a diary entry.
+        // After loading, return the last date in the month that has any content.
         const loadedDates = Object.keys(this.entries).sort().reverse();
-        for (const d of loadedDates) {
-            const items = this.entries[d] || [];
-            if (items.some(i => i.type === 'entry')) return d;
-        }
-        // Fallback: return the last date that has any entries (including polls)
         for (const d of loadedDates) {
             if ((this.entries[d] || []).length > 0) return d;
         }
+
         return null;
     }
 
