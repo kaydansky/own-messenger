@@ -5,6 +5,8 @@ export class BroadcastManager {
         this.privateBroadcastChannel = null;
         this.app = app;
         this.unreadBadgeCount = null; // Cache for unread count, null means needs refresh
+        this._privateRealtimeRecovering = false;
+
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
@@ -69,6 +71,92 @@ export class BroadcastManager {
             this.unreadBadgeCount = null; // Reset cache to force refresh on next delta
         }
     }
+
+    _isSocketClosed1001Error(error) {
+        const message = (error?.message || error || '').toString().toLowerCase();
+        return message.includes('socket closed') && message.includes('1001');
+    }
+
+    async _attemptPrivateRealtimeReconnectThenFallback(reason = 'unknown') {
+        if (this._privateRealtimeRecovering) return;
+        this._privateRealtimeRecovering = true;
+
+        let fallbackReason = null;
+
+        try {
+            const app = this.app;
+            if (!app.user || app.user.is_anonymous === true) return;
+
+            const existingChannel = this.privateBroadcastChannel;
+            const isPollingChannel = existingChannel?.type === 'private-polling';
+            if (isPollingChannel) return;
+
+            if (existingChannel && this.supabase?.removeChannel) {
+                try {
+                    await this.supabase.removeChannel(existingChannel);
+                } catch (removeError) {
+                    console.warn('[Broadcast] Failed to remove private realtime channel before reconnect:', removeError);
+                }
+            }
+
+            this.privateBroadcastChannel = null;
+
+            // Retry once after a short delay (helps with transient browser/socket closes)
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            if (!app.user || app.user.is_anonymous === true) return;
+
+            if (!this._initSupabase()) {
+                fallbackReason = `supabase unavailable after reconnect attempt (${reason})`;
+                return;
+            }
+
+            this._ensureRealtimeAuth();
+            await this.broadcastPrivate();
+
+            const hasRealtimeChannel = this.privateBroadcastChannel && this.privateBroadcastChannel.type !== 'private-polling';
+            if (hasRealtimeChannel) {
+                console.log('[Broadcast] Reconnected private realtime channel successfully');
+                return;
+            }
+
+            fallbackReason = `reconnect did not subscribe (${reason})`;
+        } catch (error) {
+            console.error('[Broadcast] Private realtime reconnect attempt failed:', error);
+            fallbackReason = `reconnect error (${reason})`;
+        } finally {
+            this._privateRealtimeRecovering = false;
+        }
+
+        if (fallbackReason) {
+            await this._switchPrivateRealtimeToPolling(fallbackReason);
+        }
+    }
+
+    async _switchPrivateRealtimeToPolling(reason = 'unknown') {
+        if (this._privateRealtimeRecovering) return;
+
+        const existingChannel = this.privateBroadcastChannel;
+        if (existingChannel?.type === 'private-polling') {
+            return;
+        }
+
+        const isRealtimeChannel = existingChannel && existingChannel.type !== 'private-polling';
+
+        if (isRealtimeChannel && this.supabase?.removeChannel) {
+            try {
+                await this.supabase.removeChannel(existingChannel);
+            } catch (removeError) {
+                console.warn('[Broadcast] Failed to remove private realtime channel during fallback:', removeError);
+            }
+        }
+
+        this.privateBroadcastChannel = null;
+        console.warn(`[Broadcast] Switching private messages to polling (${reason})`);
+        await this.broadcastPrivateAPI();
+    }
+
+
 
     async broadcastPublicAPI() {
         const app = this.app;
@@ -587,22 +675,41 @@ export class BroadcastManager {
                     app.showTypingIndicator(typingUserId, username, isTyping);
                 }
             })
-            .on('error', (error) => {
+            .on('error', async (error) => {
                 console.error('[Broadcast] Private messages channel error:', error);
+                if (this._isSocketClosed1001Error(error)) {
+                    await this._attemptPrivateRealtimeReconnectThenFallback('socket closed 1001');
+                }
             })
-            .on('close', () => {
+            .on('close', async () => {
                 console.log('[Broadcast] Private messages channel closed');
+
+                // Some browsers (notably Firefox) may close websocket channels on lifecycle changes.
+                // Retry realtime once, then fail over to polling if still unavailable.
+                if (app.user && app.user.is_anonymous !== true) {
+                    await this._attemptPrivateRealtimeReconnectThenFallback('channel close event');
+                }
             })
-            .subscribe((status, err) => {
+            .subscribe(async (status, err) => {
                 if (err) {
                     console.error('[Broadcast] Private messages channel subscription error:', err);
+                    if (this._isSocketClosed1001Error(err)) {
+                        await this._attemptPrivateRealtimeReconnectThenFallback('subscription socket closed 1001');
+                        return;
+                    }
                 }
+
                 if (status === 'SUBSCRIBED') {
                     console.log('[Broadcast] Subscribed to private messages realtime channel');
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    console.warn('[Broadcast] Private messages realtime unavailable, attempting reconnect. Status:', status);
+                    await this._attemptPrivateRealtimeReconnectThenFallback(`status ${status}`);
                 } else {
                     console.log('[Broadcast] Private messages channel status:', status);
                 }
             });
+
+
     }
 
 
