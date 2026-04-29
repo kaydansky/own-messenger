@@ -113,7 +113,7 @@ self.addEventListener('message', event => {
             viewingUserId: event.data.viewingUserId || null,
             lastUpdated: Date.now()
         };
-        // console.log('[Service Worker] Conversation state updated:', conversationState);
+        console.log('[Service Worker] Conversation state updated:', conversationState);
     }
 });
 
@@ -124,10 +124,10 @@ self.addEventListener('push', event => {
     // console.log(conversationState);
     
     // Check if we should suppress this notification
-    // console.log('[Service Worker] Conversation state in service worker:', conversationState.isViewingConversation);
+    console.log('[Service Worker] Conversation state in service worker:', conversationState.isViewingConversation);
     if (notificationType === 'private_message' && conversationState.isViewingConversation) {
         // User is viewing a conversation, suppress private message notification
-        // console.log('[Service Worker] Suppressing private message notification - user is viewing conversation');
+        console.log('[Service Worker] Suppressing private message notification - user is viewing conversation');
         return;
     }
     
