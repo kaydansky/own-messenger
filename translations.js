@@ -176,7 +176,8 @@
         UserAvatar: 'Your Avatar',
         isTyping: 'is typing...',
         showCalendar: 'Show Calendar',
-        hideCalendar: 'Hide Calendar'
+        hideCalendar: 'Hide Calendar',
+        signInSubtitle: 'Free Diary'
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -357,7 +358,8 @@
         UserAvatar: 'Votre photo de profil',
         isTyping: 'est en train d\'écrire...',
         showCalendar: 'Afficher le calendrier',
-        hideCalendar: 'Cacher le calendrier'
+        hideCalendar: 'Cacher le calendrier',
+        signInSubtitle: '' 
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -539,7 +541,8 @@
         UserAvatar: 'Benutzeravatar',
         isTyping: 'schreibt...',
         showCalendar: 'Kalender anzeigen',
-        hideCalendar: 'Kalender ausblenden'
+        hideCalendar: 'Kalender ausblenden',
+        signInSubtitle: '',
     },
     ru: {
         appTitle: 'Тишинка',

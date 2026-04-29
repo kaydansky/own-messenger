@@ -3746,8 +3746,9 @@ class DiaryApp {
         const avatarUrl = result.data?.avatar_url || null;
         
         if (avatarUrl) {
+            const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(avatarUrl);
             const img = document.createElement('img');
-            img.src = avatarUrl;
+            img.src = proxiedUrl;
             img.alt = username;
             img.className = 'account-avatar-image';
             img.loading = 'lazy';

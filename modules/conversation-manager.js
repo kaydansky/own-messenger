@@ -1029,18 +1029,19 @@ export class ConversationManager {
                     imagesContainer.className = 'conversation-parent-quote-images';
                     imagesContainer.setAttribute('data-debug', 'parent-images-container');
                     parentImages.forEach((imgUrl, index) => {
+                        const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
                         const imgWrapper = document.createElement('div');
                         imgWrapper.className = 'conversation-parent-quote-image-wrapper';
                         imgWrapper.setAttribute('data-debug', `parent-image-${index}`);
                         const img = document.createElement('img');
-                        img.src = imgUrl;
+                        img.src = proxiedUrl;
                         img.className = 'conversation-parent-quote-thumbnail';
                         img.loading = 'eager'; // Force eager loading on mobile
-                        img.setAttribute('data-debug-url', imgUrl);
+                        img.setAttribute('data-debug-url', proxiedUrl);
                         img.addEventListener('click', (e) => {
                             e.stopPropagation();
                             // Open the image in modal
-                            app.showImageModal(imgUrl);
+                            app.showImageModal(proxiedUrl);
                         });
                         img.addEventListener('error', (e) => {
                             console.error('Failed to load parent image thumbnail:', imgUrl, e);
