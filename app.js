@@ -3260,6 +3260,13 @@ class DiaryApp {
             return;
         }
 
+        // Delete images from storage if present
+        if (entry.images && entry.images.length > 0) {
+            for (const imageUrl of entry.images) {
+                await this.imageManager.deleteImageFromStorage(imageUrl);
+            }
+        }
+
         // Delete from Supabase
         await this.authManager.callDbAPI('delete_message', { messageId: id }, '/api/rpc/private');
 
