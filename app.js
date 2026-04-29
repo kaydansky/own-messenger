@@ -385,20 +385,20 @@ class DiaryApp {
         
         try {
             // Fetch the private message from supabase
-            const resultMessages = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/notification');
-
+            const resultMessages = await this.authManager.callDbAPI('get_private_message_by_id', { messageId }, '/api/rpc/private');
+            
             if (resultMessages?.error) {
                 console.error('Error fetching private message:', resultMessages.error);
                 return;
             }
 
-            if (!resultMessages?.message) {
+            if (!resultMessages?.data) {
                 console.warn('Private message not found');
                 return;
             }
 
             // Check that the logged user has access to the message (their ID = contact_id)
-            if (resultMessages.message.contact_id !== this.user.id) {
+            if (resultMessages.data.contact_id !== this.user.id) {
                 console.warn('User does not have access to this message');
                 // Optionally show an alert to the user
                 this.showToast(this.t('accessDenied') || 'You do not have access to this message');
@@ -406,7 +406,7 @@ class DiaryApp {
             }
 
             // Determine the contact user (sender)
-            const contactUserId = resultMessages.message.sender_id;
+            const contactUserId = resultMessages.data.sender_id;
 
             if (!contactUserId) {
                 console.warn('Private message sender is missing');
@@ -416,9 +416,10 @@ class DiaryApp {
             // Fetch contact username
             const resultUser = await this.authManager.callDbAPI('get_user', { userId: contactUserId}, '/api/rpc/users');
             const contactUsername = resultUser?.data?.username || '?';
-
+            
             // Navigate to contactsTab
             const switched = this.switchToContactsTab();
+            
             if (!switched) return;
 
             // Open conversation with the contact

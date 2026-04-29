@@ -1265,17 +1265,16 @@ export class ConversationManager {
                 const resultInsert = await this.app.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
 
                 if (resultInsert?.error) throw resultInsert.error;
-                data = resultInsert.data;
 
                 const conversationContainer = document.getElementById('conversationMessages');
                 if (conversationContainer) {
                     const senderUsername = app.user.user_metadata?.username || null;
                     const tempEntry = {
-                        id: data.id,
-                        user_id: data.sender_id,
+                        id: resultInsert.data.id,
+                        user_id: resultInsert.data.sender_id,
                         username: senderUsername,
-                        text: data.message_text,
-                        createdAt: data.created_at,
+                        text: resultInsert.data.message_text,
+                        createdAt: resultInsert.data.created_at,
                         type: 'entry',
                         contact_id: contactUserId,
                         parentEntry: app.parentEntry || null
@@ -1286,7 +1285,7 @@ export class ConversationManager {
                     conversationContainer.scrollTop = conversationContainer.scrollHeight;
                 }
 
-                await app.sendPushNotification('private_message', data.id, app.truncateMessage(data.message_text), contactUserId);
+                await app.sendPushNotification('private_message', resultInsert.data.id, app.truncateMessage(resultInsert.data.message_text), contactUserId);
             }
 
             // Clear input and reset UI
