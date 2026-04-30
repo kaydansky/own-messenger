@@ -19,7 +19,7 @@ export class EntryManager {
         }
 
         const entries = app.entries[date] || [];
-        app.toggleAddPollBtn();
+        // app.toggleAddPollBtn();
 
         entries.sort((a, b) => {
             const timeA = new Date(a.createdAt || 0).getTime();

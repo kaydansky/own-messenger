@@ -213,7 +213,7 @@ export class AuthManager {
             if (addPollBtn) addPollBtn.style.display = 'none';
         }
 
-        app.toggleAddPollBtn();
+        // app.toggleAddPollBtn();
     }
 
     showAuthForm() {

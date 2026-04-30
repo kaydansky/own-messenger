@@ -2073,7 +2073,7 @@ class DiaryApp {
         }
 
         const entries = this.entries[date] || [];
-        this.toggleAddPollBtn();
+        // this.toggleAddPollBtn();
 
         // Sort entries by timestamp ascending (oldest first, newest last)
         entries.sort((a, b) => {
@@ -2871,6 +2871,12 @@ class DiaryApp {
         
     // Show poll form
     showPollForm() {
+        const todayKey = this.formatDateKey(new Date());
+        if (this.selectedDate !== todayKey) {
+            this.selectedDate = todayKey;
+            this.goToToday();
+        }
+        
         this.pollForm.classList.remove('hidden');
         this.pollQuestion.focus();
         this.entryForm.classList.add('hidden');

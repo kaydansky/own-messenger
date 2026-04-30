@@ -776,9 +776,9 @@ export class BroadcastManager {
             if (this.broadcastChannel.intervalId) {
                 clearInterval(this.broadcastChannel.intervalId);
             }
-            app.broadcastPublic();
+            this.broadcastPublic();
         } else {
-            app.broadcastPublic();
+            this.broadcastPublic();
         }
     }
 

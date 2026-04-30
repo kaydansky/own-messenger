@@ -608,7 +608,7 @@
     ru: {
         appTitle: 'Тишинка',
         appSubtitle: 'Чат СНТ Тишинка',
-        searchPlaceholder: 'Поиск среди записей...',
+        searchPlaceholder: 'Поиск...',
         noResults: 'Ничего не найдено',
         prevMonth: '← Назад',
         today: 'Сегодня',

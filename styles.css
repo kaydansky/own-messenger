@@ -418,7 +418,7 @@ body {
     padding: 20px 30px;
     margin-bottom: 8px;
     /* background: var(--search-bg); */
-    border-bottom: 1px solid var(--border-color);
+    /* border-bottom: 1px solid var(--border-color); */
 }
 
 .search-box {
