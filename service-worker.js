@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.11.6';
+const CACHE_NAME = 'diary-cloud-v1.11.7';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -206,7 +206,7 @@ self.addEventListener('push', event => {
 
         const options = {
             body: payload.body || 'Новое сообщение | Тишинка',
-            icon: DEFAULT_NOTIFICATION_ICON,
+            // icon: DEFAULT_NOTIFICATION_ICON,
             badge: DEFAULT_NOTIFICATION_BADGE,
             vibrate: [200, 100, 200],
             tag: 'snt-tishinka',
