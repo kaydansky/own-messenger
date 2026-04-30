@@ -410,7 +410,7 @@ export class ConversationManager {
                 app.conversationMessages[messageIndex].emoji = emoji;
             }
 
-            resultEmoji = app.authManager.callDbAPI('assign_emoji_to_message', { messageId: entryId, emoji }, '/api/rpc/private');
+            const resultEmoji = app.authManager.callDbAPI('assign_emoji_to_message', { messageId: entryId, emoji }, '/api/rpc/private');
             if (resultEmoji?.error) console.log('Failed assign emoji to message: ', resultEmoji.error);
         }
 
