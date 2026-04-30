@@ -972,9 +972,15 @@ class DiaryApp {
         
         // Setup auto-expandable textarea for entryTextarea
         if (this.entryTextarea) {
-            this.entryTextarea.addEventListener('input', function() {
-                this.style.height = 'auto';
-                this.style.height = (this.scrollHeight) + 'px';
+            this.entryTextarea.addEventListener('input', () => {
+                this.entryTextarea.style.height = 'auto';
+                this.entryTextarea.style.height = `${this.entryTextarea.scrollHeight}px`;
+                this.entryTextarea.style.overflowY = 'hidden';
+
+                const hasText = this.entryTextarea.value.trim().length > 0;
+                console.log('hasText', this.saveEntryBtn);
+                this.saveEntryBtn.disabled = !hasText;
+                this.saveEntryBtn.classList.toggle('active', hasText);
             });
         }
         
@@ -2618,6 +2624,10 @@ class DiaryApp {
 
     // Show entry form
     async showEntryForm() {
+        this.entryTextarea.value = '';
+        this.saveEntryBtn.disabled = true;
+        this.saveEntryBtn.classList.remove('active');
+
         // Always navigate to today's page if not already there
         const todayKey = this.formatDateKey(new Date());
         if (this.selectedDate !== todayKey) {
@@ -2871,6 +2881,8 @@ class DiaryApp {
     hideEntryForm() {
         this.entryForm.classList.add('hidden');
         this.entryTextarea.value = '';
+        this.saveEntryBtn.disabled = true;
+        this.saveEntryBtn.classList.remove('active');
         this.editingEntryId = null;
         this.originalText = '';
         this.autoSaveEntryId = null;

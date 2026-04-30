@@ -558,7 +558,7 @@
         addEntry: 'Запись',
         addImage: 'Фото',
         noEntries: 'Нет записей на этот день',
-        writeThoughts: 'Напишите сообщение...',
+        writeThoughts: 'Сообщение...',
         done: 'Готово',
         undo: 'Очистить',
         undoConfirm: 'Вы уверены, что хотите отменить? Весь введенный текст будет потерян.',
@@ -712,7 +712,6 @@
         userEntriesTitle: 'Записи пользователя',
         viewingUserEntries: 'Просмотр записей пользователя',
         loadError: 'Ошибка загрузки',
-        noUserEntries: 'Записей не найдено',
         loadMoreEntries: 'Загрузить ещё',
         backToPeople: 'Назад к списку пользователей',
         viewUserEntries: 'Посмотреть все записи пользователя',
@@ -744,5 +743,6 @@
         deletePhoto: 'Удалить фото',
         deleteAvatarConfirm: 'Вы уверены, что хотите удалить аватар?',
         avatarDeleted: 'Аватар удален',
+        send: 'Отправить'
     }
 };

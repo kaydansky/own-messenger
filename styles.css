@@ -1238,7 +1238,7 @@ label {
     padding: 15px;
     border: 2px solid #667eea;
     border-radius: 5px;
-    font-size: 1.3rem;
+    font-size: 1.5rem;
     font-family: inherit;
     line-height: 1.5;
     resize: none;
@@ -1271,11 +1271,27 @@ label {
 }
 
 .save-btn {
-    background: var(--save-btn-bg);
+    background: var(--save-btn-hover);
     color: white;
 }
 
-.save-btn:hover {
+.save-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.save-btn:active {
+    opacity: 1;
+    cursor: pointer;
+    background: var(--save-btn-hover);
+}
+
+/* .save-btn:hover {
+    background: var(--save-btn-hover);
+} */
+
+.save-btn .active {
     background: var(--save-btn-hover);
 }
 
@@ -2709,7 +2725,7 @@ label {
     border: none;
     background: var(--search-bg);
     color: var(--text-color);
-    font-size: 1rem;
+    font-size: 1.5rem;
     font-family: inherit;
     resize: none;
     overflow-y: auto;
