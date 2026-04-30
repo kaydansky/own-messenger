@@ -325,10 +325,13 @@ class DiaryApp {
             this.initPushNotifications();
         }
 
-        this.selectedDate = await this.loadEntriesForMonth(
+        const selectedDate = await this.loadEntriesForMonth(
             this.currentDate.getFullYear(),
             this.currentDate.getMonth()
         );
+
+        if (selectedDate) this.selectedDate = selectedDate;
+        
         this.updateUI();
         this.handleNotificationClick();
         this.showEntries(this.selectedDate);
