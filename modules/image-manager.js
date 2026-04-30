@@ -410,7 +410,7 @@ export class ImageManager {
         const app = this.app;
         await this.deleteImageFromStorage(imageUrl);
         const entry = app.entries[app.selectedDate].find(e => e.id === entryId);
-
+        console.log('entry', app.entries);
         if (entry && entry.images) {
             entry.images = entry.images.filter(img => img !== imageUrl);
             if (entry.images.length === 0) delete entry.images;
@@ -418,12 +418,11 @@ export class ImageManager {
             const updateResult = await app.authManager.callDbAPI(
                 'update_entry_images',
                 {
-                    entryId,
-                    images: entry.images || [],
-                    updatedAt: new Date().toISOString(),
+                    id: entryId,
+                    images: entry.images || null,
                     table: entry.type === 'poll' ? 'polls' : 'diary_entries'
                 },
-                '/api/rpc/entries'
+                '/api/rpc/diary'
             );
 
             if (updateResult?.error) {

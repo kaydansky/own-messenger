@@ -8,7 +8,8 @@ import {
     searchEntriesPolls,
     deleteEntry,
     deleteUserEntries,
-    deleteUserImages
+    deleteUserImages,
+    updateEntryImages
 } from '../../lib/diary-entries.js';
 
 export default async function handler(req, res) {
@@ -19,7 +20,7 @@ export default async function handler(req, res) {
     }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
-    const { action, dateRange, userId, date, limit, offset, payload, query, id } = req.body || {};
+    const { action, dateRange, userId, date, limit, offset, payload, query, id, images, table } = req.body || {};
     const supabase = createUserClient(token);
 
     switch (action) {
@@ -55,5 +56,8 @@ export default async function handler(req, res) {
             const result = await deleteUserImages(supabase, userId);
             return res.status(200).json(result);
         }
+        case 'update_entry_images':
+            const result = await updateEntryImages(supabase, table, images, id);
+            return res.status(200).json(result);
     }
 }

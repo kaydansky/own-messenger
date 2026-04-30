@@ -1300,7 +1300,8 @@ class DiaryApp {
             const [entriesData, pollsData] = await Promise.all([
                 this._fetchDiaryEntries({ dateRange: [startDate, endDate] }),
                 this._fetchPolls({ dateRange: [startDate, endDate] })
-            ]);
+            ]);+
+            console.log('pollsData', pollsData);
 
             // Group entries by date
             this.entries = {};
@@ -1317,6 +1318,9 @@ class DiaryApp {
                 if (!this.entries[pollDate]) this.entries[pollDate] = [];
                 this.entries[pollDate].push(this._processPoll(poll, null));
             });
+
+
+            console.log('loadEntriesForMonth', this.entries);
 
             // Load poll vote counts and user votes
             const pollIds = pollsData.map(poll => poll.id);
@@ -1445,6 +1449,12 @@ class DiaryApp {
             votes: 0
         })).sort((a, b) => a.position - b.position);
 
+        const normalizedImages = Array.isArray(poll.images)
+            ? poll.images
+            : poll.image
+                ? [poll.image]
+                : [];
+
         return {
             id: poll.id,
             user_id: poll.user_id,
@@ -1452,7 +1462,8 @@ class DiaryApp {
             options: options,
             createdAt: poll.created_at,
             username: poll.username || usernameFallback,
-            images: poll.images || [],
+            images: poll.images,
+            image: poll.image ?? normalizedImages[0] ?? null,
             type: 'poll',
             date: poll.date
         };
@@ -1518,7 +1529,7 @@ class DiaryApp {
         try {
             const result = await this.authManager.callDbAPI('get_user_votes_for_polls', { pollIds: pollIds, userId: this.user.id }, '/api/rpc/polling');
 
-            if (!result.userVotes) return;
+            if (!result) return;
 
             // Determine which entries to update
             const entriesToUpdate = targetEntries || this.entries;
@@ -1527,7 +1538,7 @@ class DiaryApp {
 
             if (isGroupedByDate) {
                 // Update user votes in grouped entries (by date)
-                result.userVotes.forEach(userVote => {
+                result.forEach(userVote => {
                     for (const date in entriesToUpdate) {
                         const poll = entriesToUpdate[date].find(entry =>
                             entry.type === 'poll' && entry.id === userVote.poll_id
@@ -1541,7 +1552,7 @@ class DiaryApp {
                 });
             } else {
                 // Update user votes in flat array
-                result.userVotes.forEach(userVote => {
+                result.forEach(userVote => {
                     const poll = entriesToUpdate.find(entry =>
                         entry.type === 'poll' && entry.id === userVote.poll_id
                     );
