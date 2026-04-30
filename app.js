@@ -1439,7 +1439,8 @@ class DiaryApp {
                 createdAt: entry.parent_entry.created_at
             } : null,
             forwarded_from_id: entry.forwarded_from_id || null,
-            forwarded_from_username: entry.forwarded_from_username || null
+            forwarded_from_username: entry.forwarded_from_username || null,
+            emoji: entry.emoji || null
         };
     }
 
