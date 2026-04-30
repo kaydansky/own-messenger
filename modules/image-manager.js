@@ -18,7 +18,7 @@ export class ImageManager {
         app.currentPrivateMessageContactId = contactUserId;
         const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         if (isMobile) {
-            app.showMobileOptions();
+            this.showMobileOptions();
         } else {
             app.fileInput.click();
         }
