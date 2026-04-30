@@ -1217,11 +1217,16 @@ export class ConversationManager {
 
         const conversationSendBtn = document.getElementById('conversationSendBtn');
         const conversationInput = document.getElementById('conversationInput');
+        
         if (conversationSendBtn) {
             conversationSendBtn.disabled = true;
             conversationSendBtn.classList.add('spinning');
         }
-        if (conversationInput) conversationInput.disabled = true;
+        
+        if (conversationInput) {
+            conversationInput.value = '';
+            conversationInput.disabled = true;
+        }
 
         const payload = {
             sender_id: app.user.id,
@@ -1298,7 +1303,6 @@ export class ConversationManager {
             }
 
             // Clear input and reset UI
-            const conversationInput = document.getElementById('conversationInput');
             if (conversationInput) {
                 conversationInput.value = '';
                 conversationInput.style.height = 'auto';
@@ -1332,6 +1336,7 @@ export class ConversationManager {
                 conversationSendBtn.classList.remove('spinning');
                 conversationSendBtn.disabled = false;
             }
+
             if (conversationInput) conversationInput.disabled = false;
         }
     }
