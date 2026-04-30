@@ -797,10 +797,36 @@ class DiaryApp {
     // Initialize theme
     initTheme() {
         const savedTheme = localStorage.getItem('theme');
-        const theme = savedTheme || 'dark';
-        
+        const mql = window.matchMedia?.('(prefers-color-scheme: dark)');
+        const systemTheme = mql?.matches ? 'dark' : 'light';
+
+        // If user has explicitly chosen a theme, use it.
+        // Otherwise, use system theme.
+        const theme = savedTheme || systemTheme;
+
         document.documentElement.setAttribute('data-theme', theme);
         this.themeIcon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+
+        // Bind once: auto-update only while there is NO user-selected theme in localStorage
+        if (!this._systemThemeListenerBound && mql) {
+            this._systemThemeListenerBound = true;
+
+            this._systemThemeChangeHandler = (e) => {
+                // If user later selected theme manually, stop auto-switch behavior
+                if (localStorage.getItem('theme')) return;
+
+                const nextTheme = e.matches ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', nextTheme);
+                this.themeIcon.className = nextTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+            };
+
+            if (typeof mql.addEventListener === 'function') {
+                mql.addEventListener('change', this._systemThemeChangeHandler);
+            } else if (typeof mql.addListener === 'function') {
+                // Safari/older browsers fallback
+                mql.addListener(this._systemThemeChangeHandler);
+            }
+        }
     }
 
     // Cache DOM element references
