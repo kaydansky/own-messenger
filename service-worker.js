@@ -1,6 +1,10 @@
-const CACHE_NAME = 'diary-cloud-v1.11.5';
+const CACHE_NAME = 'diary-cloud-v1.11.6';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
+
+// Add explicit notification asset defaults
+const DEFAULT_NOTIFICATION_ICON = '/assets/icons/favicon-32x32.png';
+const DEFAULT_NOTIFICATION_BADGE = '/assets/icons/favicon-32x32.png';
 
 // Only critical app files — fail gracefully if unavailable
 const CRITICAL_ASSETS = [
@@ -202,10 +206,10 @@ self.addEventListener('push', event => {
 
         const options = {
             body: payload.body || 'Новое сообщение | Тишинка',
-            icon: payload.icon || 'assets/icons/favicon-16x16.png',
-            badge: payload.badge || 'assets/icons/favicon-32x32.png',
+            icon: DEFAULT_NOTIFICATION_ICON,
+            badge: DEFAULT_NOTIFICATION_BADGE,
             vibrate: [200, 100, 200],
-            tag: 'diary-entry-update',
+            tag: 'snt-tishinka',
             renotify: true,
             data: pushData
         };
