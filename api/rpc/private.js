@@ -7,7 +7,8 @@ import {
     savePrivateMessage,
     getPrivateConversation,
     markMessagesAsRead,
-    updatePrivateMessage
+    updatePrivateMessage,
+    assignEmojiToMessage
 } from '../../lib/private-messages.js';
 
 export default async function handler(req, res) {
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
     }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
-    const { action, userId, messageId, payload, contactId, limit, beforeDate, idsToMarkRead, date } = req.body || {};
+    const { action, userId, messageId, payload, contactId, limit, beforeDate, idsToMarkRead, date, emoji } = req.body || {};
     const supabase = createUserClient(token);
 
     switch (action) {
@@ -49,6 +50,10 @@ export default async function handler(req, res) {
         }
         case 'update_private_message': {
             const result = await updatePrivateMessage(supabase, payload, messageId);
+            return res.status(200).json(result);
+        }
+        case 'assign_emoji_to_message': {
+            const result = await assignEmojiToMessage(supabase, messageId, emoji);
             return res.status(200).json(result);
         }
     }
