@@ -978,7 +978,6 @@ class DiaryApp {
                 this.entryTextarea.style.overflowY = 'hidden';
 
                 const hasText = this.entryTextarea.value.trim().length > 0;
-                console.log('hasText', this.saveEntryBtn);
                 this.saveEntryBtn.disabled = !hasText;
                 this.saveEntryBtn.classList.toggle('active', hasText);
             });
@@ -1306,8 +1305,7 @@ class DiaryApp {
             const [entriesData, pollsData] = await Promise.all([
                 this._fetchDiaryEntries({ dateRange: [startDate, endDate] }),
                 this._fetchPolls({ dateRange: [startDate, endDate] })
-            ]);+
-            console.log('pollsData', pollsData);
+            ]);
 
             // Group entries by date
             this.entries = {};
@@ -1324,9 +1322,6 @@ class DiaryApp {
                 if (!this.entries[pollDate]) this.entries[pollDate] = [];
                 this.entries[pollDate].push(this._processPoll(poll, null));
             });
-
-
-            console.log('loadEntriesForMonth', this.entries);
 
             // Load poll vote counts and user votes
             const pollIds = pollsData.map(poll => poll.id);
@@ -1357,6 +1352,8 @@ class DiaryApp {
     }
 
     async loadLikeDislikeData() {
+        if (!this.user) return;
+
         const entryIds = [];
         for (const date in this.entries) {
             for (const entry of this.entries[date]) {
@@ -2587,37 +2584,37 @@ class DiaryApp {
         li.appendChild(actionsDiv);
         
         // Make the entire poll clickable to navigate to its date
-        li.style.cursor = 'pointer';
-        li.addEventListener('click', (e) => {
-            // Don't trigger if clicking on interactive elements
-            if (e.target.closest('input[type="radio"]') || e.target.closest('.menu-btn')) {
-                return;
-            }
+        // li.style.cursor = 'pointer';
+        // li.addEventListener('click', (e) => {
+        //     // Don't trigger if clicking on interactive elements
+        //     if (e.target.closest('input[type="radio"]') || e.target.closest('.menu-btn')) {
+        //         return;
+        //     }
 
-            const pollDate = date; // date parameter is poll.date
-            if (pollDate) {
-                const [year, month, day] = pollDate.split('-').map(Number);
-                this.currentDate = new Date(year, month - 1, day);
-                this.selectedDate = pollDate;
+        //     const pollDate = date; // date parameter is poll.date
+        //     if (pollDate) {
+        //         const [year, month, day] = pollDate.split('-').map(Number);
+        //         this.currentDate = new Date(year, month - 1, day);
+        //         this.selectedDate = pollDate;
                 
-                // Close the user entries modal if it's open
-                if (this.modalManager.isVisible('userEntries')) {
-                    this.hideUserEntriesModal();
-                }
+        //         // Close the user entries modal if it's open
+        //         if (this.modalManager.isVisible('userEntries')) {
+        //             this.hideUserEntriesModal();
+        //         }
 
-                if (this.modalManager.isVisible('people')) {
-                    this.hidePeopleModal();
-                }
+        //         if (this.modalManager.isVisible('people')) {
+        //             this.hidePeopleModal();
+        //         }
                 
-                // Navigate to the poll's date
-                this.loadEntriesForMonth(year, month - 1).then(() => {
-                    this.renderCalendar();
-                    this.showEntries(pollDate);
-                    this.entriesSection.classList.remove('hidden');
-                    this.scrollToEntry(poll.id);
-                });
-            }
-        });
+        //         // Navigate to the poll's date
+        //         this.loadEntriesForMonth(year, month - 1).then(() => {
+        //             this.renderCalendar();
+        //             this.showEntries(pollDate);
+        //             this.entriesSection.classList.remove('hidden');
+        //             this.scrollToEntry(poll.id);
+        //         });
+        //     }
+        // });
 
         return li;
     }
@@ -3292,13 +3289,12 @@ class DiaryApp {
         }
         
         if (!entry) return;
-        console.log('Editing entry found:', entry);
+
         this.editingEntryId = id;
         this.parentEntry = { 
             id: entry.parentEntry.id || null, 
             text: entry.parentEntry.text || '',
         };
-        console.log('Editing entry, parentEntry set to:', this.parentEntry);
         this.autoSaveEntryId = null;
         this.entryTextarea.value = entry.text;
         this.showEntryForm();

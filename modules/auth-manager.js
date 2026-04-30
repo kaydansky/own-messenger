@@ -128,6 +128,10 @@ export class AuthManager {
         if (this.urlParams.has('code')) {
             if (app.user) {
                 this.showMainApp();
+                if (app.selectedDate) {
+                    app.renderEntries(app.selectedDate);
+                }
+                await app.init();
                 return;
             }
 
