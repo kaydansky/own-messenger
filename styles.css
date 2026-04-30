@@ -2794,6 +2794,9 @@ label {
     color: var(--text-color);
     opacity: 0.5;
     font-style: italic;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .forward-user-item {
@@ -2910,7 +2913,7 @@ label {
         opacity: 1;
     }
 }
-
+    
 .typing-text {
     font-style: italic;
 }

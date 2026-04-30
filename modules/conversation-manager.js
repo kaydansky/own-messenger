@@ -811,7 +811,13 @@ export class ConversationManager {
         if (conversationMessages) conversationMessages.innerHTML = '';
 
         if (conversationMessages) {
-            conversationMessages.innerHTML = '<div class="conversation-empty">Загрузка сообщений...</div>';
+            conversationMessages.innerHTML = `<div class="conversation-empty">
+                <div class="typing-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>`;
         }
 
         try {
