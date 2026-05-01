@@ -1392,7 +1392,7 @@ export class ConversationManager {
 
         entries.forEach(entry => {
             if (entry.images && entry.images.length > 0) {
-                app.loadEntryImages(entry.id, entry.images);
+                app.imageManager.loadEntryImages(entry.id, entry.images);
             }
         });
 

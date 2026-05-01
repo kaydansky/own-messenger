@@ -2110,7 +2110,7 @@ class DiaryApp {
         // Load images lazily for entries
         entries.forEach(entry => {
             if (entry.images && entry.images.length > 0) {
-                this.loadEntryImages(entry.id, entry.images);
+                this.imageManager.loadEntryImages(entry.id, entry.images);
             }
         });
 
@@ -3686,49 +3686,6 @@ class DiaryApp {
         if (this.handlePopState) {
             window.removeEventListener('popstate', this.handlePopState);
             this.handlePopState = null;
-        }
-    }
-
-    // Load entry images
-    async loadEntryImages(entryId, imageUrls) {
-        const container = document.getElementById(`images-${entryId}`);
-        if (!container) return;
-        
-        for (const imageUrl of imageUrls) { 
-            const img = document.createElement('img');
-            const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imageUrl);
-            img.className = 'image-thumbnail';
-            img.dataset.src = proxiedUrl;
-            img.loading = 'lazy';
-            img.decoding = 'async';
-            img.alt = this.t('image') || 'image';
-            img.onclick = () => this.showImageModal(proxiedUrl);
-
-            this.addImageDeleteHandlers(img, imageUrl, entryId);
-            container.appendChild(img);
-
-            // Create observer lazily
-            if (!this._imgObserver && 'IntersectionObserver' in window) {
-                this._imgObserver = new IntersectionObserver((entries, obs) => {
-                    entries.forEach(en => {
-                        if (en.isIntersecting) {
-                            const i = en.target;
-                            if (i.dataset && i.dataset.src) {
-                                i.src = i.dataset.src;
-                                i.removeAttribute('data-src');
-                                obs.unobserve(i);
-                            }
-                        }
-                    });
-                }, { rootMargin: '200px' });
-            }
-
-            if (this._imgObserver) {
-                this._imgObserver.observe(img);
-            } else {
-                // Fallback: set proxied URL immediately
-                img.src = proxiedUrl;
-            }
         }
     }
 

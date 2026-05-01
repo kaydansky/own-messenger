@@ -265,24 +265,27 @@ export class ImageManager {
         }
     }
 
+    // Load entry images
     async loadEntryImages(entryId, imageUrls) {
-        const app = this.app;
         const container = document.getElementById(`images-${entryId}`);
         if (!container) return;
-
-        for (const imageUrl of imageUrls) {
+        
+        for (const imageUrl of imageUrls) { 
             const img = document.createElement('img');
+            const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imageUrl);
             img.className = 'image-thumbnail';
-            img.dataset.src = imageUrl;
+            img.dataset.src = proxiedUrl;
             img.loading = 'lazy';
             img.decoding = 'async';
-            img.alt = app.t('image') || 'image';
-            img.onclick = () => app.showImageModal(imageUrl);
+            img.alt = this.t('image') || 'image';
+            img.onclick = () => this.showImageModal(proxiedUrl);
+
             this.addImageDeleteHandlers(img, imageUrl, entryId);
             container.appendChild(img);
 
-            if (!app._imgObserver && 'IntersectionObserver' in window) {
-                app._imgObserver = new IntersectionObserver((entries, obs) => {
+            // Create observer lazily
+            if (!this._imgObserver && 'IntersectionObserver' in window) {
+                this._imgObserver = new IntersectionObserver((entries, obs) => {
                     entries.forEach(en => {
                         if (en.isIntersecting) {
                             const i = en.target;
@@ -296,10 +299,11 @@ export class ImageManager {
                 }, { rootMargin: '200px' });
             }
 
-            if (app._imgObserver) {
-                app._imgObserver.observe(img);
+            if (this._imgObserver) {
+                this._imgObserver.observe(img);
             } else {
-                img.src = imageUrl;
+                // Fallback: set proxied URL immediately
+                img.src = proxiedUrl;
             }
         }
     }
