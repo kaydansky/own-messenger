@@ -1,6 +1,119 @@
 export class ImageManager {
     constructor(app) {
         this.app = app;
+        this._modalZoom = null;
+    }
+
+    _initModalImageZoom() {
+        if (this._modalZoom) return;
+
+        const img = this.app.modalImage;
+        if (!img) return;
+
+        const state = {
+            scale: 1,
+            minScale: 1,
+            maxScale: 4,
+            x: 0,
+            y: 0,
+            pointers: new Map(),
+            pinchStartDist: 0,
+            pinchStartScale: 1,
+            panStartX: 0,
+            panStartY: 0
+        };
+
+        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+        const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+        const clampPan = () => {
+            if (state.scale <= 1) {
+                state.x = 0;
+                state.y = 0;
+                return;
+            }
+            const maxX = ((img.clientWidth * state.scale) - img.clientWidth) / 2;
+            const maxY = ((img.clientHeight * state.scale) - img.clientHeight) / 2;
+            state.x = clamp(state.x, -maxX, maxX);
+            state.y = clamp(state.y, -maxY, maxY);
+        };
+
+        const applyTransform = () => {
+            clampPan();
+            img.style.transform = `translate3d(${state.x}px, ${state.y}px, 0) scale(${state.scale})`;
+        };
+
+        const onPointerDown = (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            img.setPointerCapture?.(e.pointerId);
+            state.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (state.pointers.size === 1 && state.scale > 1) {
+                state.panStartX = e.clientX - state.x;
+                state.panStartY = e.clientY - state.y;
+            } else if (state.pointers.size === 2) {
+                const [p1, p2] = [...state.pointers.values()];
+                state.pinchStartDist = distance(p1, p2);
+                state.pinchStartScale = state.scale;
+            }
+
+            e.preventDefault();
+        };
+
+        const onPointerMove = (e) => {
+            if (!state.pointers.has(e.pointerId)) return;
+            state.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (state.pointers.size === 2) {
+                const [p1, p2] = [...state.pointers.values()];
+                const d = distance(p1, p2);
+                if (state.pinchStartDist > 0) {
+                    state.scale = clamp((d / state.pinchStartDist) * state.pinchStartScale, state.minScale, state.maxScale);
+                    if (state.scale === 1) {
+                        state.x = 0;
+                        state.y = 0;
+                    }
+                    applyTransform();
+                }
+            } else if (state.pointers.size === 1 && state.scale > 1) {
+                state.x = e.clientX - state.panStartX;
+                state.y = e.clientY - state.panStartY;
+                applyTransform();
+            }
+
+            e.preventDefault();
+        };
+
+        const onPointerUpOrCancel = (e) => {
+            state.pointers.delete(e.pointerId);
+            if (state.pointers.size < 2) state.pinchStartDist = 0;
+        };
+
+        const onDoubleClick = (e) => {
+            state.scale = state.scale > 1 ? 1 : 2;
+            state.x = 0;
+            state.y = 0;
+            applyTransform();
+            e.preventDefault();
+        };
+
+        img.addEventListener('pointerdown', onPointerDown, { passive: false });
+        img.addEventListener('pointermove', onPointerMove, { passive: false });
+        img.addEventListener('pointerup', onPointerUpOrCancel);
+        img.addEventListener('pointercancel', onPointerUpOrCancel);
+        img.addEventListener('dblclick', onDoubleClick);
+
+        this._modalZoom = {
+            reset() {
+                state.scale = 1;
+                state.x = 0;
+                state.y = 0;
+                state.pointers.clear();
+                state.pinchStartDist = 0;
+                state.pinchStartScale = 1;
+                applyTransform();
+            }
+        };
     }
 
     handleImageUpload() {
@@ -228,12 +341,15 @@ export class ImageManager {
     async showImageModal(imageUrl) {
         const app = this.app;
         app.modalImage.src = imageUrl;
+        this._initModalImageZoom();
+        this._modalZoom?.reset();
         app.addModalCloseHandlers();
         app.modalManager.show('image');
     }
 
     closeImageModal() {
         const app = this.app;
+        this._modalZoom?.reset();
         app.modalManager.hide('image');
     }
 

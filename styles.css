@@ -809,6 +809,7 @@ body {
     z-index: 2000;
     overflow: auto;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
 }
 
 .image-modal.show {
@@ -819,7 +820,10 @@ body {
     max-width: 90%;
     max-height: 90%;
     object-fit: contain;
-    touch-action: pinch-zoom;
+    transform-origin: center center;
+    touch-action: none;       /* required for custom gesture handling */
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .image-modal-close {
