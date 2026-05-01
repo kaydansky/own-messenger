@@ -15,3 +15,5 @@ const VERCEL_URL = 'https://snt-tishinka.vercel.app';
 const POLL_LIFETIME_SECONDS = 3 * 24 * 60 * 60;
 
 const REGISTER_LINK_LIFETIME_SECONDS = 3 * 24 * 60 * 60; // 3 days
+
+const MAX_IMAGE_FILE_SIZE = 15 * 1024 * 1024; // in bytes

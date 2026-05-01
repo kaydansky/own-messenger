@@ -57,6 +57,10 @@ class DiaryApp {
         this.isLoadingMoreMessages = false; // Flag to prevent multiple simultaneous loads
         this.conversationHasMoreMessages = true; // Whether there might be more older messages to load
         this.conversationScrollHandler = null; // Scroll event listener for lazy loading
+
+        this.imageUploadFlow = null; // 'entry-compose' | 'entry-attach' | 'poll-attach' | 'private'
+        this.pendingEntryImageFile = null;
+        this.pendingEntryImagePreviewUrl = null;
         
         this.initServiceWorker();
         this.initElements();
@@ -910,6 +914,10 @@ class DiaryApp {
 
         this.deleteAvatarBtn = document.getElementById('deleteAvatarBtn');
 
+        this.pendingEntryImageBlock = document.getElementById('pendingEntryImageBlock');
+        this.pendingEntryImagePreview = document.getElementById('pendingEntryImagePreview');
+        this.removePendingEntryImageBtn = document.getElementById('removePendingEntryImageBtn');
+
         // Apply display mode styles
         this.applyDisplayModeStyles();
     }
@@ -932,8 +940,9 @@ class DiaryApp {
         });
         this.addImageBtn.addEventListener('click', () => {
             if (!this.user || this.user.is_anonymous === true) return alert(this.t('signInToAddImages'));
-            // Reset currentEntryId to ensure a new entry is created
             this.currentEntryId = null;
+            this.currentEntryIsPrivate = false;
+            this.imageUploadFlow = 'entry-compose';
             this.imageManager.handleImageUpload();
         });
         // this.shareDayBtn.addEventListener('click', () => this.shareDay());
@@ -945,19 +954,20 @@ class DiaryApp {
                 if (this.isAvatarUpload) {
                     this.processAvatarFile(file);
                     this.isAvatarUpload = false;
+                } else if (this.imageUploadFlow === 'entry-compose') {
+                    this.imageManager.startEntryImageCompose(file); // new method
                 } else {
-                    // Only create a new entry if we're not attaching to an existing entry
-                    if (!this.currentEntryId) {
+                    // existing immediate upload flow (private/attach/poll)
+                    if (!this.currentEntryId && !this.currentPrivateMessageContactId) {
                         this.createEntryForImageUpload();
                     }
                     this.imageManager.processImageFile(file);
                 }
             } else {
-                // User cancelled file selection or no file selected
                 this.hideMobileOptions();
-                // Reset file input value to allow re-selection
                 e.target.value = '';
                 this.isAvatarUpload = false;
+                this.imageUploadFlow = null;
             }
         });
         this.cameraInput.addEventListener('change', (e) => {
@@ -967,19 +977,20 @@ class DiaryApp {
                 if (this.isAvatarUpload) {
                     this.processAvatarFile(file);
                     this.isAvatarUpload = false;
+                } else if (this.imageUploadFlow === 'entry-compose') {
+                    this.imageManager.startEntryImageCompose(file); // new method
                 } else {
-                    // Only create a new entry if we're not attaching to an existing entry
-                    if (!this.currentEntryId) {
+                    // existing immediate upload flow (private/attach/poll)
+                    if (!this.currentEntryId && !this.currentPrivateMessageContactId) {
                         this.createEntryForImageUpload();
                     }
                     this.imageManager.processImageFile(file);
                 }
             } else {
-                // User cancelled camera or no photo taken
                 this.hideMobileOptions();
-                // Reset camera input value to allow re-selection
                 e.target.value = '';
                 this.isAvatarUpload = false;
+                this.imageUploadFlow = null;
             }
         });
 
@@ -1007,7 +1018,7 @@ class DiaryApp {
                 this.entryTextarea.style.overflowY = 'hidden';
 
                 const hasText = this.entryTextarea.value.trim().length > 0;
-                this.saveEntryBtn.disabled = !hasText;
+                this.saveEntryBtn.disabled = this.pendingEntryImageFile ? false : !hasText;
                 this.saveEntryBtn.classList.toggle('active', hasText);
             });
         }
@@ -1234,6 +1245,10 @@ class DiaryApp {
             if (e.target.classList.contains('poll-option-input')) {
                 this.handleOptionInput(e.target);
             }
+        });
+
+        this.removePendingEntryImageBtn?.addEventListener('click', () => {
+            this.clearPendingEntryImageCompose();
         });
 
         // Initialize tab switching
@@ -2650,7 +2665,7 @@ class DiaryApp {
     }
 
     // Show entry form
-    async showEntryForm() {
+    async showEntryForm(image = false) {
         this.entryTextarea.value = '';
         this.saveEntryBtn.disabled = true;
         this.saveEntryBtn.classList.remove('active');
@@ -2670,6 +2685,8 @@ class DiaryApp {
         this.pollForm.classList.add('hidden');
         this.replyButton.classList.add('hidden');
         this.replyBtnSeparator.classList.add('hidden');
+
+        if (image) this.saveEntryBtn.disabled = false;
 
         // Show parent entry quote if replying
         if (this.parentEntry) {
@@ -2721,6 +2738,8 @@ class DiaryApp {
         this.editingEntryId = null;
         this.originalText = '';
         this.autoSaveEntryId = null;
+        this.clearPendingEntryImageCompose();
+        this.imageUploadFlow = null;
     }
 
     cancelReply() {
@@ -2920,6 +2939,8 @@ class DiaryApp {
         this.originalText = '';
         this.autoSaveEntryId = null;
         this.toggleReplyButton();
+        this.clearPendingEntryImageCompose();
+        this.imageUploadFlow = null;
     }
 
     // Hide poll form
@@ -2946,7 +2967,8 @@ class DiaryApp {
     // Finish editing entry
     doneEntry() {
         const text = this.entryTextarea.value.trim();
-        if (text) {
+
+        if (text || this.pendingEntryImageFile) {
             this.saveEntry();
         } else {
             this.clearEntryForm(false);
@@ -2956,7 +2978,7 @@ class DiaryApp {
     // Save entry
     async saveEntry() {
         const text = this.entryTextarea.value.trim();
-        if (!text) return;
+        if (!this.pendingEntryImageFile && !text) return;
         if (text.length > 1000) {
             alert(this.t('entryTextMaxLength'));
             return;
@@ -2975,7 +2997,7 @@ class DiaryApp {
             this.user.email === 'info@kaydansky.ru'
         );
         const entryDate = isAdmin ? this.selectedDate : this.formatDateKey(new Date());
-        
+  
         const payload = {
             user_id: this.user.id,
             username: this.user.user_metadata?.username || null,
@@ -3024,6 +3046,13 @@ class DiaryApp {
             }
         }
 
+        let uploadedImageUrl = null;
+        if (this.pendingEntryImageFile && !this.editingEntryId) {
+            const compressedBlob = await this.compressImage(this.pendingEntryImageFile, 1920, 1920);
+            uploadedImageUrl = await this.saveImage(compressedBlob);
+            payload.images = [uploadedImageUrl];
+        }
+
         try {
             const result = await this.authManager.callDbAPI('save_entry', { payload }, '/api/rpc/diary');
  
@@ -3049,7 +3078,8 @@ class DiaryApp {
                     editDate: result.data.edit_date || null,
                     parentEntry: this.parentEntry || null,
                     originalText: result.data.text,
-                    originalImages: [...(result.data.images || [])] // deep copy
+                    images: result.data.images || (uploadedImageUrl ? [uploadedImageUrl] : []),
+                    originalImages: [...(result.data.images || (uploadedImageUrl ? [uploadedImageUrl] : []))]
                 });
             }
 
@@ -3077,6 +3107,10 @@ class DiaryApp {
         } catch (error) {
             console.error('Error saving entry:', error);
             this.showToast(this.t('errorSavingEntry'));
+        } finally {
+            this.clearPendingEntryImageCompose();
+            this.imageUploadFlow = null;
+            this.saveEntryBtn.disabled = true;
         }
     }
 
@@ -3229,11 +3263,39 @@ class DiaryApp {
             }
         } else if (action === 'image') {
             if (this.currentEntryIsPrivate) {
+                this.imageUploadFlow = 'private';
                 this.imageManager.handlePrivateMessageImageUpload(this.currentPrivateMessageContactId);
             } else {
+                this.imageUploadFlow = entry?.type === 'poll' ? 'poll-attach' : 'entry-attach';
                 this.imageManager.handleImageUpload();
             }
         }
+    }
+
+    setPendingEntryImageCompose(file) {
+        this.clearPendingEntryImageCompose();
+
+        this.pendingEntryImageFile = file;
+        this.pendingEntryImagePreviewUrl = URL.createObjectURL(file);
+
+        if (this.pendingEntryImagePreview) {
+            this.pendingEntryImagePreview.src = this.pendingEntryImagePreviewUrl;
+        }
+        this.pendingEntryImageBlock?.classList.remove('hidden');
+    }
+
+    clearPendingEntryImageCompose() {
+        this.pendingEntryImageFile = null;
+
+        if (this.pendingEntryImagePreviewUrl) {
+            URL.revokeObjectURL(this.pendingEntryImagePreviewUrl);
+        }
+        this.pendingEntryImagePreviewUrl = null;
+
+        if (this.pendingEntryImagePreview) {
+            this.pendingEntryImagePreview.removeAttribute('src');
+        }
+        this.pendingEntryImageBlock?.classList.add('hidden');
     }
 
     // Copy entry text
@@ -3604,7 +3666,7 @@ class DiaryApp {
             return;
         }
         
-        if (file.size > 15 * 1024 * 1024) {
+        if (file.size > MAX_IMAGE_FILE_SIZE) {
             alert(this.t('imageTooLarge'));
             return;
         }

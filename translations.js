@@ -201,6 +201,8 @@
         clearingCache: 'Clearing cache...',
         cacheCleared: 'Cache cleared successfully',
         cacheClearFailed: 'Failed to clear cache',
+        imageReadyAddText: 'Image selected. Add your message and press Send.',
+        messageRequiredForImage: 'Please add a message before sending an image.'
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -402,6 +404,8 @@
         forwardMessage: 'Transférer le message',
         forwardSend: 'Transférer',
         forwardedFrom: 'Transféré de',
+        imageReadyAddText: 'Veuillez ajouter un message avant d\'envoyer une image.',
+        messageRequiredForImage: 'Un message est requis pour envoyer une image.',
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -604,6 +608,8 @@
         forwardMessage: 'Nachricht weiterleiten',
         forwardSend: 'Weiterleiten',
         forwardedFrom: 'Weitergeleitet von',
+        imageReadyAddText: 'Bild ausgewählt. Fügen Sie Ihrem Text ein und drücken Sie Senden.',
+        messageRequiredForImage: 'Bitte geben Sie ein Message vor, bevor Sie eine Bildsende.',
     },
     ru: {
         appTitle: 'Тишинка',
@@ -805,6 +811,8 @@
         deletePhoto: 'Удалить фото',
         deleteAvatarConfirm: 'Вы уверены, что хотите удалить аватар?',
         avatarDeleted: 'Аватар удален',
-        send: 'Отправить'
+        send: 'Отправить',
+        messageRequiredForImage: 'Пожалуйста, введите текст перед отправкой картинки.',
+        imageReadyAddText: 'Изображение загружено. Добавьте текст и нажмите "Отправить".',
     }
 };

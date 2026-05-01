@@ -129,6 +129,7 @@ export class ImageManager {
     handlePrivateMessageImageUpload(contactUserId) {
         const app = this.app;
         app.currentPrivateMessageContactId = contactUserId;
+        app.imageUploadFlow = 'private';
         const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         if (isMobile) {
             this.showMobileOptions();
@@ -153,7 +154,7 @@ export class ImageManager {
             ? app.entries[entryDate].find(e => e.id === app.currentEntryId)
             : null;
 
-        if (file.size > 15 * 1024 * 1024) {
+        if (file.size > MAX_IMAGE_FILE_SIZE) {
             alert(app.t('imageTooLarge'));
             return;
         }
@@ -605,5 +606,20 @@ export class ImageManager {
         accountAvatarEl.appendChild(placeholder);
         this.app.deleteAvatarBtn.classList.add('hidden');
         this.app.showToast(this.app.t('avatarDeleted'));
+    }
+
+    startEntryImageCompose(file) {
+        const app = this.app;
+        if (!file) return;
+
+        if (file.size > MAX_IMAGE_FILE_SIZE) {
+            alert(app.t('imageTooLarge'));
+            return;
+        }
+
+        app.hideMobileOptions();
+        app.setPendingEntryImageCompose(file);
+        app.showEntryForm(true);
+        app.imageUploadFlow = null; // consume flow after pick
     }
 }

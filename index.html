@@ -17,7 +17,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=70">
+    <link rel="stylesheet" href="styles.css?v=71">
 
     <script>
     (function () {
@@ -266,6 +266,10 @@
                                     </div>
                                     <div class="reply-quote-author" id="replyQuoteAuthor"></div>
                                     <div class="reply-quote-text" id="replyQuoteText"></div>
+                                </div>
+                                <div id="pendingEntryImageBlock" class="pending-entry-image hidden">
+                                    <img id="pendingEntryImagePreview" class="pending-entry-image-preview" alt="Selected image preview">
+                                    <button type="button" id="removePendingEntryImageBtn" class="pending-entry-image-remove" data-i18n="cancel">Отмена</button>
                                 </div>
                                 <textarea class="entry-textarea" id="entryTextarea" data-i18n-placeholder="writeThoughts" maxlength="1000"></textarea>
                                 <div class="form-actions">
@@ -612,8 +616,8 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="config.js?v=19"></script>
-    <script src="translations.js?v=35"></script>
-    <script type="module" src="app.js?v=89"></script>
+    <script src="config.js?v=20"></script>
+    <script src="translations.js?v=36"></script>
+    <script type="module" src="app.js?v=90"></script>
 </body>
 </html>
