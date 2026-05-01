@@ -341,7 +341,7 @@ export class ImageManager {
     async showImageModal(imageUrl) {
         const app = this.app;
         app.modalImage.src = imageUrl;
-        this._initModalImageZoom();
+        // this._initModalImageZoom();
         this._modalZoom?.reset();
         app.addModalCloseHandlers();
         app.modalManager.show('image');
