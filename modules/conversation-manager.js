@@ -372,48 +372,53 @@ export class ConversationManager {
         };
 
         const emojiPicker = document.getElementById('messageEmojiPicker');
-        emojiPicker.classList.remove('hidden');
-        emojiPicker.onclick = (e) => {
-            const emojiBtn = e.target.closest('.conversation-emoji-btn');
-            if (!emojiBtn) return;
-            const emoji = emojiBtn.dataset.emoji;
-            if (!emoji) return;
-            // this.insertEmojiAtMessage(emoji);
-            app.hideEntryActionsModal();
-            
-            // Find the message container by entryId
-            const messageContainer = document.querySelector(`.conversation-message[data-entry-id="${entryId}"]`);
-            if (!messageContainer) {
-                console.warn('Message container not found for entryId:', entryId);
-                return;
-            }
-            
-            // Find or create the emoji span in the message time element
-            let emojiSpan = messageContainer.querySelector('.conversation-message-emoji');
-            if (!emojiSpan) {
-                emojiSpan = document.createElement('span');
-                emojiSpan.className = 'conversation-message-emoji';
-                const timeSpan = messageContainer.querySelector('.conversation-message-time');
-                if (timeSpan) {
-                    // Insert emoji before the time text
-                    const timeText = timeSpan.firstChild;
-                    if (timeText) {
-                        timeSpan.insertBefore(emojiSpan, timeText);
-                    } else {
-                        timeSpan.appendChild(emojiSpan);
+
+        if (entry.user_id !== app.user.id) {
+            emojiPicker.classList.remove('hidden');
+            emojiPicker.onclick = (e) => {
+                const emojiBtn = e.target.closest('.conversation-emoji-btn');
+                if (!emojiBtn) return;
+                const emoji = emojiBtn.dataset.emoji;
+                if (!emoji) return;
+                // this.insertEmojiAtMessage(emoji);
+                app.hideEntryActionsModal();
+                
+                // Find the message container by entryId
+                const messageContainer = document.querySelector(`.conversation-message[data-entry-id="${entryId}"]`);
+                if (!messageContainer) {
+                    console.warn('Message container not found for entryId:', entryId);
+                    return;
+                }
+                
+                // Find or create the emoji span in the message time element
+                let emojiSpan = messageContainer.querySelector('.conversation-message-emoji');
+                if (!emojiSpan) {
+                    emojiSpan = document.createElement('span');
+                    emojiSpan.className = 'conversation-message-emoji';
+                    const timeSpan = messageContainer.querySelector('.conversation-message-time');
+                    if (timeSpan) {
+                        // Insert emoji before the time text
+                        const timeText = timeSpan.firstChild;
+                        if (timeText) {
+                            timeSpan.insertBefore(emojiSpan, timeText);
+                        } else {
+                            timeSpan.appendChild(emojiSpan);
+                        }
                     }
                 }
-            }
-            emojiSpan.textContent = emoji;
-            
-            // Update emoji in the local conversationMessages array
-            const messageIndex = app.conversationMessages.findIndex(msg => msg.id === entryId);
-            if (messageIndex !== -1) {
-                app.conversationMessages[messageIndex].emoji = emoji;
-            }
+                emojiSpan.textContent = emoji;
+                
+                // Update emoji in the local conversationMessages array
+                const messageIndex = app.conversationMessages.findIndex(msg => msg.id === entryId);
+                if (messageIndex !== -1) {
+                    app.conversationMessages[messageIndex].emoji = emoji;
+                }
 
-            const resultEmoji = app.authManager.callDbAPI('assign_emoji_to_message', { messageId: entryId, emoji }, '/api/rpc/private');
-            if (resultEmoji?.error) console.log('Failed assign emoji to message: ', resultEmoji.error);
+                const resultEmoji = app.authManager.callDbAPI('assign_emoji_to_message', { messageId: entryId, emoji }, '/api/rpc/private');
+                if (resultEmoji?.error) console.log('Failed assign emoji to message: ', resultEmoji.error);
+            }
+        } else {
+            emojiPicker.classList.add('hidden');
         }
 
         // Store current entry info with private flag

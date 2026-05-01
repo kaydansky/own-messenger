@@ -7,7 +7,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Мессенджер">
-    <!-- Prevent horizontal scroll on mobile -->
+    <!-- Prevent zoom & horizontal scroll on mobile -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title data-i18n="appTitle">Чат СНТ Тишинка</title>
     <link rel="icon" type="image/x-icon" href="assets/icons/favicon.ico">
@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="styles.css?v=70">
 
     <script>
-        (function () {
+    (function () {
         // 1) Enforce a single viewport meta tag
         var VIEWPORT_CONTENT = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover";
         var metas = Array.prototype.slice.call(document.querySelectorAll('meta[name="viewport"]'));
@@ -33,7 +33,7 @@
         } else {
             // Remove duplicates, keep only one
             for (var i = 0; i < metas.length - 1; i++) {
-            metas[i].parentNode && metas[i].parentNode.removeChild(metas[i]);
+                metas[i].parentNode && metas[i].parentNode.removeChild(metas[i]);
             }
             metas[metas.length - 1].setAttribute('content', VIEWPORT_CONTENT);
         }
@@ -44,17 +44,17 @@
 
         (async function () {
             try {
-            if ('serviceWorker' in navigator) {
-                var regs = await navigator.serviceWorker.getRegistrations();
-                await Promise.all(regs.map(function (r) { return r.unregister(); }));
-            }
+                if ('serviceWorker' in navigator) {
+                    var regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(function (r) { return r.unregister(); }));
+                }
 
-            if ('caches' in window) {
-                var keys = await caches.keys();
-                await Promise.all(keys.map(function (k) { return caches.delete(k); }));
-            }
+                if ('caches' in window) {
+                    var keys = await caches.keys();
+                    await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                }
             } catch (e) {
-            // swallow intentionally (no console required)
+                // swallow intentionally (no console required)
             }
 
             // Reload without hardreset flag and with cache buster
@@ -62,8 +62,8 @@
             url.searchParams.set('_cb', String(Date.now()));
             window.location.replace(url.toString());
         })();
-        })();
-        </script>
+    })();
+    </script>
 </head>
 <body>
     <!-- Authentication Container -->
