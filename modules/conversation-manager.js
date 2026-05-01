@@ -371,7 +371,9 @@ export class ConversationManager {
             this.showForwardMessageModal(entryId);
         };
 
-        document.getElementById('messageEmojiPicker').onclick = (e) => {
+        const emojiPicker = document.getElementById('messageEmojiPicker');
+        emojiPicker.classList.remove('hidden');
+        emojiPicker.onclick = (e) => {
             const emojiBtn = e.target.closest('.conversation-emoji-btn');
             if (!emojiBtn) return;
             const emoji = emojiBtn.dataset.emoji;
