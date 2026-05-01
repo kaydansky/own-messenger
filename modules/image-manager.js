@@ -277,15 +277,15 @@ export class ImageManager {
             img.dataset.src = proxiedUrl;
             img.loading = 'lazy';
             img.decoding = 'async';
-            img.alt = this.t('image') || 'image';
+            img.alt = this.app.t('image') || 'image';
             img.onclick = () => this.showImageModal(proxiedUrl);
 
-            this.addImageDeleteHandlers(img, imageUrl, entryId);
+            this.app.addImageDeleteHandlers(img, imageUrl, entryId);
             container.appendChild(img);
 
             // Create observer lazily
-            if (!this._imgObserver && 'IntersectionObserver' in window) {
-                this._imgObserver = new IntersectionObserver((entries, obs) => {
+            if (!this.app._imgObserver && 'IntersectionObserver' in window) {
+                this.app._imgObserver = new IntersectionObserver((entries, obs) => {
                     entries.forEach(en => {
                         if (en.isIntersecting) {
                             const i = en.target;
@@ -299,8 +299,8 @@ export class ImageManager {
                 }, { rootMargin: '200px' });
             }
 
-            if (this._imgObserver) {
-                this._imgObserver.observe(img);
+            if (this.app._imgObserver) {
+                this.app._imgObserver.observe(img);
             } else {
                 // Fallback: set proxied URL immediately
                 img.src = proxiedUrl;
