@@ -17,7 +17,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=71">
+    <link rel="stylesheet" href="styles.css?v=72">
 
     <script>
     (function () {
@@ -348,6 +348,10 @@
                                     <button type="button" class="conversation-emoji-btn" data-emoji="🤦‍♂️">🤦‍♂️</button>
                                     <button type="button" class="conversation-emoji-btn" data-emoji="😐">😐</button>
                                 </div>
+                                <div id="pendingPrivateImageBlock" class="pending-entry-image hidden">
+                                    <img id="pendingPrivateImagePreview" class="pending-entry-image-preview" alt="Selected image preview">
+                                    <button type="button" id="removePendingPrivateImageBtn" class="pending-entry-image-remove" data-i18n="cancel">Cancel</button>
+                                </div>
                                 <div class="conversation-input-wrapper">
                                     <button class="conversation-send-btn" id="conversationIconBtn" title="Смайлики">
                                         <i class="bi bi-emoji-smile"></i>
@@ -618,6 +622,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=20"></script>
     <script src="translations.js?v=36"></script>
-    <script type="module" src="app.js?v=90"></script>
+    <script type="module" src="app.js?v=91"></script>
 </body>
 </html>

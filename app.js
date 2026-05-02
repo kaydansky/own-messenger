@@ -59,6 +59,8 @@ class DiaryApp {
         this.imageUploadFlow = null; // 'entry-compose' | 'entry-attach' | 'poll-attach' | 'private'
         this.pendingEntryImageFile = null;
         this.pendingEntryImagePreviewUrl = null;
+        this.pendingPrivateMessageImageFile = null;
+        this.pendingPrivateMessageImagePreviewUrl = null;
         
         this.initServiceWorker();
         this.initElements();
@@ -915,6 +917,10 @@ class DiaryApp {
         this.pendingEntryImageBlock = document.getElementById('pendingEntryImageBlock');
         this.pendingEntryImagePreview = document.getElementById('pendingEntryImagePreview');
         this.removePendingEntryImageBtn = document.getElementById('removePendingEntryImageBtn');
+        
+        this.pendingPrivateImageBlock = document.getElementById('pendingPrivateImageBlock');
+        this.pendingPrivateImagePreview = document.getElementById('pendingPrivateImagePreview');
+        this.removePendingPrivateImageBtn = document.getElementById('removePendingPrivateImageBtn');
 
         // Apply display mode styles
         this.applyDisplayModeStyles();
@@ -953,7 +959,9 @@ class DiaryApp {
                     this.processAvatarFile(file);
                     this.isAvatarUpload = false;
                 } else if (this.imageUploadFlow === 'entry-compose') {
-                    this.imageManager.startEntryImageCompose(file); // new method
+                    this.imageManager.startEntryImageCompose(file);
+                } else if (this.imageUploadFlow === 'private-compose') {
+                    this.imageManager.startPrivateMessageImageCompose(file, this.currentPrivateMessageContactId);
                 } else {
                     // existing immediate upload flow (private/attach/poll)
                     if (!this.currentEntryId && !this.currentPrivateMessageContactId) {
@@ -975,8 +983,10 @@ class DiaryApp {
                 if (this.isAvatarUpload) {
                     this.processAvatarFile(file);
                     this.isAvatarUpload = false;
-                } else if (this.imageUploadFlow === 'entry-compose') {
-                    this.imageManager.startEntryImageCompose(file); // new method
+                } else if (this.imageUploadFlow === 'entry-compose' || 'private') {
+                    this.imageManager.startEntryImageCompose(file);
+                }  else if (this.imageUploadFlow === 'private-compose') {
+                    this.imageManager.startPrivateMessageImageCompose(file, this.currentPrivateMessageContactId);
                 } else {
                     // existing immediate upload flow (private/attach/poll)
                     if (!this.currentEntryId && !this.currentPrivateMessageContactId) {
@@ -1247,6 +1257,10 @@ class DiaryApp {
 
         this.removePendingEntryImageBtn?.addEventListener('click', () => {
             this.clearPendingEntryImageCompose();
+        });
+
+        this.removePendingPrivateImageBtn?.addEventListener('click', () => {
+            this.clearPendingPrivateMessageImage();
         });
 
         // Initialize tab switching
@@ -3298,6 +3312,36 @@ class DiaryApp {
         this.pendingEntryImageBlock?.classList.add('hidden');
     }
 
+    setPendingPrivateMessageImage(file, contactUserId = null) {
+        this.clearPendingPrivateMessageImage();
+
+        this.pendingPrivateMessageImageFile = file;
+        this.pendingPrivateMessageImagePreviewUrl = URL.createObjectURL(file);
+
+        if (this.pendingPrivateImagePreview) {
+            this.pendingPrivateImagePreview.src = this.pendingPrivateMessageImagePreviewUrl;
+        }
+        this.pendingPrivateImageBlock?.classList.remove('hidden');
+
+        if (contactUserId) {
+            this.currentPrivateMessageContactId = contactUserId;
+        }
+    }
+
+    clearPendingPrivateMessageImage() {
+        this.pendingPrivateMessageImageFile = null;
+
+        if (this.pendingPrivateMessageImagePreviewUrl) {
+            URL.revokeObjectURL(this.pendingPrivateMessageImagePreviewUrl);
+        }
+        this.pendingPrivateMessageImagePreviewUrl = null;
+
+        if (this.pendingPrivateImagePreview) {
+            this.pendingPrivateImagePreview.removeAttribute('src');
+        }
+        this.pendingPrivateImageBlock?.classList.add('hidden');
+    }
+
     // Copy entry text
     async copyEntryText(entry) {
         if (!entry.text) {
@@ -3903,6 +3947,11 @@ class DiaryApp {
             img.loading = 'lazy';
             accountAvatarEl.appendChild(img);
             this.deleteAvatarBtn.classList.remove('hidden');
+            img.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.hideAccountModal();
+                this.showImageModal(proxiedUrl);
+            });
         } else {
             const placeholder = document.createElement('div');
             placeholder.className = 'account-avatar-placeholder';
@@ -5383,6 +5432,8 @@ class DiaryApp {
         
         // Clear any pending reply quote
         this.hideConversationQuote();
+        this.clearPendingPrivateMessageImage();
+        this.imageUploadFlow = null;
         
         // Clean up conversation-specific popstate handler
         if (this._conversationPopStateHandler) {

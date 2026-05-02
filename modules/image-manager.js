@@ -129,7 +129,8 @@ export class ImageManager {
     handlePrivateMessageImageUpload(contactUserId) {
         const app = this.app;
         app.currentPrivateMessageContactId = contactUserId;
-        app.imageUploadFlow = 'private';
+        app.imageUploadFlow = 'private-compose';
+
         const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         if (isMobile) {
             this.showMobileOptions();
@@ -590,7 +591,7 @@ export class ImageManager {
 
         if (!result.data.avatar_url) return;
 
-        await this.deleteImageFromStorage(data.avatar_url);
+        await this.deleteImageFromStorage(result.data.avatar_url);
         await this.app.authManager.callDbAPI('update_avatar', { userId: this.app.user.id }, '/api/rpc/users');
 
         if (this.app.user.user_metadata) {
@@ -602,7 +603,7 @@ export class ImageManager {
         const placeholder = document.createElement('div');
         accountAvatarEl.innerHTML = '';
         placeholder.className = 'account-avatar-placeholder';
-        placeholder.textContent = (data.username || '?').trim().charAt(0).toUpperCase() || '?';
+        placeholder.textContent = (result.data.username || '?').trim().charAt(0).toUpperCase() || '?';
         accountAvatarEl.appendChild(placeholder);
         this.app.deleteAvatarBtn.classList.add('hidden');
         this.app.showToast(this.app.t('avatarDeleted'));
@@ -613,13 +614,29 @@ export class ImageManager {
         if (!file) return;
 
         if (file.size > MAX_IMAGE_FILE_SIZE) {
-            alert(app.t('imageTooLarge'));
+            // alert(app.t('imageTooLarge'));
+            app.showToast(app.t('imageTooLarge'));
             return;
         }
 
         app.hideMobileOptions();
         app.setPendingEntryImageCompose(file);
         app.showEntryForm(true);
-        app.imageUploadFlow = null; // consume flow after pick
+        app.imageUploadFlow = null;
+    }
+
+    startPrivateMessageImageCompose(file, contactUserId) {
+        const app = this.app;
+        if (!file) return;
+
+        if (file.size > MAX_IMAGE_FILE_SIZE) {
+            // alert(app.t('imageTooLarge'));
+            app.showToast(app.t('imageTooLarge'));
+            return;
+        }
+
+        app.hideMobileOptions();
+        app.setPendingPrivateMessageImage(file, contactUserId);
+        app.imageUploadFlow = null;
     }
 }

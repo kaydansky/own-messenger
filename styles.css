@@ -2976,6 +2976,31 @@ label {
     display: block;
 }
 
+.pending-private-image {
+    margin: 0 0 8px 0;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 8px;
+    background: var(--day-bg);
+}
+
+.pending-private-image.hidden {
+    display: none;
+}
+
+.pending-private-image-preview {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 8px;
+}
+
+.pending-private-image-remove {
+    width: 100%;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .conversation-section {
