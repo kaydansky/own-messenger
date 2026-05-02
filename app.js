@@ -3111,6 +3111,8 @@ class DiaryApp {
             this.clearPendingEntryImageCompose();
             this.imageUploadFlow = null;
             this.saveEntryBtn.disabled = true;
+            // Reset textarea height to initial
+            this.entryTextarea.style.height = 'auto';
         }
     }
 
