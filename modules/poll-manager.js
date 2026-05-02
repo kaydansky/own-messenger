@@ -156,7 +156,7 @@ export class PollManager {
         const resultCheck = await app.authManager.callDbAPI('check_user_voted', { pollId, userId: app.user.id }, '/api/rpc/polling');
 
             if (resultCheck?.existingVote) {
-                app.showToast(this.t('alertAlreadyVoted'));
+                app.showToast(app.t('alertAlreadyVoted'));
                 // Re-render to show the current state
                 app.renderEntries(app.selectedDate);
                 return;
