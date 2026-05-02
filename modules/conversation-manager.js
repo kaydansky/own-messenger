@@ -1118,7 +1118,7 @@ export class ConversationManager {
             if (entry.forwarded_from_username) {
                 textSpan.classList.add('conversation-message-text-forwarded');
             }
-            if (entry.text && entry.text.trim()) textSpan.textContent = entry.text;
+            if (entry.text && entry.text.trim()) textSpan.innerHTML = app.escapeHtml(entry.text);
             if (entry.images && entry.images.length > 0) {
                 entry.images.forEach(imgUrl => {
                     const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);

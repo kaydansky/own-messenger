@@ -4,7 +4,6 @@ import { ModalManager } from './modules/modal-manager.js';
 import { EventRegistry } from './modules/event-registry.js';
 import { LikeDislikeManager } from './modules/like-dislike-manager.js';
 import { CalendarManager } from './modules/calendar-manager.js';
-import { EntryManager } from './modules/entry-manager.js';
 import { PollManager } from './modules/poll-manager.js';
 import { ImageManager } from './modules/image-manager.js';
 import { ConversationManager } from './modules/conversation-manager.js';
@@ -17,7 +16,6 @@ class DiaryApp {
         this.modalManager = new ModalManager();
         this.eventRegistry = new EventRegistry();
         this.calendarManager = new CalendarManager(this);
-        this.entryManager = new EntryManager(this);
         this.pollManager = new PollManager(this);
         this.imageManager = new ImageManager(this);
         this.conversationManager = new ConversationManager(this);
