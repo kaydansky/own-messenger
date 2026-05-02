@@ -2926,7 +2926,8 @@ label {
 }
 
 .styleLinkExpired {
-    color:#b8414d !important;
+    color:#c90518 !important;
+    background-color: #e0e0e0;
 }
 
 .toggle-calendar {
@@ -2999,6 +3000,22 @@ label {
 
 .pending-private-image-remove {
     width: 100%;
+}
+
+.logo-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.logo-container img {
+    max-width: 200px;
+    max-height: 200px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
 }
 
 /* Responsive adjustments */

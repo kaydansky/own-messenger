@@ -338,16 +338,20 @@ class DiaryApp {
         
         this.updateUI();
         this.handleNotificationClick();
-        this.showEntries(this.selectedDate);
         this.loadContactsList().catch(err =>
             console.error('Failed to load contacts list:', err)
         );
+
+        if (this.user) this.showEntries(this.selectedDate);
 
         if (this.user && this.user.is_anonymous !== true) {
             this.broadcastManager.broadcastPrivate().catch(err =>
                 console.error('Failed to start private broadcast:', err)
             );
         }
+
+        document.getElementById('logoContainer').classList.add('hidden');
+        this.showMainApp();
     }
 
     // Handle notification click from service worker
@@ -4526,29 +4530,30 @@ class DiaryApp {
 
         if (navigator.share) {
             try {
-                let hash = this.signUpHash();
+                // let hash = this.signUpHash();
                 
                 // Clean up old signup codes - non-blocking
-                this.cleanUpRegistrationCodes();
+                // this.cleanUpRegistrationCodes();
                 
                 // Insert new signup code - if this fails, share without referral code
-                try {
-                    const result = await this.authManager.callDbAPI('add_registration_code', { code: hash }, '/api/rpc/auth');
+                // try {
+                //     const result = await this.authManager.callDbAPI('add_registration_code', { code: hash }, '/api/rpc/auth');
                     
-                    if (result?.error) {
-                        console.warn('Failed to save signup hash, sharing without referral:', error_insert.message);
-                        hash = null; // Share without referral code
-                    }
-                } catch (insertError) {
-                    console.warn('Signup hash insertion failed, sharing without referral:', insertError.message);
-                    hash = null; // Share without referral code
-                }
+                //     if (result?.error) {
+                //         console.warn('Failed to save signup hash, sharing without referral:', error_insert.message);
+                //         hash = null; // Share without referral code
+                //     }
+                // } catch (insertError) {
+                //     console.warn('Signup hash insertion failed, sharing without referral:', insertError.message);
+                //     hash = null; // Share without referral code
+                // }
 
                 // Share with or without referral code
                 const shareData = {
                     title: this.t('appTitle'),
                     text: this.t('appSubtitle'),
-                    url: hash ? `${APP_URL}/?code=${hash}` : APP_URL
+                    url: `${APP_URL}/?signup`
+                    // url: hash ? `${APP_URL}/?code=${hash}` : APP_URL
                 };
                 
                 await navigator.share(shareData);

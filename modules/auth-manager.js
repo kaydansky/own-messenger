@@ -112,9 +112,9 @@ export class AuthManager {
 
     async initAuth() {
         const app = this.app;
-
+        const logoContainer = document.getElementById('logoContainer');
+        logoContainer.classList.remove('hidden');
         await this.ensureValidStoredSession();
-
         const userResult = await this.callDbAPI('get_user');
 
         if (userResult?.error) {
@@ -124,32 +124,41 @@ export class AuthManager {
 
         const user = userResult?.data?.user || null;
         app.user = user;
+        app.updateUI();
 
         if (this.urlParams.has('code')) {
             if (app.user) {
-                this.showMainApp();
                 if (app.selectedDate) {
                     app.renderEntries(app.selectedDate);
                 }
                 await app.init();
                 return;
             }
-
+            
             const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
-
+            
             if (!valid) {
                 document.getElementById('subtitleLinkExpired').classList.remove('hidden');
                 this.showSignIn();
+                logoContainer.classList.add('hidden');
+                return;
             } else {
                 this.showSignUp();
+                logoContainer.classList.add('hidden');
+                return;
             }
+        } else if (this.urlParams.has('signup')) {
+            this.showSignUp();
+            logoContainer.classList.add('hidden');
+            return;
         } else if (app.user) {
-            this.showMainApp();
             if (app.selectedDate) {
                 app.renderEntries(app.selectedDate);
             }
         } else {
+            logoContainer.classList.add('hidden');
             this.showSignIn();
+            return;
         }
 
         await app.init();
@@ -217,10 +226,10 @@ export class AuthManager {
     }
 
     showAuthForm() {
-        const app = this.app;
         document.getElementById('authContainer').classList.remove('hidden');
         document.querySelector('.auth-card:first-child').classList.remove('hidden');
         document.getElementById('confirmationCard').classList.add('hidden');
+        document.getElementById('mainContainer').classList.add('hidden');
     }
 
     showConfirmation() {
@@ -332,17 +341,15 @@ export class AuthManager {
 
         this.saveAuthSession(session);
         this.app.user = user;
-
-        this.updateAuthUI();
-        this.showMainApp();
+        await this.app.init();
     }
         
 
     async signUp(email, password, username) {
-        const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
-        if (!valid) {
-            throw new Error(this.app.t('linkExpired'));
-        }
+        // const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
+        // if (!valid) {
+        //     throw new Error(this.app.t('linkExpired'));
+        // }
 
         const avatarColor = this.generateRandomColor();
 
@@ -363,14 +370,16 @@ export class AuthManager {
             this.saveAuthSession(session);
         }
 
-        this.app.user = user;
-        this.updateAuthUI();
-        this.showMainApp();
+        window.location.href = '/';
+
+        // this.app.user = user;
+        // this.updateAuthUI();
+        // await this.app.init();
         
-        // Restart broadcast polling after successful sign-up
-        if (this.app.broadcastManager && this.app.broadcastManager.restartBroadcasting) {
-            this.app.broadcastManager.restartBroadcasting();
-        }
+        // // Restart broadcast polling after successful sign-up
+        // if (this.app.broadcastManager && this.app.broadcastManager.restartBroadcasting) {
+        //     this.app.broadcastManager.restartBroadcasting();
+        // }
     }
 
 
@@ -437,31 +446,8 @@ export class AuthManager {
         document.getElementById('mainContainer').classList.add('hidden');
         app.hideHeaderMenu();
         app.showToast(app.t('loggedOut'));
+        window.location.href = '/';
     }
-
-    async signIn(email, password) {
-        const result = await this.callDbAPI('sign_in', { email, password });
-        if (result.error) throw new Error(result.error.message);
-
-        const session = result.data?.session || null;
-        const user = result.data?.user || session?.user || null;
-
-        if (!session?.access_token) {
-            throw new Error('Sign-in did not return an access token.');
-        }
-
-        this.saveAuthSession(session);
-        this.app.user = user;
-
-        this.updateAuthUI();
-        this.showMainApp();
-        
-        // Restart broadcast polling after successful sign-in
-        if (this.app.broadcastManager && this.app.broadcastManager.restartBroadcasting) {
-            this.app.broadcastManager.restartBroadcasting();
-        }
-    }
-
 
     showAuthError(message) {
         const errorEl = document.getElementById('authError');
