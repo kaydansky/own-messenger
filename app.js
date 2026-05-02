@@ -3717,6 +3717,7 @@ class DiaryApp {
         
         this.hideMobileOptions();
         this.hideChangeAvatarModal();
+        this.showLoadingOverlay();
         
         try {
             // Compress image before upload
@@ -3747,6 +3748,8 @@ class DiaryApp {
         } catch (error) {
             console.error('Error processing avatar:', error);
             alert(this.t('alertImageProcessingFailed'));
+        } finally {
+            this.hideLoadingOverlay();
         }
     }
 
