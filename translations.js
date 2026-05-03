@@ -202,7 +202,8 @@
         cacheCleared: 'Cache cleared successfully',
         cacheClearFailed: 'Failed to clear cache',
         imageReadyAddText: 'Image selected. Add your message and press Send.',
-        messageRequiredForImage: 'Please add a message before sending an image.'
+        messageRequiredForImage: 'Please add a message before sending an image.',
+        clearCahe: 'Refresh application',
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -406,6 +407,7 @@
         forwardedFrom: 'Transféré de',
         imageReadyAddText: 'Veuillez ajouter un message avant d\'envoyer une image.',
         messageRequiredForImage: 'Un message est requis pour envoyer une image.',
+        clearCahe: 'Effacer le cache',
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -610,6 +612,7 @@
         forwardedFrom: 'Weitergeleitet von',
         imageReadyAddText: 'Bild ausgewählt. Fügen Sie Ihrem Text ein und drücken Sie Senden.',
         messageRequiredForImage: 'Bitte geben Sie ein Message vor, bevor Sie eine Bildsende.',
+        clearCahe: '',
     },
     ru: {
         appTitle: 'Тишинка',
@@ -814,5 +817,6 @@
         send: 'Отправить',
         messageRequiredForImage: 'Пожалуйста, введите текст перед отправкой картинки.',
         imageReadyAddText: 'Изображение загружено. Добавьте текст и нажмите "Отправить".',
+        clearCahe: 'Обновить приложение',
     }
 };

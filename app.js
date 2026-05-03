@@ -1211,9 +1211,9 @@ class DiaryApp {
         document.getElementById('closeUserEntriesBtn').addEventListener('click', () => this.hideUserEntriesModal());
         document.getElementById('loadMoreEntriesBtn').addEventListener('click', () => this.loadMoreUserEntries());
         
-        if (!this.user || (this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru')) {
-            this.clearCacheBtn.classList.add('hidden');
-        }
+        // if (!this.user || (this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru')) {
+        //     this.clearCacheBtn.classList.add('hidden');
+        // }
         
         document.getElementById('clearCacheBtn').addEventListener('click', () => this.clearCache());
         document.addEventListener('click', () => this.hideHeaderMenu());
