@@ -120,6 +120,14 @@ body {
     color: var(--text-color);
     min-height: 100vh;
     padding: 20px;
+    scrollbar-width: none;     /* Firefox */
+    -ms-overflow-style: none;  /* IE/old Edge */
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+    width: 0;
+    height: 0;                 /* Chrome/Safari/Opera */
 }
 
 /* Authentication Styles */
@@ -395,6 +403,12 @@ body {
     border-radius: 10px;
     box-shadow: 0 20px 60px var(--shadow);
     overflow: hidden;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
+}
+
+.container::-webkit-scrollbar {
+    display: none; /* Chrome/Safari/Opera */
 }
 
 .header {
@@ -1043,6 +1057,7 @@ body {
 
 .entry-list {
     list-style: none;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
 }
 
 .entry-item {
@@ -1483,10 +1498,6 @@ label {
     opacity: 0;
 }
 
-.entry-list {
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
-}
-
 .text-link {
     background: none;
     border: none;
@@ -1511,6 +1522,9 @@ label {
 
     .container {
         border-radius: 5px;
+        scrollbar-width: none; /* Firefox */
+        -ms-overflow-style: none; /* IE and Edge */
+        overflow: hidden;
     }
 
     .header {
