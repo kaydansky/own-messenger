@@ -2325,8 +2325,6 @@ class DiaryApp {
                 });
                 
                 text.appendChild(imagesContainer);
-            } else {
-                console.log('No parent images found for regular entry', entry.id, 'parentEntry:', entry.parentEntry);
             }
             
             quote.appendChild(author);
@@ -2681,8 +2679,8 @@ class DiaryApp {
     }
 
     // Show entry form
-    async showEntryForm(image = false) {
-        this.entryTextarea.value = '';
+    async showEntryForm(image = false, text) {
+        this.entryTextarea.value = text || '';
         this.saveEntryBtn.disabled = true;
         this.saveEntryBtn.classList.remove('active');
 
@@ -2719,12 +2717,12 @@ class DiaryApp {
             if (this.parentEntry.images && this.parentEntry.images.length > 0) {
                 const imagesContainer = document.createElement('div');
                 imagesContainer.className = 'reply-quote-images';
-                
+
                 this.parentEntry.images.forEach(imgUrl => {
                     const imgWrapper = document.createElement('div');
                     imgWrapper.className = 'reply-quote-image-wrapper';
                     const img = document.createElement('img');
-                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(proxiedUrl);
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
                     img.src = proxiedUrl;
                     img.className = 'reply-quote-thumbnail';
                     img.addEventListener('click', (e) => {
@@ -3437,13 +3435,17 @@ class DiaryApp {
         if (!entry) return;
 
         this.editingEntryId = id;
-        this.parentEntry = { 
-            id: entry.parentEntry.id || null, 
-            text: entry.parentEntry.text || '',
-        };
+        
+        if (entry.parentEntry) {
+            this.parentEntry = { 
+                id: entry.parentEntry?.id || null, 
+                text: entry.parentEntry?.text || '',
+            };
+        }
+
         this.autoSaveEntryId = null;
         this.entryTextarea.value = entry.text;
-        this.showEntryForm();
+        this.showEntryForm(false, entry.text);
     }
 
     // Delete entry
