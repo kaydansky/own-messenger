@@ -627,7 +627,7 @@ export class ConversationManager {
         }
     }
 
-    async showPrivateConversation(contactUserId, contactUsername, contactAvatarUrl = null) {
+    async showPrivateConversation(contactUserId, contactUsername, contactAvatarUrl = null, options = {}) {
         const app = this.app;
         app.currentViewingUserId = contactUserId;
         app.currentViewingUsername = contactUsername;
@@ -883,24 +883,11 @@ export class ConversationManager {
                 if (backBtn) {
                     e.preventDefault();
                     // Removed stopPropagation to allow other handlers to fire
-                    app._handleConversationBack();
+                    app.requestBackNavigation();
                 }
             };
             conversationSectionEl.addEventListener('click', app._conversationDelegationHandler, true);
         }
-
-        if (app._conversationPopStateHandler) {
-            window.removeEventListener('popstate', app._conversationPopStateHandler);
-        }
-        app._conversationPopStateHandler = () => {
-            const conversationSection = document.getElementById('conversationSection');
-            if (conversationSection && !conversationSection.classList.contains('hidden')) {
-                app._handleConversationBack();
-                history.pushState({ view: 'contacts' }, '', location.href);
-            }
-        };
-        window.addEventListener('popstate', app._conversationPopStateHandler);
-        history.pushState({ view: 'conversation', contactUserId, contactUsername }, '', location.href);
 
         const conversationBackBtn = document.getElementById('conversationBackBtn');
         if (conversationBackBtn) {
@@ -913,14 +900,14 @@ export class ConversationManager {
             app._conversationDirectClickHandler = (e) => {
                 e.preventDefault();
                 // Removed stopPropagation to allow other handlers to fire
-                app._handleConversationBack();
+                app.requestBackNavigation();
                 return false;
             };
             
             // Touch handler for mobile
             app._conversationTouchHandler = (e) => {
                 e.preventDefault();
-                app._handleConversationBack();
+                app.requestBackNavigation();
                 return false;
             };
             
@@ -939,6 +926,13 @@ export class ConversationManager {
                 this.conversationInput.blur();
             }
         }, 50);
+
+        if (options?.pushHistory !== false) {
+            app._pushNavState({
+                tab: 'contactsTab',
+                conversation: { userId: contactUserId, username: contactUsername }
+            });
+        }
     }
 
     async renderConversationMessages(entries, container, prepend = false, replaceAll = false) {

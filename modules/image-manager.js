@@ -340,47 +340,18 @@ export class ImageManager {
         }
     }
 
-    async showImageModal(imageUrl) {
+    async showImageModal(imageUrl, options = {}) {
         const app = this.app;
         app.modalImage.src = imageUrl;
         this._initModalImageZoom();
         this._modalZoom?.reset();
-        app.addModalCloseHandlers();
-        app.modalManager.show('image');
+        return app.showImageModal(imageUrl, options);
     }
 
-    closeImageModal() {
+    closeImageModal(options = {}) {
         const app = this.app;
         this._modalZoom?.reset();
-        app.modalManager.hide('image');
-    }
-
-    addModalCloseHandlers() {
-        const app = this.app;
-        app.handleEscKey = (e) => {
-            if (e.key === 'Escape') app.closeImageModal();
-        };
-        app.handlePopState = () => {
-            if (app.imageModal.classList.contains('show')) {
-                app.closeImageModal();
-                history.pushState(null, '', location.href);
-            }
-        };
-        document.addEventListener('keydown', app.handleEscKey);
-        window.addEventListener('popstate', app.handlePopState);
-        history.pushState(null, '', location.href);
-    }
-
-    removeModalCloseHandlers() {
-        const app = this.app;
-        if (app.handleEscKey) {
-            document.removeEventListener('keydown', app.handleEscKey);
-            app.handleEscKey = null;
-        }
-        if (app.handlePopState) {
-            window.removeEventListener('popstate', app.handlePopState);
-            app.handlePopState = null;
-        }
+        return app.closeImageModal(options);
     }
 
     // Load entry images
@@ -396,7 +367,11 @@ export class ImageManager {
             img.loading = 'lazy';
             img.decoding = 'async';
             img.alt = this.app.t('image') || 'image';
-            img.onclick = () => this.showImageModal(proxiedUrl);
+            img.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation(); // prevents delegated handler in app.js from firing again
+                this.showImageModal(proxiedUrl);
+            });
 
             this.app.addImageDeleteHandlers(img, imageUrl, entryId);
             container.appendChild(img);

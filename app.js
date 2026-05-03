@@ -61,6 +61,12 @@ class DiaryApp {
         this.pendingEntryImagePreviewUrl = null;
         this.pendingPrivateMessageImageFile = null;
         this.pendingPrivateMessageImagePreviewUrl = null;
+
+        this._isApplyingHistoryState = false;
+        this._historyInitialized = false;
+        this._navStateVersion = 1;
+        this._activeImageUrl = null;
+        this._entryReturnOnBackHandler = null;
         
         this.initServiceWorker();
         this.initElements();
@@ -204,63 +210,19 @@ class DiaryApp {
     // Initialize tab switching
     initTabs() {
         const tabButtons = document.querySelectorAll('.main-tab');
-        const tabPanes = document.querySelectorAll('.tab-pane');
 
-        const switchTab = (tabId) => {
-            // Deny access to contacts tab for not authenticated users
-            if (tabId === 'contactsTab' && (!this.user || this.user.is_anonymous === true)) {
-                // Show alert and switch to chat tab instead
-                // alert(this.t('signInToViewContacts'));
-                this.authManager.showSignIn();
-                tabId = 'chatTab';
-            }
-
-            if (tabId === 'chatTab') this._handleConversationBack();
-
-            // Update active button
-            tabButtons.forEach(btn => {
-                if (btn.dataset.tab === tabId) {
-                    btn.classList.add('active');
-                } else {
-                    btn.classList.remove('active');
-                }
-            });
-            // Show active pane
-            tabPanes.forEach(pane => {
-                if (pane.id === tabId) {
-                    pane.classList.add('active');
-                } else {
-                    pane.classList.remove('active');
-                }
-            });
-            // Save selected tab to localStorage
-            localStorage.setItem('selectedTab', tabId);
-            // Load data for specific tabs
-            if (tabId === 'contactsTab') {
-                this.loadContactsList(true);
-            } else if (tabId === 'chatTab') {
-                // Update service worker that conversation is no longer being viewed
-                this.updateServiceWorkerConversationState(false, null);
-            }
-        };
-
-        // Load saved tab from localStorage
+        // Initial tab restore: do NOT push history
         const savedTab = localStorage.getItem('selectedTab');
-        if (savedTab && document.getElementById(savedTab)) {
-            // Switch to saved tab
-            switchTab(savedTab);
-        } else {
-            // Default to first tab if none saved
-            const firstTab = tabButtons[0]?.dataset.tab;
-            if (firstTab) {
-                switchTab(firstTab);
-            }
-        }
+        const initialTab = (savedTab && document.getElementById(savedTab))
+            ? savedTab
+            : (tabButtons[0]?.dataset.tab || 'chatTab');
 
+        this.switchTabById(initialTab, { pushHistory: false });
+
+        // User click: push history (default behavior)
         tabButtons.forEach(btn => {
             btn.addEventListener('click', () => {
-                const tabId = btn.dataset.tab;
-                switchTab(tabId);
+                this.switchTabById(btn.dataset.tab); // pushHistory defaults to true
             });
         });
     }
@@ -366,13 +328,15 @@ class DiaryApp {
         if (type === 'private_message') {
             // Handle private message notification
             this.handlePrivateMessageNotification(entryId);
-            window.history.replaceState({}, '', '/');
+            this._replaceNavState();
+            window.history.replaceState(this._buildNavState(), '', '/');
             return;
         }
 
         if (!date) {
             console.warn('Notification click missing date for non-private type:', { type, entryId });
-            window.history.replaceState({}, '', '/');
+            this._replaceNavState();
+            window.history.replaceState(this._buildNavState(), '', '/');
             return;
         }
 
@@ -388,7 +352,8 @@ class DiaryApp {
                 this.scrollToEntry(entryId);
             }
         });
-        window.history.replaceState({}, '', '/');
+        this._replaceNavState();
+        window.history.replaceState(this._buildNavState(), '', '/');
     }
 
     // Handle private message notification
@@ -451,69 +416,14 @@ class DiaryApp {
     }
 
     // Switch to contacts tab
-    switchToContactsTab() {
-        const tabButtons = document.querySelectorAll('.main-tab');
-        const tabPanes = document.querySelectorAll('.tab-pane');
-
-        // Deny access to contacts tab for not authenticated users
-        if (!this.user || this.user.is_anonymous === true) {
-            this.authManager.showSignIn();
-            return false;
-        }
-
-        // Update active button
-        tabButtons.forEach(btn => {
-            if (btn.dataset.tab === 'contactsTab') {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
-        });
-
-        // Show active pane
-        tabPanes.forEach(pane => {
-            if (pane.id === 'contactsTab') {
-                pane.classList.add('active');
-            } else {
-                pane.classList.remove('active');
-            }
-        });
-
-        // Save selected tab to localStorage
-        localStorage.setItem('selectedTab', 'contactsTab');
-
-        // Load contacts list
-        this.loadContactsList();
-        
-        return true;
+    switchToContactsTab({ pushHistory = true } = {}) {
+        this.switchTabById('contactsTab', { pushHistory });
+        return;
     }
 
-    switchToChatTab() {
-        const tabButtons = document.querySelectorAll('.main-tab');
-        const tabPanes = document.querySelectorAll('.tab-pane');
-
-        // Update active button
-        tabButtons.forEach(btn => {
-            if (btn.dataset.tab === 'chatTab') {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
-        });
-
-        // Show active pane
-        tabPanes.forEach(pane => {
-            if (pane.id === 'chatTab') {
-                pane.classList.add('active');
-            } else {
-                pane.classList.remove('active');
-            }
-        });
-
-        // Save selected tab to localStorage
-        localStorage.setItem('selectedTab', 'chatTab');
-        
-        return true;
+    switchToChatTab({ pushHistory = true } = {}) {
+        this.switchTabById('chatTab', { pushHistory });
+        return;
     }
 
     // Scroll to a specific private message in the conversation
@@ -954,7 +864,7 @@ class DiaryApp {
             this.imageManager.handleImageUpload();
         });
         // this.shareDayBtn.addEventListener('click', () => this.shareDay());
-        this.imageModalClose.addEventListener('click', () => this.closeImageModal());
+        this.imageModalClose.addEventListener('click', () => this.requestBackNavigation());
         this.fileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
 
@@ -1134,7 +1044,7 @@ class DiaryApp {
             conversationBackBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 // Removed stopPropagation to avoid conflicts with other handlers
-                this._handleConversationBack();
+                this.requestBackNavigation();
             });
         }
         
@@ -1269,6 +1179,7 @@ class DiaryApp {
 
         // Initialize tab switching
         this.initTabs();
+        this.initGlobalBackNavigation();
     }
 
     // Register all modals for centralized management
@@ -1279,7 +1190,7 @@ class DiaryApp {
         this.modalManager.register('imageActions', 'imageActionsModal');
         this.modalManager.register('image', 'imageModal', null, () => {
             URL.revokeObjectURL(this.modalImage.src);
-            this.removeModalCloseHandlers();
+            this._activeImageUrl = null;
         });
 
         // Account & Auth modals
@@ -2284,14 +2195,14 @@ class DiaryApp {
             const quote = document.createElement('div');
             quote.className = 'reply-quote';
 
-            const date = entry.parentEntry.createdAt 
-            ? new Date(entry.parentEntry.createdAt).toLocaleDateString('ru-Ru', { day: '2-digit', month: '2-digit', year: 'numeric' }) 
-            + ' ' + new Date(entry.parentEntry.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false }) 
-            : '';
+            const quoteDateTime = entry.parentEntry.createdAt
+                ? new Date(entry.parentEntry.createdAt).toLocaleDateString('ru-Ru', { day: '2-digit', month: '2-digit', year: 'numeric' }) 
+                + ' ' + new Date(entry.parentEntry.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false }) 
+                : '';
             
             const author = document.createElement('span');
             author.className = 'reply-quote-author';
-            author.innerHTML = `— ${this.escapeHtml(entry.parentEntry.username)}<br>${date}`;
+            author.innerHTML = `— ${this.escapeHtml(entry.parentEntry.username)}<br>${quoteDateTime}`;
             
             const text = document.createElement('div');
             text.className = 'reply-quote-text';
@@ -2334,21 +2245,7 @@ class DiaryApp {
             // Make quote clickable to navigate to parent entry
             quote.style.cursor = 'pointer';
             quote.addEventListener('click', () => {
-                const parentDate = entry.parentEntry.createdAt 
-                    ? new Date(entry.parentEntry.createdAt).toISOString().split('T')[0]
-                    : null;
-                if (parentDate && entry.parentEntry.id) {
-                    // Navigate to parent entry using in-app routing (preserves mobile styles)
-                    const [year, month, day] = parentDate.split('-').map(Number);
-                    this.currentDate = new Date(year, month - 1, day);
-                    this.selectedDate = parentDate;
-                    this.loadEntriesForMonth(year, month - 1).then(() => {
-                        this.renderCalendar();
-                        this.showEntries(parentDate);
-                        this.entriesSection.classList.remove('hidden');
-                        this.scrollToEntry(entry.parentEntry.id);
-                    });
-                }
+                this._handleParentQuoteNavigation(entry, date);
             });
         }
 
@@ -3765,43 +3662,26 @@ class DiaryApp {
     }
     
     // Show image modal
-    async showImageModal(imageUrl) {
+    async showImageModal(imageUrl, { pushHistory = true } = {}) {
+        const isAlreadyOpen = this.modalManager.isVisible('image');
+        const currentUrl = this._activeImageUrl || this.modalImage?.src || null;
+        const isSameImage = isAlreadyOpen && currentUrl === imageUrl;
+
+        // Prevent duplicate pushState for same open image
+        if (isSameImage) return;
+
+        this._activeImageUrl = imageUrl;
         this.modalImage.src = imageUrl;
-        this.addModalCloseHandlers();
         this.modalManager.show('image');
+
+        if (pushHistory) this._pushNavState({ imageUrl });
     }
 
     // Close image modal
-    closeImageModal() {
+    closeImageModal({ pushHistory = true } = {}) {
         this.modalManager.hide('image');
-    }
-
-    // Add modal close handlers
-    addModalCloseHandlers() {
-        this.handleEscKey = (e) => {
-            if (e.key === 'Escape') this.closeImageModal();
-        };
-        this.handlePopState = () => {
-            if (this.imageModal.classList.contains('show')) {
-                this.closeImageModal();
-                history.pushState(null, '', location.href);
-            }
-        };
-        document.addEventListener('keydown', this.handleEscKey);
-        window.addEventListener('popstate', this.handlePopState);
-        history.pushState(null, '', location.href);
-    }
-
-    // Remove modal close handlers
-    removeModalCloseHandlers() {
-        if (this.handleEscKey) {
-            document.removeEventListener('keydown', this.handleEscKey);
-            this.handleEscKey = null;
-        }
-        if (this.handlePopState) {
-            window.removeEventListener('popstate', this.handlePopState);
-            this.handlePopState = null;
-        }
+        this._activeImageUrl = null;
+        if (pushHistory) this._pushNavState({ imageUrl: null });
     }
 
     // Add image delete handlers
@@ -4256,6 +4136,84 @@ class DiaryApp {
         return this.conversationManager.renderUserEntries(entries, listElement);
     }
 
+    _prepareBackToChildEntry(childDate, childEntryId) {
+        if (!this._isValidDateKey(childDate) || !childEntryId) return;
+
+        // Remove previous pending handler (if any)
+        if (this._entryReturnOnBackHandler) {
+            window.removeEventListener('popstate', this._entryReturnOnBackHandler);
+            this._entryReturnOnBackHandler = null;
+        }
+
+        this._entryReturnOnBackHandler = async () => {
+            try {
+                const [year, month, day] = childDate.split('-').map(Number);
+                this.currentDate = new Date(year, month - 1, day);
+                this.selectedDate = childDate;
+
+                await this.loadEntriesForMonth(year, month - 1);
+                this.renderCalendar();
+                this.showEntries(childDate);
+                this.entriesSection.classList.remove('hidden');
+                this.scrollToEntry(childEntryId);
+            } finally {
+                this._entryReturnOnBackHandler = null;
+            }
+        };
+
+        // One back-step dedicated to returning to the child entry
+        history.pushState(this._buildNavState(), '', location.href);
+        window.addEventListener('popstate', this._entryReturnOnBackHandler, { once: true });
+    }
+
+    _isValidDateKey(dateKey) {
+        return typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey);
+    }
+
+    _navigateToEntryOnDate(dateKey, entryId) {
+        if (!this._isValidDateKey(dateKey) || !entryId) {
+            console.warn('Invalid navigation target:', { dateKey, entryId });
+            return;
+        }
+
+        const [year, month, day] = dateKey.split('-').map(Number);
+        if ([year, month, day].some(Number.isNaN)) {
+            console.warn('Failed to parse dateKey:', dateKey);
+            return;
+        }
+
+        this.currentDate = new Date(year, month - 1, day);
+        this.selectedDate = dateKey;
+
+        this.loadEntriesForMonth(year, month - 1).then(() => {
+            this.renderCalendar();
+            this.showEntries(dateKey);
+            this.entriesSection.classList.remove('hidden');
+            this.scrollToEntry(entryId);
+        });
+    }
+
+    _handleParentQuoteNavigation(entry, childDateHint) {
+        if (!entry?.parentEntry?.id) return;
+
+        const parentDate = entry.parentEntry.createdAt
+            ? new Date(entry.parentEntry.createdAt).toISOString().split('T')[0]
+            : null;
+
+        const childDate =
+            childDateHint ||
+            entry.date ||
+            (entry.createdAt ? new Date(entry.createdAt).toISOString().split('T')[0] : null);
+
+        if (!parentDate || !childDate) return;
+
+        // Prepare one-time "Back" return to child entry
+        this._prepareBackToChildEntry(childDate, entry.id);
+
+        // Navigate to parent entry
+        this._navigateToEntryOnDate(parentDate, entry.parentEntry.id);
+    }
+
     createEntryElementModal(entry, date) {
         const li = document.createElement('li');
         li.className = 'entry-item';
@@ -4270,14 +4228,14 @@ class DiaryApp {
             const quote = document.createElement('div');
             quote.className = 'reply-quote';
 
-            const date = entry.parentEntry.createdAt 
-            ? new Date(entry.parentEntry.createdAt).toLocaleDateString('ru-Ru', { day: '2-digit', month: '2-digit', year: 'numeric' }) 
-            + ' ' + new Date(entry.parentEntry.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false }) 
-            : '';
+            const quoteDateTime = entry.parentEntry.createdAt
+                ? new Date(entry.parentEntry.createdAt).toLocaleDateString('ru-Ru', { day: '2-digit', month: '2-digit', year: 'numeric' }) 
+                + ' ' + new Date(entry.parentEntry.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false }) 
+                : '';
             
             const author = document.createElement('span');
             author.className = 'reply-quote-author';
-            author.innerHTML = `— ${this.escapeHtml(entry.parentEntry.username)}<br>${date}`;
+            author.innerHTML = `— ${this.escapeHtml(entry.parentEntry.username)}<br>${quoteDateTime}`;
             
             const text = document.createElement('div');
             text.className = 'reply-quote-text';
@@ -4318,21 +4276,7 @@ class DiaryApp {
             // Make quote clickable to navigate to parent entry
             quote.style.cursor = 'pointer';
             quote.addEventListener('click', () => {
-                const parentDate = entry.parentEntry.createdAt 
-                    ? new Date(entry.parentEntry.createdAt).toISOString().split('T')[0]
-                    : null;
-                if (parentDate && entry.parentEntry.id) {
-                    // Navigate to parent entry using in-app routing (preserves mobile styles)
-                    const [year, month, day] = parentDate.split('-').map(Number);
-                    this.currentDate = new Date(year, month - 1, day);
-                    this.selectedDate = parentDate;
-                    this.loadEntriesForMonth(year, month - 1).then(() => {
-                        this.renderCalendar();
-                        this.showEntries(parentDate);
-                        this.entriesSection.classList.remove('hidden');
-                        this.scrollToEntry(entry.parentEntry.id);
-                    });
-                }
+                this._handleParentQuoteNavigation(entry, date);
             });
         }
 
@@ -5413,7 +5357,7 @@ class DiaryApp {
     }
 
     // Handle conversation back button click
-    _handleConversationBack() {
+    _handleConversationBack({ pushHistory = true } = {}) {
         const contactsListSection = document.getElementById('contactsListSection');
         const conversationSection = document.getElementById('conversationSection');
         const conversationMessages = document.getElementById('conversationMessages');
@@ -5445,12 +5389,6 @@ class DiaryApp {
         this.clearPendingPrivateMessageImage();
         this.imageUploadFlow = null;
         
-        // Clean up conversation-specific popstate handler
-        if (this._conversationPopStateHandler) {
-            window.removeEventListener('popstate', this._conversationPopStateHandler);
-            this._conversationPopStateHandler = null;
-        }
-        
         // Immediately sync SW state to avoid suppressing notifications after leaving conversation
         this.updateServiceWorkerConversationState(false, null).catch(err =>
             console.error('Failed to sync service worker conversation state:', err)
@@ -5458,6 +5396,8 @@ class DiaryApp {
         
         // Refresh the contacts list to update last message preview
         this.loadContactsList(true).catch(err => console.error('Failed to refresh contacts list:', err));
+
+        if (pushHistory) this._pushNavState({ conversation: null });
     }
 
     truncateMessage(text, maxLength = 50) {
@@ -5467,7 +5407,118 @@ class DiaryApp {
         }
         return text.substring(0, maxLength) + '...';
     }
+
+    _getCurrentTabId() {
+        const activeBtn = document.querySelector('.main-tab.active');
+        return activeBtn?.dataset?.tab || 'chatTab';
+    }
+
+    _isConversationVisible() {
+        return !!(this.currentViewingUserId && this.conversationSection && !this.conversationSection.classList.contains('hidden'));
+    }
+
+    _buildNavState(overrides = {}) {
+        return {
+            __appNav: true,
+            v: this._navStateVersion,
+            tab: this._getCurrentTabId(),
+            selectedDate: this.selectedDate || null,
+            conversation: this._isConversationVisible()
+                ? {
+                    userId: this.currentViewingUserId,
+                    username: this.currentViewingUsername || null
+                }
+                : null,
+            imageUrl: this.modalManager.isVisible('image') ? (this._activeImageUrl || this.modalImage?.src || null) : null,
+            ...overrides
+        };
+    }
+
+    _replaceNavState(overrides = {}) {
+        history.replaceState(this._buildNavState(overrides), '', location.href);
+    }
+
+    _pushNavState(overrides = {}) {
+        if (this._isApplyingHistoryState) return;
+        history.pushState(this._buildNavState(overrides), '', location.href);
+    }
+
+    async _applyNavState(state) {
+        // fallback if no valid app state
+        const target = (state && state.__appNav) ? state : this._buildNavState({ conversation: null, imageUrl: null });
+
+        this._isApplyingHistoryState = true;
+        try {
+            // 1) tab
+            await this.switchTabById(target.tab || 'chatTab', { pushHistory: false });
+
+            // 2) conversation
+            const shouldShowConversation = !!target.conversation?.userId;
+            if (shouldShowConversation) {
+                await this.switchToContactsTab({ pushHistory: false });
+                await this.conversationManager.showPrivateConversation(
+                    target.conversation.userId,
+                    target.conversation.username || '?',
+                    null,
+                    { pushHistory: false }
+                );
+            } else {
+                this._handleConversationBack({ pushHistory: false });
+            }
+
+            // 3) image modal
+            if (target.imageUrl) {
+                await this.showImageModal(target.imageUrl, { pushHistory: false });
+            } else if (this.modalManager.isVisible('image')) {
+                this.modalManager.hide('image');
+                this._activeImageUrl = null;
+            }
+        } finally {
+            this._isApplyingHistoryState = false;
+        }
+    }
+
+    initGlobalBackNavigation() {
+        if (this._historyInitialized) return;
+        this._historyInitialized = true;
+
+        history.replaceState(this._buildNavState(), '', location.href);
+
+        window.addEventListener('popstate', async (e) => {
+            await this._applyNavState(e.state);
+        });
+    }
+
+    requestBackNavigation() {
+        history.back();
+    }
+
+    async switchTabById(tabId, { pushHistory = true } = {}) {
+        const tabButtons = document.querySelectorAll('.main-tab');
+        const tabPanes = document.querySelectorAll('.tab-pane');
+
+        if (tabId === 'contactsTab' && (!this.user || this.user.is_anonymous === true)) {
+            this.authManager.showSignIn();
+            tabId = 'chatTab';
+        }
+
+        if (tabId === 'chatTab') this._handleConversationBack({ pushHistory: false });
+
+        tabButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabId));
+        tabPanes.forEach(pane => pane.classList.toggle('active', pane.id === tabId));
+
+        localStorage.setItem('selectedTab', tabId);
+
+        if (tabId === 'contactsTab') {
+            this.loadContactsList(true);
+        } else if (tabId === 'chatTab') {
+            this.updateServiceWorkerConversationState(false, null);
+        }
+
+        if (pushHistory) this._pushNavState({ tab: tabId });
+    }
 }
+
 // Initialize app
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => new DiaryApp());
