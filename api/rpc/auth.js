@@ -86,8 +86,8 @@ export default async function handler(req, res) {
         case 'update_username': {
             const supabaseAdmin = createAdminClient();
             const nextUsername =
-+                (typeof newUsername === 'string' && newUsername.trim()) ||
-+                (typeof username === 'string' && username.trim()) || '';
+                (typeof newUsername === 'string' && newUsername.trim()) ||
+                (typeof username === 'string' && username.trim()) || '';
             const result = await updateUsername(supabase, supabaseAdmin, token, nextUsername);
             return res.status(200).json(result);
         }
