@@ -1039,14 +1039,14 @@ class DiaryApp {
         document.getElementById('accountBtn').addEventListener('click', () => this.showAccountModal());
         document.getElementById('peopleBtn').addEventListener('click', () => this.showPeopleModal());
         this.signOutBtn.addEventListener('click', () => this.signOut());
-        const conversationBackBtn = document.getElementById('conversationBackBtn');
-        if (conversationBackBtn) {
-            conversationBackBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                // Removed stopPropagation to avoid conflicts with other handlers
-                this.requestBackNavigation();
-            });
-        }
+        // const conversationBackBtn = document.getElementById('conversationBackBtn');
+        // if (conversationBackBtn) {
+        //     conversationBackBtn.addEventListener('click', (e) => {
+        //         e.preventDefault();
+        //         // Removed stopPropagation to avoid conflicts with other handlers
+        //         this.requestBackNavigation();
+        //     });
+        // }
         
         // Emoji button event listeners
         if (this.conversationIconBtnEl && this.conversationInputEl && this.conversationEmojiPickerEl) {

@@ -254,7 +254,7 @@ export class ConversationManager {
             li.appendChild(container);
             li.addEventListener('click', () => {
                 if (privateMessagesMap) {
-                    this.showPrivateConversation(u.id, u.username, u.avatar_url);
+                    this.showPrivateConversation(u.id, u.username, u.avatar_url, u.avatar_color);
                 } else {
                     this.app.showUserEntriesModal(u.id, u.username);
                 }
@@ -627,7 +627,7 @@ export class ConversationManager {
         }
     }
 
-    async showPrivateConversation(contactUserId, contactUsername, contactAvatarUrl = null, options = {}) {
+    async showPrivateConversation(contactUserId, contactUsername, contactAvatarUrl = null, contactAvatarColor = null, options = {}) {
         const app = this.app;
         app.currentViewingUserId = contactUserId;
         app.currentViewingUsername = contactUsername;
@@ -815,7 +815,7 @@ export class ConversationManager {
 
         if (conversationAvatar) {
             conversationAvatar.innerHTML = '';
-            conversationAvatar.appendChild(this.createAvatarElement({ username: contactUsername, avatar_url: contactAvatarUrl }));
+            conversationAvatar.appendChild(this.createAvatarElement({ username: contactUsername, avatar_url: contactAvatarUrl, avatar_color: contactAvatarColor }));
         }
 
         if (contactsListSection) contactsListSection.classList.add('hidden');
@@ -883,40 +883,10 @@ export class ConversationManager {
                 if (backBtn) {
                     e.preventDefault();
                     // Removed stopPropagation to allow other handlers to fire
-                    app.requestBackNavigation();
+                    app._handleConversationBack();
                 }
             };
             conversationSectionEl.addEventListener('click', app._conversationDelegationHandler, true);
-        }
-
-        const conversationBackBtn = document.getElementById('conversationBackBtn');
-        if (conversationBackBtn) {
-            // Remove any existing handlers to avoid duplicates
-            conversationBackBtn.onclick = null;
-            conversationBackBtn.removeEventListener('click', app._conversationDirectClickHandler);
-            conversationBackBtn.removeEventListener('touchstart', app._conversationTouchHandler);
-            
-            // Unified click handler
-            app._conversationDirectClickHandler = (e) => {
-                e.preventDefault();
-                // Removed stopPropagation to allow other handlers to fire
-                app.requestBackNavigation();
-                return false;
-            };
-            
-            // Touch handler for mobile
-            app._conversationTouchHandler = (e) => {
-                e.preventDefault();
-                app.requestBackNavigation();
-                return false;
-            };
-            
-            // Add both click and touch listeners
-            conversationBackBtn.addEventListener('click', app._conversationDirectClickHandler);
-            conversationBackBtn.addEventListener('touchstart', app._conversationTouchHandler, { passive: false });
-            
-            conversationBackBtn.style.pointerEvents = 'auto';
-            conversationBackBtn.style.cursor = 'pointer';
         }
 
         setupConversationSendHandlers();
