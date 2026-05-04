@@ -1211,7 +1211,6 @@ class DiaryApp {
         this.modalManager.register('changeUsername', 'changeUsernameModal', () => {
             this.hideAccountModal();
             document.getElementById('newUsername').value = this.user?.user_metadata?.username || '';
-            document.getElementById('newUsername').focus();
         }, () => {
             document.getElementById('newUsername').value = '';
         });
@@ -4046,10 +4045,31 @@ class DiaryApp {
             window.location.hash = '';
         }
     }
+
+    _prepareUsernameInputForMobile() {
+        const input = document.getElementById('newUsername');
+        if (!input) return;
+
+        input.setAttribute('type', 'text');
+        input.setAttribute('autocomplete', 'new-password');
+        input.setAttribute('autocorrect', 'off');
+        input.setAttribute('autocapitalize', 'off');
+        input.setAttribute('spellcheck', 'false');
+        input.setAttribute('inputmode', 'text');
+
+        // Prevent password manager/autofill prompt on mobile before focus
+        input.setAttribute('readonly', 'readonly');
+
+        setTimeout(() => {
+            input.removeAttribute('readonly');
+            input.focus({ preventScroll: true });
+        }, 80);
+    }
         
     // Show change username modal
     showChangeUsernameModal() {
         this.modalManager.show('changeUsername');
+        this._prepareUsernameInputForMobile();
     }
 
     // Hide change username modal
@@ -4665,17 +4685,6 @@ class DiaryApp {
         }
         
         try {
-            // const { data: existingUsers } = await this.supabase
-            //     .from('diary_entries')
-            //     .select('username')
-            //     .ilike('username', newUsername)
-            //     .limit(1);
-            
-            // if (existingUsers && existingUsers.length > 0) {
-            //     alert(this.t('usernameTaken'));
-            //     return;
-            // }
-            
             const result = await this.authManager.callDbAPI('update_username', { newUsername }, '/api/rpc/auth');
             
             if (result?.error) throw result.error;
@@ -4691,6 +4700,8 @@ class DiaryApp {
         } catch (error) {
             console.error('Error updating username:', error);
             alert(this.t('alertUsernameChangeFailed') + error.message);
+        } finally {
+            document.window.location.reload();
         }
     }
 

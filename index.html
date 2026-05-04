@@ -537,7 +537,21 @@
     <div class="image-actions-modal" id="changeUsernameModal">
         <div class="image-actions-content">
             <h3 data-i18n="changeUsername"></h3>
-            <input type="text" class="modal-input" id="newUsername" data-i18n-placeholder="newUsername" maxlength="20" pattern="[a-zA-Zа-яА-Я0-9]+" />
+            <input 
+                type="text" 
+                class="modal-input" 
+                id="newUsername" 
+                data-i18n-placeholder="newUsername" 
+                maxlength="20" 
+                pattern="[a-zA-Zа-яА-Я0-9]+"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                inputmode="text"
+                enterkeyhint="done"
+                data-lpignore="true"
+                data-form-type="other" />
             <button class="image-action-btn" id="updateUsernameBtn" data-i18n="updateUsernameBtn"></button>
             <button class="image-action-btn cancel" id="cancelUsernameBtn" data-i18n="cancel"></button>
         </div>
