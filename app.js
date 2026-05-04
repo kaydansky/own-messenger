@@ -1409,6 +1409,13 @@ class DiaryApp {
                 images: entry.parent_entry.images || [],
                 createdAt: entry.parent_entry.created_at
             } : null,
+            parentPoll: entry.parent_poll_id ? {
+                id: entry.parent_poll.id,
+                username: entry.parent_poll.username || null,
+                text: this.truncateQuote(entry.parent_poll.question) || null,
+                images: entry.parent_poll.images || [],
+                createdAt: entry.parent_poll.created_at
+            } : null,
             forwarded_from_id: entry.forwarded_from_id || null,
             forwarded_from_username: entry.forwarded_from_username || null,
             emoji: entry.emoji || null
@@ -2249,6 +2256,65 @@ class DiaryApp {
             });
         }
 
+        // Render Parent Poll Quote if exists
+        if (entry.parentPoll) {
+            const quote = document.createElement('div');
+            quote.className = 'reply-quote';
+
+            const quoteDateTime = entry.parentPoll.createdAt
+                ? new Date(entry.parentPoll.createdAt).toLocaleDateString('ru-Ru', { day: '2-digit', month: '2-digit', year: 'numeric' }) 
+                + ' ' + new Date(entry.parentPoll.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false }) 
+                : '';
+            
+            const author = document.createElement('span');
+            author.className = 'reply-quote-author';
+            author.innerHTML = `— ${this.escapeHtml(entry.parentPoll.username)}<br>${quoteDateTime}`;
+            
+            const text = document.createElement('div');
+            text.className = 'reply-quote-text';
+            
+            // Strip footnote references like [1] from the text
+            const cleanParentText = (entry.parentPoll.text || '').replace(/\[\d+\]/g, '');
+            text.innerHTML = this.truncateText(cleanParentText);
+
+            // Add images if present
+            const parentImages = entry.parentPoll.images || [];
+            if (parentImages.length > 0) {
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'reply-quote-images';
+                imagesContainer.setAttribute('data-debug', 'regular-parent-images-container');
+                parentImages.forEach((imgUrl, index) => {
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'reply-quote-image-wrapper';
+                    imgWrapper.setAttribute('data-debug', `regular-parent-image-${index}`);
+                    const img = document.createElement('img');
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
+                    img.src = proxiedUrl;
+                    img.className = 'reply-quote-thumbnail';
+                    img.loading = 'eager'; // Force eager loading on mobile
+                    img.setAttribute('data-debug-url', proxiedUrl);
+                    img.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.showImageModal(proxiedUrl);
+                    });
+                    imgWrapper.appendChild(img);
+                    imagesContainer.appendChild(imgWrapper);
+                });
+                
+                text.appendChild(imagesContainer);
+            }
+            
+            quote.appendChild(author);
+            quote.appendChild(text);
+            contentDiv.appendChild(quote);
+
+            // Make quote clickable to navigate to parent entry
+            quote.style.cursor = 'pointer';
+            quote.addEventListener('click', () => {
+                this._handleParentQuoteNavigation(entry, date);
+            });
+        }
+
         // Add author and time if present
         if (entry.username) {
             const authorDiv = document.createElement('div');
@@ -2914,7 +2980,8 @@ class DiaryApp {
             username: this.user.user_metadata?.username || null,
             date: entryDate,
             text: text,
-            parent_entry_id: this.parentEntry?.id || null // Include parent ID if replying
+            parent_entry_id: this.parentEntry?.id || null, // Include parent ID if replying
+            parent_poll_id: this.parentEntry?.poll_id || null // Include poll ID if replying
         };
 
         if (this.editingEntryId) {
@@ -3066,7 +3133,7 @@ class DiaryApp {
     showEntryActionsModal(entryId, date) {
         const entries = this.entries[date] || [];
         const entry = entries.find(e => e.id === entryId);
-        
+
         // Only show edit/delete for own entries
         const isOwnEntry = this.user && entry && entry.user_id === this.user.id;
         const isToday = this.selectedDate === this.formatDateKey(new Date());
@@ -3077,7 +3144,8 @@ class DiaryApp {
         document.getElementById('shareEntryModalBtn').style.display = this.user ? '' : 'none';
         document.getElementById('forwardEntryModalBtn').style.display = 'none'; // Hidden for public entries
 
-        document.getElementById('replyEntryModalBtn').addEventListener('click', () => {
+        const replyEntryBtn = document.getElementById('replyEntryModalBtn');
+        replyEntryBtn.onclick = () => {
             if (!this.user || this.user.is_anonymous === true) {
                 alert(this.t('signInToAddEntries'));
                 return;
@@ -3092,8 +3160,8 @@ class DiaryApp {
             };
             this.hideEntryActionsModal();
             this.showEntryForm();
-        });
-        
+        };
+
         this.currentEntryId = entryId;
         this.currentEntryDate = date;
         this.modalManager.show('entryActions');
@@ -3110,15 +3178,41 @@ class DiaryApp {
 
     // Show poll actions modal (delegated to modalManager)
     showPollActionsModal(pollId, date) {
-        const entries = this.entries[date] || [];
-        const poll = entries.find(e => e.id === pollId);
-        
-        // Only show delete for own polls
-        const isOwnPoll = this.user && poll && poll.user_id === this.user.id;
-        document.getElementById('deletePollModalBtn').style.display = isOwnPoll ? '' : 'none';
-        document.getElementById('imagePollModalBtn').style.display = isOwnPoll ? '' : 'none';
-        document.getElementById('sharePollModalBtn').style.display = isOwnPoll ? '' : 'none';
-        
+    const entries = this.entries[date] || [];
+    const poll = entries.find(e => e.id === pollId);
+
+    // Only show delete for own polls
+    const isOwnPoll = this.user && poll && poll.user_id === this.user.id;
+    document.getElementById('deletePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+    document.getElementById('imagePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+    document.getElementById('sharePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+
+    const replyPollBtn = document.getElementById('replyPollModalBtn');
+        replyPollBtn.style.display = this.user ? '' : 'none';
+        replyPollBtn.onclick = () => {
+            if (!this.user || this.user.is_anonymous === true) {
+                alert(this.t('signInToAddEntries'));
+                return;
+            }
+
+            const pollImages = Array.isArray(poll?.images)
+                ? poll.images
+                : poll?.image
+                    ? [poll.image]
+                    : [];
+
+            this.parentEntry = {
+                poll_id: poll.id,
+                username: poll.username || '',
+                createdAt: poll.createdAt || '',
+                text: this.truncateQuote(poll.question || ''),
+                images: pollImages
+            };
+
+            this.hidePollActionsModal();
+            this.showEntryForm();
+        };
+
         this.currentEntryId = pollId;
         this.currentEntryDate = date;
         this.modalManager.show('pollActions');
@@ -4194,10 +4288,11 @@ class DiaryApp {
     }
 
     _handleParentQuoteNavigation(entry, childDateHint) {
-        if (!entry?.parentEntry?.id) return;
+        const parentObject = entry?.parentEntry || entry?.parentPoll;
+        if (!parentObject?.id) return;
 
-        const parentDate = entry.parentEntry.createdAt
-            ? new Date(entry.parentEntry.createdAt).toISOString().split('T')[0]
+        const parentDate = parentObject.createdAt
+            ? new Date(parentObject.createdAt).toISOString().split('T')[0]
             : null;
 
         const childDate =
@@ -4211,7 +4306,7 @@ class DiaryApp {
         this._prepareBackToChildEntry(childDate, entry.id);
 
         // Navigate to parent entry
-        this._navigateToEntryOnDate(parentDate, entry.parentEntry.id);
+        this._navigateToEntryOnDate(parentDate, parentObject.id);
     }
 
     createEntryElementModal(entry, date) {
