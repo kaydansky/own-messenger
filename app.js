@@ -4700,7 +4700,9 @@ class DiaryApp {
             console.error('Error updating username:', error);
             alert(this.t('alertUsernameChangeFailed') + error.message);
         } finally {
-            window.location.href = '/';
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 3000);
         }
     }
 
