@@ -4690,7 +4690,7 @@ class DiaryApp {
             
             this.user.user_metadata.username = newUsername;
             this.updateAuthUI();
-            this.showToast(this.t('usernameChanged'));
+            this.showToast(this.t('alertUsernameChanged'));
             this.hideChangeUsernameModal();
             
             if (this.selectedDate) {
