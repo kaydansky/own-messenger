@@ -2497,7 +2497,7 @@ class DiaryApp {
         contentDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer));
 
         // Prevent context menu on Android
-        contentDiv.addEventListener('contextmenu', (e) => e.preventDefault());
+        li.addEventListener('contextmenu', (e) => { e.preventDefault(); });
 
         // Add author and time if present
         if (poll.username) {
