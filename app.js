@@ -2474,6 +2474,31 @@ class DiaryApp {
         const contentDiv = document.createElement('div');
         contentDiv.className = 'entry-content';
 
+        // Long press handler for replying on mobile
+        let longPressTimer;
+        contentDiv.addEventListener('touchstart', (e) => {
+            longPressTimer = setTimeout(() => {
+                if (!this.user || this.user.is_anonymous === true) {
+                    alert(this.t('signInToAddEntries'));
+                    return;
+                }
+                this.parentEntry = {
+                    id: poll.id,
+                    username: poll.username || '',
+                    createdAt: poll.createdAt || '',
+                    text: this.truncateQuote(poll.question),
+                    images: poll.images || []
+                };
+                this.showEntryForm();
+            }, 600);
+        }, { passive: true });
+
+        contentDiv.addEventListener('touchend', () => clearTimeout(longPressTimer));
+        contentDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer));
+
+        // Prevent context menu on Android
+        contentDiv.addEventListener('contextmenu', (e) => e.preventDefault());
+
         // Add author and time if present
         if (poll.username) {
             const authorDiv = document.createElement('div');
