@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
     const supabase = createUserClient(token);
 
-    const { action, code, cutoff, email, password, username, avatarColor, refreshToken, redirectTo } = req.body || {};
+    const { action, code, cutoff, email, password, username, newUsername, avatarColor, refreshToken, redirectTo } = req.body || {};
 
     switch (action) {
         case 'get_user': {
@@ -85,7 +85,10 @@ export default async function handler(req, res) {
         }
         case 'update_username': {
             const supabaseAdmin = createAdminClient();
-            const result = await updateUsername(supabase, supabaseAdmin, token, username);
+            const nextUsername =
++                (typeof newUsername === 'string' && newUsername.trim()) ||
++                (typeof username === 'string' && username.trim()) || '';
+            const result = await updateUsername(supabase, supabaseAdmin, token, nextUsername);
             return res.status(200).json(result);
         }
         case 'clean_up_registration_codes': {
