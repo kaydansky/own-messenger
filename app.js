@@ -4062,7 +4062,6 @@ class DiaryApp {
 
         setTimeout(() => {
             input.removeAttribute('readonly');
-            input.focus({ preventScroll: true });
         }, 80);
     }
         
@@ -4701,7 +4700,7 @@ class DiaryApp {
             console.error('Error updating username:', error);
             alert(this.t('alertUsernameChangeFailed') + error.message);
         } finally {
-            document.window.location.reload();
+            window.location.href = '/';
         }
     }
 
