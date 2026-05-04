@@ -79,11 +79,13 @@ export default async function handler(req, res) {
             return res.status(200).json(result);
         }
         case 'update_password': {
-            const result = await updatePassword(supabase, password);
+            const supabaseAdmin = createAdminClient();
+            const result = await updatePassword(supabase, supabaseAdmin, token, password);
             return res.status(200).json(result);
         }
         case 'update_username': {
-            const result = await updateUsername(supabase, username);
+            const supabaseAdmin = createAdminClient();
+            const result = await updateUsername(supabase, supabaseAdmin, token, username);
             return res.status(200).json(result);
         }
         case 'clean_up_registration_codes': {
