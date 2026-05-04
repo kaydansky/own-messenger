@@ -2474,6 +2474,10 @@ class DiaryApp {
         const contentDiv = document.createElement('div');
         contentDiv.className = 'entry-content';
 
+        // Prevent text selection (Android long-press menu trigger)
+        contentDiv.style.userSelect = 'none';
+        contentDiv.style.webkitUserSelect = 'none';
+
         // Long press handler for replying on mobile
         let longPressTimer;
         contentDiv.addEventListener('touchstart', (e) => {
@@ -2497,7 +2501,7 @@ class DiaryApp {
         contentDiv.addEventListener('touchmove', () => clearTimeout(longPressTimer));
 
         // Prevent context menu on Android
-        li.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+        contentDiv.addEventListener('contextmenu', (e) => e.preventDefault());
 
         // Add author and time if present
         if (poll.username) {
@@ -2608,6 +2612,9 @@ class DiaryApp {
 
             optionDiv.appendChild(labelEl);
             optionsDiv.appendChild(optionDiv);
+
+            input.addEventListener('contextmenu', (e) => e.preventDefault());
+            input.oncontextmenu = () => false;
         });
 
         contentDiv.appendChild(optionsDiv);
