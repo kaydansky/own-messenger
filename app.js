@@ -2066,8 +2066,14 @@ class DiaryApp {
 
         // Initialize poll countdown timers and start updates (single update manager)
         this.updatePollCountdowns(entries);
-
         this.toggleReplyButton();
+        
+        // Auto-scroll to bottom to show newest entries
+        setTimeout(() => {
+            if (this.entriesSection && !this.entriesSection.classList.contains('hidden')) {
+                window.scrollTo(0, this.entriesSection.scrollHeight);
+            }
+        }, 300);
     }
 
     // Check if a date is earlier than today
