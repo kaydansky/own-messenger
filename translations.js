@@ -713,7 +713,7 @@
         turnOnNotifications: 'Включить уведомления',
         turnOffNotifications: 'Выключить уведомления',
         notificationsEnabled: 'Уведомления включены',
-        notificationsDisabled: 'Уведомления выключены',
+        notificationsDisabled: 'Уведомления вЫключены',
         notificationBannerText: 'Будьте в курсе! Включите уведомления, чтобы узнавать о новых записях.',
         enableNotifications: 'Включить',
         notNow: 'Не сейчас',

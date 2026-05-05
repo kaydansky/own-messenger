@@ -1055,6 +1055,10 @@ body::-webkit-scrollbar {
     opacity: 1;
 }
 
+.toast-notification.warn {
+    background: var(--delete-btn-color);
+}
+
 .entry-list {
     list-style: none;
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;

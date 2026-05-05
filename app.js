@@ -512,6 +512,7 @@ class DiaryApp {
                 span.setAttribute('data-i18n', 'turnOffNotifications');
                 span.textContent = this.t('turnOffNotifications');
             } else {
+                this.showToast(this.t('notificationsDisabled'), 'warn');
                 icon.className = 'bi bi-bell';
                 span.setAttribute('data-i18n', 'turnOnNotifications');
                 span.textContent = this.t('turnOnNotifications');
@@ -3392,13 +3393,17 @@ class DiaryApp {
     }
 
     // Show toast notification
-    showToast(message) {
+    showToast(message, type = '') {
         const toast = document.createElement('div');
         toast.className = 'toast-notification';
         toast.textContent = message;
         document.body.appendChild(toast);
         
         setTimeout(() => toast.classList.add('show'), 10);
+
+        if (type) {
+            toast.classList.add(type);
+        }
         
         setTimeout(() => {
             toast.classList.remove('show');
