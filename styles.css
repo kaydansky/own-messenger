@@ -1049,6 +1049,7 @@ body::-webkit-scrollbar {
     font-size: 1rem;
     width: 80%;
     max-width: 500px;
+    text-align: center;
 }
 
 .toast-notification.show {
