@@ -175,13 +175,10 @@ export class AuthManager {
 
     async updateAuthUI() {
         const app = this.app;
-        const signInBtn = document.getElementById('signInBtn');
+const signInBtn = document.getElementById('signInBtn');
         const signOutBtn = document.getElementById('signOutBtn');
         const accountBtn = document.getElementById('accountBtn');
         const notificationsBtn = document.getElementById('notificationsBtn');
-        const addEntryBtn = document.getElementById('addEntryBtn');
-        const addPollBtn = document.getElementById('addPollBtn');
-        const addImageBtn = document.getElementById('addImageBtn');
         const peopleBtn = document.getElementById('peopleBtn');
         const aiBtn = document.getElementById('aiBtn');
         const footerText = document.getElementById('footerText');
@@ -199,9 +196,6 @@ export class AuthManager {
             if (accountBtn) accountBtn.style.display = 'block';
             if (peopleBtn) peopleBtn.style.display = 'block';
             if (notificationsBtn) notificationsBtn.style.display = 'block';
-            if (addEntryBtn) addEntryBtn.style.display = 'flex';
-            if (addPollBtn) addPollBtn.style.display = 'flex';
-            if (addImageBtn) addImageBtn.style.display = 'flex';
             if (notificationsBtn) await app.updateNotificationButtonState();
 
             const username = app.user.user_metadata?.username;
@@ -217,9 +211,6 @@ export class AuthManager {
             if (accountBtn) accountBtn.style.display = 'none';
             if (peopleBtn) peopleBtn.style.display = 'none';
             if (notificationsBtn) notificationsBtn.style.display = 'none';
-            if (addEntryBtn) addEntryBtn.style.display = 'none';
-            if (addImageBtn) addImageBtn.style.display = 'none';
-            if (addPollBtn) addPollBtn.style.display = 'none';
         }
 
         // app.toggleAddPollBtn();

@@ -37,6 +37,7 @@
     --delete-btn-hover: #b8414d;
     --user-placeholder-bg: #c2cddf;
     --user-placeholder-text: #515f74;
+    --icons-color: #6e6c6c;
 }
 
 [data-theme="dark"] {
@@ -72,6 +73,7 @@
     --delete-btn-hover: #c53030;
     --user-placeholder-bg: #4a5568;
     --user-placeholder-text: #dce4f1;
+    --icons-color: #e0dcdc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -692,14 +694,14 @@ body::-webkit-scrollbar {
 }
 
 .entries-section {
-    margin-top: 30px;
+    margin-top: 1px;
 }
 
 .entries-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 15px;
+    margin-bottom: 10px;
 }
 
 .entries-header h3 {
@@ -712,7 +714,6 @@ body::-webkit-scrollbar {
     display: flex;
     justify-content: center;
     gap: 10px;
-    margin: 30px 0 40px;
 }
 
 .date-select {
@@ -1283,6 +1284,7 @@ label {
 
 .form-actions {
     display: flex;
+    flex-direction: row-reverse;
     gap: 10px;
     margin-top: 10px;
 }
@@ -1454,8 +1456,7 @@ label {
 .entry-navigation {
     display: flex;
     justify-content: space-between;
-    margin: 20px 0;
-    padding: 0 10px;
+    margin: 15px 0 10px;
 }
 
 .entry-nav-btn {
@@ -1696,7 +1697,7 @@ label {
     }
 
     .form-actions {
-        flex-direction: column;
+        flex-direction: row-reverse;
         gap: 8px;
     }
 
@@ -2738,16 +2739,27 @@ label {
 
 .conversation-input-wrapper {
     display: flex;
-    align-items: flex-end;
-    gap: 10px;
+    flex-direction: column;
+    gap: 6px;
     background: var(--search-bg);
     border-radius: 14px;
-    padding: 8px 15px;
+    padding: 6px 6px;
     border: 1px solid var(--border-color);
 }
 
+.conversation-input-row {
+    width: 100%;
+}
+
+.conversation-buttons-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
 .conversation-input {
-    flex: 1;
+    width: 100%;
     border: none;
     background: var(--search-bg);
     color: var(--text-color);
@@ -2756,9 +2768,9 @@ label {
     resize: none;
     overflow-y: auto;
     max-height: 200px;
-    min-height: 14px;
-    line-height: 1.4;
-    padding: 4px 0;
+    min-height: 7px;
+    line-height: 1.2;
+    padding: 2px 0;
     outline: none;
     scrollbar-width: none; /* Firefox */
     -ms-overflow-style: none; /* IE and Edge */
@@ -2790,9 +2802,10 @@ label {
     opacity: 1;
 }
 
-.conversation-send-btn {
-    background: var(--add-btn-bg);
-    color: white;
+.conversation-option-btn {
+    background: var(--nav-btn-bg);
+    color: var(--icons-color);
+    font-size: 1.3rem;
     border: none;
     border-radius: 50%;
     width: 36px;
@@ -2803,6 +2816,27 @@ label {
     justify-content: center;
     transition: background-color 0.2s;
     flex-shrink: 0;
+}
+
+.conversation-option-btn:hover {
+    background: var(--nav-btn-hover);
+}
+
+.conversation-send-btn {
+    background: var(--add-btn-bg);
+    color: white;
+    font-size: 1.3rem;
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s;
+    flex-shrink: 0;
+    margin-left: 20px;
 }
 
 .conversation-send-btn:hover {
@@ -2949,11 +2983,35 @@ label {
     background-color: #e0e0e0;
 }
 
+.icon-menu {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    margin: 1px auto 1px;
+    font-size: 1.3rem;
+    font-weight: 800;
+    
+    /* padding: 4px 12px; */
+    width: fit-content;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.icon-menu-item {
+    color: var(--icons-color);
+    padding: 4px 8px;
+    border-radius: 5px;
+}
+
+.icon-menu-item:active {
+    color: var(--selected-bg);
+}
+
 .toggle-calendar {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 10px auto 8px;
+    margin: 10px auto 10px;
     background-color: var(--nav-btn-bg);
     color: var(--text-color);
     padding: 4px 12px;
@@ -3036,6 +3094,38 @@ label {
     height: auto;
     object-fit: contain;
 }
+
+.entry-compose-container {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    /* margin-top: 12px; */
+    padding: 1px 1px calc(8px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--container-bg) 75%, transparent);
+}
+
+#entriesSection {
+    padding-bottom: 16px; /* space before sticky composer */
+}
+
+#chatTab {
+    flex-direction: column;
+    min-height: 100%;
+}
+
+#chatTab.active {
+    display: flex;
+}
+
+#chatTab .entries-section {
+    flex: 1;
+}
+
+/* Optional: poll button color tweak */
+/* #entryComposePollBtn {
+    background: var(--add-btn-bg);
+    color: #fff;
+} */
 
 /* Responsive adjustments */
 @media (max-width: 768px) {

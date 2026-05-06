@@ -657,7 +657,7 @@ class DiaryApp {
 
     // Send push notification to all users except author (or to contact_id for private messages)
     async sendPushNotification(type, entryId = null, message = null, contactId = null) {
-        // return;
+        return;
         if (!this.user || this.user.is_anonymous === true) return;
 
         try {
@@ -760,8 +760,6 @@ class DiaryApp {
         this.todayBtn = document.getElementById('todayBtn');
         this.entriesSection = document.getElementById('entriesSection');
         this.selectedDateTitle = document.getElementById('selectedDateTitle');
-        this.addEntryBtn = document.getElementById('addEntryBtn');
-        this.addImageBtn = document.getElementById('addImageBtn');
         // this.shareDayBtn = document.getElementById('shareDayBtn');
         this.yearSelect = document.getElementById('yearSelect');
         this.monthSelect = document.getElementById('monthSelect');
@@ -778,8 +776,12 @@ class DiaryApp {
         this.entryForm = document.getElementById('entryForm');
         this.entryTextarea = document.getElementById('entryTextarea');
         this.saveEntryBtn = document.getElementById('saveEntryBtn');
-        this.clearEntryBtn = document.getElementById('clearEntryBtn');
         this.clearCacheBtn = document.getElementById('clearCacheBtn');
+
+        this.entryComposeIconBtnEl = document.getElementById('entryComposeIconBtn');
+        this.entryComposeImageBtnEl = document.getElementById('entryComposeImageBtn');
+        this.entryComposePollBtnEl = document.getElementById('entryComposePollBtn');
+        this.entryEmojiPickerEl = document.getElementById('entryEmojiPicker');
         
         // Reply quote elements
         this.replyQuoteDisplay = document.getElementById('replyQuoteDisplay');
@@ -802,9 +804,7 @@ class DiaryApp {
         this.themeIcon = document.getElementById('themeIcon');
         this.signOutBtn = document.getElementById('signOutBtn');
         this.resetEmail = document.getElementById('resetEmail');
-        this.replyButton = document.getElementById('replyButton');
-        this.replyBtnSeparator = document.getElementById('replyBtnSeparator');
-        this.refreshButton = document.getElementById('refreshButton');
+        // this.refreshButton = document.getElementById('refreshButton');
         this.aiBtn = document.getElementById('aiBtn');
         this.aiForm = document.getElementById('aiForm');
         this.aiTextarea = document.getElementById('aiTextarea');
@@ -818,7 +818,6 @@ class DiaryApp {
         this.pollOptionsContainer = document.querySelector('.poll-options');
         this.savePollBtn = document.getElementById('savePollBtn');
         this.clearPollBtn = document.getElementById('clearPollBtn');
-        this.addPollBtn = document.getElementById('addPollBtn');
 
         // Conversation elements
         this.conversationMessagesEl = document.getElementById('conversationMessages');
@@ -837,12 +836,18 @@ class DiaryApp {
         this.pendingPrivateImagePreview = document.getElementById('pendingPrivateImagePreview');
         this.removePendingPrivateImageBtn = document.getElementById('removePendingPrivateImageBtn');
 
+        // Top icons menu
+        this.toggleSearchBtn = document.getElementById('toggleSearch');
+
+        this.searchContainer = document.getElementById('searchContainer');
+
         // Apply display mode styles
         this.applyDisplayModeStyles();
     }
 
     // Set up event listeners
     initEventListeners() {
+        this.toggleSearchBtn.addEventListener('click', () => this.searchContainer.classList.toggle('hidden'));
         this.prevMonthBtn.addEventListener('click', () => this.changeMonth(-1));
         this.nextMonthBtn.addEventListener('click', () => {
             if (this.canNavigateToFuture(1)) this.changeMonth(1);
@@ -853,17 +858,6 @@ class DiaryApp {
         this.prevEntryBtn.addEventListener('click', () => this.navigateEntry(-1));
         this.nextEntryBtn.addEventListener('click', () => this.navigateEntry(1));
         this.initEntrySwipeNavigation();
-        this.addEntryBtn.addEventListener('click', () => {
-            if (!this.user || this.user.is_anonymous === true) return alert(this.t('signInToAddEntries'));
-            this.showEntryForm();
-        });
-        this.addImageBtn.addEventListener('click', () => {
-            if (!this.user || this.user.is_anonymous === true) return alert(this.t('signInToAddImages'));
-            this.currentEntryId = null;
-            this.currentEntryIsPrivate = false;
-            this.imageUploadFlow = 'entry-compose';
-            this.imageManager.handleImageUpload();
-        });
         // this.shareDayBtn.addEventListener('click', () => this.shareDay());
         this.imageModalClose.addEventListener('click', () => this.requestBackNavigation());
         this.fileInput.addEventListener('change', (e) => {
@@ -931,7 +925,6 @@ class DiaryApp {
         document.getElementById('deleteImageModalBtn').addEventListener('click', () => this.imageManager.confirmImageDelete());
         document.getElementById('cancelImageActionsBtn').addEventListener('click', () => this.hideImageActionsModal());
         this.saveEntryBtn.addEventListener('click', () => this.doneEntry());
-        this.clearEntryBtn.addEventListener('click', () => this.hideEntryForm());
         
         // Setup auto-expandable textarea for entryTextarea
         if (this.entryTextarea) {
@@ -1143,14 +1136,10 @@ class DiaryApp {
         document.getElementById('shareAppBtn').addEventListener('click', () => this.shareApp());
         document.getElementById('howItWorksBtn').addEventListener('click', () => this.showHowItWorksModal());
         document.getElementById('closeHowItWorksBtn').addEventListener('click', () => this.hideHowItWorksModal());
-        document.getElementById('replyButton').addEventListener('click', () => this.showEntryForm());
-        document.getElementById('refreshButton').addEventListener('click', () => this.refreshDay());
+        // document.getElementById('refreshButton').addEventListener('click', () => this.refreshDay());
         
         // Poll event listeners
-        this.addPollBtn.addEventListener('click', () => {
-            if (!this.user || this.user.is_anonymous === true) return alert(this.t('alertSignInToCreatePoll'));
-            this.showPollForm();
-        });
+
 
         this.savePollBtn.addEventListener('click', () => this.pollManager.savePoll());
         this.clearPollBtn.addEventListener('click', () => this.hidePollForm());
@@ -1181,6 +1170,89 @@ class DiaryApp {
         // Initialize tab switching
         this.initTabs();
         this.initGlobalBackNavigation();
+
+        const openEntryImageCompose = () => {
+            if (!this.user || this.user.is_anonymous === true) return alert(this.t('signInToAddImages'));
+            this.currentEntryId = null;
+            this.currentEntryIsPrivate = false;
+            this.imageUploadFlow = 'entry-compose';
+            this.imageManager.handleImageUpload();
+        };
+
+        const openPollCompose = () => {
+            if (!this.user || this.user.is_anonymous === true) return alert(this.t('alertSignInToCreatePoll'));
+            this.showPollForm();
+        };
+
+        // Entry composer buttons
+        this.entryComposeImageBtnEl?.addEventListener('click', openEntryImageCompose);
+        this.entryComposePollBtnEl?.addEventListener('click', openPollCompose);
+
+        // Entry emoji picker
+        if (this.entryComposeIconBtnEl && this.entryTextarea && this.entryEmojiPickerEl) {
+            this.entryComposeIconBtnEl.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.toggleEntryEmojiPicker({ focusInput: false });
+            });
+
+            this.entryEmojiPickerEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const emojiBtn = e.target.closest('.conversation-emoji-btn');
+                if (!emojiBtn) return;
+                const emoji = emojiBtn.dataset.emoji;
+                if (!emoji) return;
+                this.insertEmojiAtCursor(emoji, this.entryTextarea);
+            });
+
+            document.addEventListener('click', () => {
+                this.hideEntryEmojiPicker();
+            });
+        }
+    }
+
+    // Toggle custom emoji picker for entry composer
+    toggleEntryEmojiPicker(options = {}) {
+        const { focusInput = true } = options;
+        if (!this.entryEmojiPickerEl) return;
+
+        const isHidden = this.entryEmojiPickerEl.classList.contains('hidden');
+        this.entryEmojiPickerEl.classList.toggle('hidden', !isHidden);
+
+        if (focusInput && this.entryTextarea) {
+            this.entryTextarea.focus();
+            const length = this.entryTextarea.value.length;
+            this.entryTextarea.setSelectionRange(length, length);
+        }
+    }
+
+    hideEntryEmojiPicker() {
+        if (!this.entryEmojiPickerEl) return;
+        this.entryEmojiPickerEl.classList.add('hidden');
+    }
+
+    // Replaces old insertEmojiAtCursor(emoji)
+    insertEmojiAtCursor(emoji, targetInput = null) {
+        const input = targetInput || this.conversationInputEl || document.getElementById('conversationInput');
+        if (!input || typeof input.selectionStart !== 'number') return;
+
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        const text = input.value;
+
+        input.value = text.slice(0, start) + emoji + text.slice(end);
+
+        const newPos = start + emoji.length;
+        input.focus();
+        input.setSelectionRange(newPos, newPos);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+
+
+    toggleSearch() {
+        this.searchContainer.classList.toggle('hidden');
+        this.toggleSearchBtn.classList.toggle('active');
     }
 
     // Register all modals for centralized management
@@ -2040,7 +2112,6 @@ class DiaryApp {
         if (entries.length === 0) {
             const message = this.t('noEntries');
             this.entryList.innerHTML = `<li class="no-entries">${message}</li>`;
-            this.toggleReplyButton();
             return;
         }
         
@@ -2067,14 +2138,13 @@ class DiaryApp {
 
         // Initialize poll countdown timers and start updates (single update manager)
         this.updatePollCountdowns(entries);
-        this.toggleReplyButton();
         
         // Auto-scroll to bottom to show newest entries
-        setTimeout(() => {
-            if (this.entriesSection && !this.entriesSection.classList.contains('hidden')) {
-                window.scrollTo(0, this.entriesSection.scrollHeight);
-            }
-        }, 300);
+        // setTimeout(() => {
+        //     if (this.entriesSection && !this.entriesSection.classList.contains('hidden')) {
+        //         window.scrollTo(0, this.entriesSection.scrollHeight);
+        //     }
+        // }, 300);
     }
 
     // Check if a date is earlier than today
@@ -2088,40 +2158,7 @@ class DiaryApp {
         return dateString < todayStr;
     }
 
-    toggleReplyButton() {
-        if (!this.user || this.user.is_anonymous === true) return;
 
-        // Hide reply button if entry form is shown
-        if (!this.entryForm.classList.contains('hidden')) {
-            this.replyButton.classList.add('hidden');
-            this.replyBtnSeparator.classList.add('hidden');
-            return;
-        }
-        
-        if (document.activeElement === this.entryTextarea) {
-            this.replyButton.classList.add('hidden');
-            this.replyBtnSeparator.classList.add('hidden');
-            return;
-        }
-        
-        if (this.entries && this.entries[this.selectedDate] && this.entries[this.selectedDate].length > 0) {
-            this.replyButton.classList.remove('hidden');
-            this.replyBtnSeparator.classList.remove('hidden');
-        } else {
-            this.replyButton.classList.add('hidden');
-            this.replyBtnSeparator.classList.add('hidden');
-        }
-    }
-        
-    toggleAddPollBtn() {
-        if (!this.user || this.user.is_anonymous === true) return;
-
-        if (this.isDateEarlierThanToday(this.selectedDate)) {
-            this.addPollBtn.style.display = 'none';
-        } else if (this.user) {
-            this.addPollBtn.style.display = 'flex';
-        }
-    }
 
     // Update poll countdowns in real-time
     updatePollCountdowns(entries) {
@@ -2695,13 +2732,11 @@ class DiaryApp {
         await this.broadcastManager.broadcastPublic();
         this.originalText = this.entryTextarea.value;
         this.autoSaveEntryId = null;
-        this.entryForm.classList.remove('hidden');
         this.entryTextarea.focus();
         this.pollForm.classList.add('hidden');
-        this.replyButton.classList.add('hidden');
-        this.replyBtnSeparator.classList.add('hidden');
 
         if (image) this.saveEntryBtn.disabled = false;
+
 
         // Show parent entry quote if replying
         if (this.parentEntry) {
@@ -2743,12 +2778,8 @@ class DiaryApp {
         }
     }
 
-    // Hide entry form
+// Hide entry form
     clearEntryForm(hideForm = true) {
-        if (hideForm) {
-            this.entryForm.classList.add('hidden');
-        }
-        
         this.entryTextarea.value = '';
         this.editingEntryId = null;
         this.originalText = '';
@@ -2787,25 +2818,7 @@ class DiaryApp {
         this.conversationEmojiPickerEl.classList.add('hidden');
     }
 
-    // Insert selected emoji at current textarea cursor position
-    insertEmojiAtCursor(emoji) {
-        const input = this.conversationInputEl || document.getElementById('conversationInput');
-        if (!input) return;
-
-        const start = input.selectionStart ?? input.value.length;
-        const end = input.selectionEnd ?? input.value.length;
-        const currentValue = input.value || '';
-        input.value = `${currentValue.slice(0, start)}${emoji}${currentValue.slice(end)}`;
-
-        const cursorPos = start + emoji.length;
-        input.focus();
-        input.setSelectionRange(cursorPos, cursorPos);
-
-        // Trigger input event to keep auto-height logic in sync
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-
-    // Show conversation quote above input for replying to a private message
+// Show conversation quote above input for replying to a private message
     showConversationQuote(parentEntry) {
         // Ensure we have a container for the quote
         const inputContainer = document.querySelector('.conversation-input-container');
@@ -2916,7 +2929,6 @@ class DiaryApp {
         
         this.pollForm.classList.remove('hidden');
         this.pollQuestion.focus();
-        this.entryForm.classList.add('hidden');
     }
 
     // Handle option input for poll
@@ -2946,14 +2958,12 @@ class DiaryApp {
     }
 
     hideEntryForm() {
-        this.entryForm.classList.add('hidden');
         this.entryTextarea.value = '';
         this.saveEntryBtn.disabled = true;
         this.saveEntryBtn.classList.remove('active');
         this.editingEntryId = null;
         this.originalText = '';
         this.autoSaveEntryId = null;
-        this.toggleReplyButton();
         this.clearPendingEntryImageCompose();
         this.imageUploadFlow = null;
     }
@@ -3001,7 +3011,6 @@ class DiaryApp {
 
         // Show spinner and disable buttons
         this.saveEntryBtn.disabled = true;
-        this.clearEntryBtn.disabled = true;
         this.saveEntryBtn.classList.add('spinning');
 
         // Determine entry date:
@@ -3011,7 +3020,9 @@ class DiaryApp {
             this.user.email === 'kaydansky@gmail.com' || 
             this.user.email === 'info@kaydansky.ru'
         );
-        const entryDate = isAdmin ? this.selectedDate : this.formatDateKey(new Date());
+        
+        // const entryDate = isAdmin ? this.selectedDate : this.formatDateKey(new Date());
+        const entryDate = this.formatDateKey(new Date());
   
         const payload = {
             user_id: this.user.id,
@@ -3105,7 +3116,6 @@ class DiaryApp {
             // Restore buttons
             this.saveEntryBtn.classList.remove('spinning');
             this.saveEntryBtn.disabled = false;
-            this.clearEntryBtn.disabled = false;
             this.clearEntryForm(false);
 
             // Invalidate cached month for the selected date so next fetch reads fresh data
@@ -3129,6 +3139,12 @@ class DiaryApp {
             this.saveEntryBtn.disabled = true;
             // Reset textarea height to initial
             this.entryTextarea.style.height = 'auto';
+            const todayKey = this.formatDateKey(new Date());
+            if (this.selectedDate !== todayKey) {
+                this.selectedDate = todayKey;
+                this.renderEntries(this.selectedDate);
+                this.goToToday();
+            }
         }
     }
 
@@ -5169,10 +5185,9 @@ class DiaryApp {
         }
     }
 
-    async showAiPromptForm() {
+async showAiPromptForm() {
         this.aiForm.classList.remove('hidden');
         this.aiTextarea.focus();
-        this.entryForm.classList.add('hidden');
         this.pollForm.classList.add('hidden');
         const aiUsers = await this.getAiUsers();
         this.populateAiUsersSelect(aiUsers);

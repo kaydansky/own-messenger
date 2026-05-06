@@ -17,7 +17,8 @@
     <link rel="manifest" href="manifest.json">
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=74">
+    <script src="https://kit.fontawesome.com/f8bd83adf0.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="styles.css?v=76">
 
     <script>
     (function () {
@@ -175,12 +176,18 @@
                 </div>
                 <div class="main-tabs-content">
                     <div class="tab-pane active" id="chatTab">
-                        <div class="search-container">
+                        <div class="icon-menu">
+                            <span class="icon-menu-item" id="toggleSearch"><i class="fa-solid fa-magnifying-glass"></i></span>
+                            <span class="icon-menu-item"><i class="fa-solid fa-calendar-days"></i></span>
+                            <span class="icon-menu-item"><i class="fa-solid fa-list-ul"></i></span>
+                            <span class="icon-menu-item"><i class="fa-solid fa-square-poll-vertical"></i></span>
+                        </div>
+                        <div class="search-container hidden" id="searchContainer">
                             <input type="text" autocomplete="off" class="search-box" id="searchInput" data-i18n-placeholder="searchPlaceholder">
                             <div class="search-results hidden" id="searchResults"></div>
                         </div>
                         <div class="toggle-calendar" id="openCalendarBtn">
-                            <i class="bi bi-calendar3"></i> <span data-i18n="showCalendar"></span> <i class="bi bi-arrow-bar-down"></i>
+                            <i class="fa-solid fa-calendar-days"></i> <span data-i18n="showCalendar"></span> <i class="bi bi-arrow-bar-down"></i>
                         </div>
                         <div class="toggle-calendar hidden" id="closeCalendarBtn">
                             <i class="bi bi-calendar3"></i> <span data-i18n="hideCalendar"></span> <i class="bi bi-arrow-bar-up"></i>
@@ -208,31 +215,8 @@
                                         <!-- <button class="share-day-btn" id="shareDayBtn" title="Переслать все сообщения за этот день"><i class="bi bi-share-fill"></i></button> -->
                                     </div>
                                 </h3>
-                                <div class="entries-buttons">
-                                    <button class="add-entry-btn" id="addEntryBtn"><i class="bi bi-calendar-plus"></i> <span data-i18n="addEntry">Запись</span></button>
-                                    <button class="add-image-btn" id="addImageBtn"><i class="bi bi-image"></i> <span data-i18n="addImage">Фото</span></button>
-                                    <button class="add-image-btn" id="addPollBtn"><i class="bi bi-bar-chart-line-fill"></i> <span data-i18n="poll">Опрос</span></button>
-                                </div>
-                            </div>
 
-                            <div class="entry-form hidden" id="pollForm">
-                                <div class="poll-question">
-                                    <textarea class="entry-textarea" id="pollQuestion" data-i18n-placeholder="pollQuestion" placeholder="Вопрос" maxlength="300"></textarea>
-                                </div>
-                                <div class="poll-options">
-                                    <h4 style="opacity: 0.9;" data-i18n="pollOptionsTitle"></h4>
-                                    <div class="poll-option">
-                                        <input type="text" class="poll-option-input" placeholder="1" maxlength="100">
-                                    </div>
-                                    <div class="poll-option">
-                                        <input type="text" class="poll-option-input" placeholder="2" maxlength="100">
-                                    </div>
-                                </div>
-                                <div class="form-actions">
-                                    <button class="save-btn" id="savePollBtn" data-i18n="done">Готово</button>
-                                    <button class="clear-btn" id="clearPollBtn" data-i18n="cancel">Отмена</button>
-                                </div>
-                            </div>
+                            </div>                 
 
                             <div class="entry-form hidden" id="aiForm">
                                 <textarea class="entry-textarea" id="aiTextarea" placeholder="AI Prompt" maxlength="1000"></textarea>
@@ -262,47 +246,115 @@
                             </div>
 
                             <ul class="entry-list" id="entryList"></ul>
-
-                            <div class="entry-form hidden" id="entryForm">
-                                <div id="replyQuoteDisplay" class="reply-quote hidden">
-                                    <div class="reply-quote-header">
-                                        <span data-i18n="replyingTo"></span>
-                                        <button class="reply-quote-close" id="cancelReplyBtn" title="Отменить ответ">&times;</button>
+                        </div>
+                        
+                        <div class="conversation-input-container entry-compose-container" id="entryForm">
+                            <div class="entry-form hidden" id="pollForm">
+                                <div class="poll-question">
+                                    <textarea class="entry-textarea" id="pollQuestion" data-i18n-placeholder="pollQuestion" placeholder="Вопрос" maxlength="300"></textarea>
+                                </div>
+                                <div class="poll-options">
+                                    <h4 style="opacity: 0.9;" data-i18n="pollOptionsTitle"></h4>
+                                    <div class="poll-option">
+                                        <input type="text" class="poll-option-input" placeholder="1" maxlength="100">
                                     </div>
-                                    <div class="reply-quote-author" id="replyQuoteAuthor"></div>
-                                    <div class="reply-quote-text" id="replyQuoteText"></div>
+                                    <div class="poll-option">
+                                        <input type="text" class="poll-option-input" placeholder="2" maxlength="100">
+                                    </div>
                                 </div>
-                                <div id="pendingEntryImageBlock" class="pending-entry-image hidden">
-                                    <img id="pendingEntryImagePreview" class="pending-entry-image-preview" alt="Selected image preview">
-                                    <button type="button" id="removePendingEntryImageBtn" class="pending-entry-image-remove" data-i18n="cancel">Отмена</button>
-                                </div>
-                                <textarea class="entry-textarea" id="entryTextarea" data-i18n-placeholder="writeThoughts" maxlength="1000"></textarea>
                                 <div class="form-actions">
-                                    <button class="save-btn" id="saveEntryBtn" data-i18n="send" disabled>Отправить</button>
-                                    <button class="clear-btn" id="clearEntryBtn" data-i18n="close">Закрыть</button>
+                                    <button class="save-btn" id="savePollBtn" data-i18n="done">Готово</button>
+                                    <button class="clear-btn" id="clearPollBtn" data-i18n="cancel">Отмена</button>
+                                </div>
+                            </div>
+                            <div id="replyQuoteDisplay" class="reply-quote hidden">
+                                <div class="reply-quote-header">
+                                    <span data-i18n="replyingTo"></span>
+                                    <button class="reply-quote-close" id="cancelReplyBtn" title="Отменить ответ">&times;</button>
+                                </div>
+                                <div class="reply-quote-author" id="replyQuoteAuthor"></div>
+                                <div class="reply-quote-text" id="replyQuoteText"></div>
+                            </div>
+
+                            <div id="pendingEntryImageBlock" class="pending-entry-image hidden">
+                                <img id="pendingEntryImagePreview" class="pending-entry-image-preview" alt="Selected image preview">
+                                <button type="button" id="removePendingEntryImageBtn" class="pending-entry-image-remove" data-i18n="cancel">Отмена</button>
+                            </div>
+
+                            <div class="conversation-emoji-picker hidden" id="entryEmojiPicker" aria-label="Entry emoji picker">
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😀">😀</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😘">😘</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😂">😂</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😊">😊</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😍">😍</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="👍">👍</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="🙏">🙏</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="🔥">🔥</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="♥️">♥️</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="🤮">🤮</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😢">😢</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="🤝">🤝</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="🤔">🤔</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="👏">👏</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="💡">💡</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😁">😁</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="☝️">☝️</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="👌">👌</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="✊">✊</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😡">😡</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😉">😉</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="🤦‍♂️">🤦‍♂️</button>
+                                <button type="button" class="conversation-emoji-btn" data-emoji="😐">😐</button>
+                            </div>
+
+                            <div class="conversation-input-wrapper">
+                                <div class="conversation-input-row">
+                                    <textarea
+                                        rows="1"
+                                        class="conversation-input"
+                                        id="entryTextarea"
+                                        data-i18n-placeholder="writeThoughts"
+                                        maxlength="1000"
+                                    ></textarea>
+                                </div>
+                                <div class="conversation-buttons-row">
+                                    <button class="conversation-option-btn" id="entryComposeIconBtn" title="Смайлики">
+                                        <i class="fa-solid fa-face-smile"></i>
+                                    </button>
+
+                                    <button class="conversation-option-btn" id="entryComposeImageBtn" title="Прикрепить изображение">
+                                        <i class="fa-solid fa-image"></i>
+                                    </button>
+
+                                    <button class="conversation-option-btn" id="entryComposePollBtn" title="Создать опрос">
+                                        <i class="fa-solid fa-square-poll-vertical"></i>
+                                    </button>
+
+                                    <button class="conversation-send-btn" id="saveEntryBtn" disabled>
+                                        <i class="fa-solid fa-share"></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
                         
-                        <div class="footer entries-section">
-                            <div id="replyButton" class="text-link hidden" data-i18n="writeBtn">Написать</div>
-                            <span id="replyBtnSeparator" class="hidden">&bull;</span>
+                        <!-- <div class="footer entries-section">
                             <div id="refreshButton" class="text-link" data-i18n="refreshBtn">Обновить</div>
-                        </div>
+                        </div> -->
 
                         <div class="entry-navigation hidden" id="entryNavigation">
                             <button class="entry-nav-btn" id="prevEntryBtn" title="Предыдущая запись">
                                 <i class="bi bi-arrow-left"></i>
                             </button>
+                            <div class="date-jump-container">
+                                <select id="yearSelect" class="date-select"></select>
+                                <select id="monthSelect" class="date-select"></select>
+                            </div>
                             <button class="entry-nav-btn" id="nextEntryBtn" title="Следующая запись">
                                 <i class="bi bi-arrow-right"></i>
                             </button>
                         </div>
 
-                        <div class="date-jump-container">
-                            <select id="yearSelect" class="date-select"></select>
-                            <select id="monthSelect" class="date-select"></select>
-                        </div>
+                        
                         
                         <div class="footer">
                             <p id="footerText"><span data-i18n="signInWord" id="footerSignInLink" class="text-link">Войдите</span><span data-i18n="footerText">, чтобы оставлять записи</span></p>
@@ -358,22 +410,26 @@
                                     <button type="button" id="removePendingPrivateImageBtn" class="pending-entry-image-remove" data-i18n="cancel">Cancel</button>
                                 </div>
                                 <div class="conversation-input-wrapper">
-                                    <button class="conversation-send-btn" id="conversationIconBtn" title="Смайлики">
-                                        <i class="bi bi-emoji-smile"></i>
-                                    </button>
-                                    <textarea
-                                        class="conversation-input"
-                                        id="conversationInput"
-                                        placeholder="Сообщение"
-                                        data-i18n-placeholder="message"
-                                        maxlength="1000"
-                                    ></textarea>
-                                    <button class="conversation-send-btn" id="conversationImageBtn" title="Прикрепить изображение">
-                                        <i class="bi bi-image"></i>
-                                    </button>
-                                    <button class="conversation-send-btn" id="conversationSendBtn">
-                                        <i class="bi bi-send"></i>
-                                    </button>
+                                    <div class="conversation-input-row">
+                                        <textarea
+                                            class="conversation-input"
+                                            id="conversationInput"
+                                            placeholder="Сообщение"
+                                            data-i18n-placeholder="message"
+                                            maxlength="1000"
+                                        ></textarea>
+                                    </div>
+                                    <div class="conversation-buttons-row">
+                                        <button class="conversation-send-btn" id="conversationIconBtn" title="Смайлики">
+                                            <i class="fa-solid fa-face-smile"></i>
+                                        </button>
+                                        <button class="conversation-send-btn" id="conversationImageBtn" title="Прикрепить изображение">
+                                            <i class="fa-solid fa-image"></i>
+                                        </button>
+                                        <button class="conversation-send-btn" id="conversationSendBtn">
+                                            <i class="fa-solid fa-share"></i>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -644,6 +700,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=20"></script>
     <script src="translations.js?v=36"></script>
-    <script type="module" src="app.js?v=95"></script>
+    <script type="module" src="app.js?v=96"></script>
 </body>
 </html>

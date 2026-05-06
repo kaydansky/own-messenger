@@ -199,11 +199,10 @@ export class PollManager {
         }
     }
 
-    showPollForm() {
+showPollForm() {
         const app = this.app;
         app.pollForm.classList.remove('hidden');
         app.pollQuestion.focus();
-        app.entryForm.classList.add('hidden');
     }
 
     hidePollForm() {
