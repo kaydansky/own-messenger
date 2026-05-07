@@ -279,15 +279,15 @@ const signInBtn = document.getElementById('signInBtn');
             if (authSubmitSignUp.hasAttribute('active')) {
                 const passwordRepeatValue = passwordRepeat.value;
                 if (password !== passwordRepeatValue) {
-                    app.showAuthError(app.t('passwordsDoNotMatch'));
+                    this.showAuthError(app.t('passwordsDoNotMatch'));
                     return;
                 }
                 if (!/^[a-zA-Zа-яА-Я0-9 ]+$/.test(username) || username.length < 3) {
-                    app.showAuthError(app.t('usernameInvalid'));
+                    this.showAuthError(app.t('usernameInvalid'));
                     return;
                 }
                 if (username.length > 20) {
-                    app.showAuthError(app.t('usernameTooLong'));
+                    this.showAuthError(app.t('usernameTooLong'));
                     return;
                 }
             }
@@ -298,9 +298,8 @@ const signInBtn = document.getElementById('signInBtn');
                 } else {
                     await this.signUp(email, password, username);
                 }
-                app.hideAuthError();
             } catch (error) {
-                app.showAuthError(error.message);
+                this.showAuthError(error.message);
             }
         });
     }
@@ -321,7 +320,15 @@ const signInBtn = document.getElementById('signInBtn');
 
     async signIn(email, password) {
         const result = await this.callDbAPI('sign_in', { email, password });
-        if (result.error) throw new Error(result.error.message);
+
+        if (result.error) {
+            switch (result.error.code) {
+                case 'invalid_credentials':
+                    return this.showAuthError(this.app.t('invalidCredentials'));
+                default:
+                    return this.showAuthError(this.app.t('loginFailed'));
+            }
+        }
 
         const session = result.data?.session || null;
         const user = result.data?.user || session?.user || null;
@@ -332,16 +339,12 @@ const signInBtn = document.getElementById('signInBtn');
 
         this.saveAuthSession(session);
         this.app.user = user;
+        this.hideAuthError();
         await this.app.init();
     }
         
 
     async signUp(email, password, username) {
-        // const valid = await this.checkRegistrationLink(this.urlParams.get('code'));
-        // if (!valid) {
-        //     throw new Error(this.app.t('linkExpired'));
-        // }
-
         const avatarColor = this.generateRandomColor();
 
         const result = await this.callDbAPI('sign_up', { 
@@ -351,6 +354,15 @@ const signInBtn = document.getElementById('signInBtn');
             avatarColor,
             code: this.urlParams.get('code')
         });
+
+        if (result.error) {
+            switch (result.error.code) {
+                case 'signup_disabled':
+                    return this.showAuthError(this.app.t('signupDisabled'));
+                default:
+                    return this.showAuthError(this.app.t('loginFailed'));
+            }
+        }
         
         if (result.error) throw new Error(result.error.message);
 

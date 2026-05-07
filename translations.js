@@ -203,7 +203,10 @@
         cacheClearFailed: 'Failed to clear cache',
         imageReadyAddText: 'Image selected. Add your message and press Send.',
         messageRequiredForImage: 'Please add a message before sending an image.',
-        clearCahe: 'Refresh application',
+        clearCahe: 'Update application',
+        loginFailed: 'Login failed',
+        invalidCredentials: 'Invalid credentials',
+        signupDisabled: 'Signup disabled',
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -408,6 +411,9 @@
         imageReadyAddText: 'Veuillez ajouter un message avant d\'envoyer une image.',
         messageRequiredForImage: 'Un message est requis pour envoyer une image.',
         clearCahe: 'Effacer le cache',
+        loginFailed: 'Echec de connexion',
+        invalidCredentials: 'Credentials invalides',
+        signupDisabled: '',
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -612,7 +618,10 @@
         forwardedFrom: 'Weitergeleitet von',
         imageReadyAddText: 'Bild ausgewählt. Fügen Sie Ihrem Text ein und drücken Sie Senden.',
         messageRequiredForImage: 'Bitte geben Sie ein Message vor, bevor Sie eine Bildsende.',
-        clearCahe: '',
+        clearCahe: 'Cache leeren',
+        loginFailed: '',
+        invalidCredentials: '',
+        signupDisabled: '',
     },
     ru: {
         appTitle: 'Тишинка',
@@ -818,5 +827,8 @@
         messageRequiredForImage: 'Пожалуйста, введите текст перед отправкой картинки.',
         imageReadyAddText: 'Изображение загружено. Добавьте текст и нажмите "Отправить".',
         clearCahe: 'Обновить приложение',
+        loginFailed: 'Не удалось войти',
+        invalidCredentials: 'Неверные учетные данные',
+        signupDisabled: 'Регистрация запрещена',
     }
 };
