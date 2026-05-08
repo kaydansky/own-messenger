@@ -2739,13 +2739,6 @@ label {
     border: 1px solid var(--border-color);
 }
 
-.conversation-input-container {
-    position: relative;
-    padding: 1px;
-    /* background: var(--entry-bg); */
-    /* border-top: 1px solid var(--border-color); */
-}
-
 .conversation-emoji-picker {
     position: absolute;
     left: 0;
