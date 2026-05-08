@@ -1052,7 +1052,7 @@ class DiaryApp {
         });
         this.toggleThemeBtn.addEventListener('click', () => this.toggleTheme());
         document.getElementById('signInBtn').addEventListener('click', () => this.showSignIn());
-        document.getElementById('footerSignInLink').addEventListener('click', () => this.showSignIn());
+        // document.getElementById('footerSignInLink').addEventListener('click', () => this.showSignIn());
         document.getElementById('accountBtn').addEventListener('click', () => this.showAccountModal());
         document.getElementById('peopleBtn').addEventListener('click', () => this.showPeopleModal());
         this.signOutBtn.addEventListener('click', () => this.signOut());
@@ -5200,8 +5200,6 @@ class DiaryApp {
             return;
         }
         
-        this.entryNavigation.classList.remove('hidden');
-        
         // Check if allDates is empty/null/undefined
         if (!allDates || allDates.length === 0) {
             this.prevEntryBtn.disabled = true;
@@ -5771,7 +5769,6 @@ async showAiPromptForm() {
         document.getElementById('closeCalendarBtn')?.classList.add('hidden');
         this.entriesSection?.classList.add('hidden');
         this.entryNavigation?.classList.add('hidden');
-
         this.entryFeed?.classList.remove('hidden');
 
 

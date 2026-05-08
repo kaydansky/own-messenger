@@ -289,6 +289,7 @@ body::-webkit-scrollbar {
 .tab-pane {
     display: none;
     min-height: 0;
+    margin: 0;
 }
 
 .tab-pane.active {
@@ -296,6 +297,7 @@ body::-webkit-scrollbar {
     flex-direction: column;
     flex: 1;
     min-height: 0;
+    padding: 0;
 }
 
 
@@ -2364,8 +2366,6 @@ label {
 .conversation-section {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 200px);
-    max-height: 600px;
     background: var(--container-bg);
     border-radius: 8px;
     overflow: hidden;
@@ -3143,11 +3143,11 @@ label {
     bottom: 0;
     z-index: 50;
     flex-shrink: 0;
-    padding: 1px 1px calc(8px + env(safe-area-inset-bottom));
+    /* padding: 1px 1px calc(8px + env(safe-area-inset-bottom)); */
     background: linear-gradient(to top, var(--container-bg) 85%, transparent);
 }
 
-#chatTab {
+/* #chatTab {
     flex-direction: column;
     min-height: 100%;
 }
@@ -3160,7 +3160,6 @@ label {
     overflow: hidden;
 }
 
-
 #chatTab .entries-section {
     flex: 1;
     min-height: 0;
@@ -3169,6 +3168,7 @@ label {
 #chatTab .calendar {
     flex-shrink: 0;
 }
+ */
 
 
 .entry-feed {
@@ -3187,9 +3187,9 @@ label {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 10px 5px 60px 5px;
-    /* scroll-behavior: smooth; */
     display: flex;
+    /* padding: 10px 5px 60px 5px; */
+    /* scroll-behavior: smooth; */
     /* flex-direction: column-reverse; */
 }
 

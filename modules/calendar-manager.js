@@ -158,9 +158,9 @@ export class CalendarManager {
                 await app.showEntries(date); // wait until list content is updated (if async)
 
                 requestAnimationFrame(() => {
-                    const entryList = document.getElementById('entryList');
-                    if (entryList) {
-                        entryList.scrollTo({ top: 0, behavior: 'auto' });
+                    const entriesHeader = document.getElementById('entriesHeader');
+                    if (entriesHeader) {
+                        entriesHeader.scrollIntoView({ top: 0, behavior: 'auto' });
                     }
                 });
             };
