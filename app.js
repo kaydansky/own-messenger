@@ -1013,7 +1013,7 @@ class DiaryApp {
                 const img = e.target.closest('.image-thumbnail');
                 if (img) {
                     const src = img.dataset?.src || img.src;
-                    if (src) this.showImageModal(src);
+                    if (src) this.imageManager.showImageModal(src);
                     return;
                 }
 
@@ -2331,7 +2331,7 @@ class DiaryApp {
                     img.setAttribute('data-debug-url', proxiedUrl);
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(proxiedUrl);
+                        this.imageManager.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
@@ -2390,7 +2390,7 @@ class DiaryApp {
                     img.setAttribute('data-debug-url', proxiedUrl);
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(proxiedUrl);
+                        this.imageManager.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
@@ -2815,7 +2815,7 @@ class DiaryApp {
                     img.className = 'reply-quote-thumbnail';
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(proxiedUrl);
+                        this.imageManager.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
@@ -2922,7 +2922,7 @@ class DiaryApp {
                 img.className = 'conversation-quote-thumbnail';
                 img.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    this.showImageModal(imgUrl);
+                    this.imageManager.showImageModal(imgUrl);
                 });
                 imgWrapper.appendChild(img);
                 imagesContainer.appendChild(imgWrapper);
@@ -4048,7 +4048,7 @@ class DiaryApp {
             img.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.hideAccountModal();
-                this.showImageModal(proxiedUrl);
+                this.imageManager.showImageModal(proxiedUrl);
             });
         } else {
             const placeholder = document.createElement('div');
@@ -4490,7 +4490,7 @@ class DiaryApp {
                     img.loading = 'lazy';
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(proxiedUrl);
+                        this.imageManager.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     imagesContainer.appendChild(imgWrapper);
@@ -5696,7 +5696,7 @@ async showAiPromptForm() {
 
             // 3) image modal
             if (target.imageUrl) {
-                await this.showImageModal(target.imageUrl, { pushHistory: false });
+                await this.imageManager.showImageModal(target.imageUrl, { pushHistory: false });
             } else if (this.modalManager.isVisible('image')) {
                 this.modalManager.hide('image');
                 this._activeImageUrl = null;
@@ -6096,7 +6096,7 @@ async showAiPromptForm() {
                     img.loading = 'lazy';
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        this.showImageModal(proxiedUrl);
+                        this.imageManager.showImageModal(proxiedUrl);
                     });
 
                     imgWrapper.appendChild(img);
@@ -6172,7 +6172,7 @@ async showAiPromptForm() {
 
                 img.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    this.showImageModal(proxiedUrl);
+                    this.imageManager.showImageModal(proxiedUrl);
                 });
 
                 images.appendChild(img);
