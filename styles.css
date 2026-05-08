@@ -2740,14 +2740,11 @@ label {
 }
 
 .conversation-emoji-picker {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(100% + 8px);
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 6px;
     padding: 8px;
+    margin-bottom: 4px;
     border-radius: 12px;
     border: 1px solid var(--border-color);
     background: var(--container-bg);
