@@ -3229,7 +3229,7 @@ label {
     }
 
     .entry-feed-messages {
-        padding-bottom: 130px;
+        padding-bottom: 1px;
     }
 
     .entry-feed .conversation-message {
