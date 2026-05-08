@@ -3228,10 +3228,6 @@ label {
         display: none; /* Chrome, Safari and Opera */
     }
 
-    .entry-feed-messages {
-        padding-bottom: 1px;
-    }
-
     .entry-feed .conversation-message {
         max-width: 90%;
     }
