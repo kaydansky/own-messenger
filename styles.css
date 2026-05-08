@@ -3205,11 +3205,14 @@ label {
     color: var(--text-color);
 }
 
+.conversation-input-container {
+    padding: 0 4px;
+}
 
 /* Responsive adjustments */
 @media (max-width: 768px) {
     .conversation-section {
-        height: calc(100vh - 150px);
+        height: auto;
     }
     
     .conversation-message {
