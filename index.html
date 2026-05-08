@@ -18,7 +18,7 @@
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
     <script src="https://kit.fontawesome.com/f8bd83adf0.js" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="styles.css?v=76">
+    <link rel="stylesheet" href="styles.css?v=78">
 
     <script>
     (function () {
@@ -178,47 +178,53 @@
                     <div class="tab-pane active" id="chatTab">
                         <div class="icon-menu">
                             <span class="icon-menu-item" id="toggleSearch"><i class="fa-solid fa-magnifying-glass"></i></span>
-                            <span class="icon-menu-item"><i class="fa-solid fa-calendar-days"></i></span>
-                            <span class="icon-menu-item"><i class="fa-solid fa-list-ul"></i></span>
-                            <span class="icon-menu-item"><i class="fa-solid fa-square-poll-vertical"></i></span>
+                            <span class="icon-menu-item" id="btnCalendarView"><i class="fa-solid fa-calendar-days"></i></span>
+                            <span class="icon-menu-item" id="openCalendarBtn"><i class="fa-solid fa-calendar-plus"></i></span>
+                            <span class="icon-menu-item" id="closeCalendarBtn"><i class="fa-solid fa-calendar-minus"></i></span>
+                            <span class="icon-menu-item hidden" id="btnFeedView"><i class="fa-solid fa-list-ul"></i></span>
                         </div>
                         <div class="search-container hidden" id="searchContainer">
                             <input type="text" autocomplete="off" class="search-box" id="searchInput" data-i18n-placeholder="searchPlaceholder">
                             <div class="search-results hidden" id="searchResults"></div>
                         </div>
-                        <div class="toggle-calendar" id="openCalendarBtn">
+                        <!-- <div class="toggle-calendar" id="openCalendarBtn">
                             <i class="fa-solid fa-calendar-days"></i> <span data-i18n="showCalendar"></span> <i class="bi bi-arrow-bar-down"></i>
                         </div>
                         <div class="toggle-calendar hidden" id="closeCalendarBtn">
                             <i class="bi bi-calendar3"></i> <span data-i18n="hideCalendar"></span> <i class="bi bi-arrow-bar-up"></i>
-                        </div>
-                        <div class="calendar hidden" id="calendar">
-                            <div class="calendar-header">
-                                <div class="month-title-container">
-                                    <h2 id="currentMonth"></h2>
-                                </div>
-                                <div class="nav-buttons">
-                                    <button class="nav-btn" id="prevMonth"><i class="bi bi-arrow-left"></i> <span data-i18n="prevMonth"></span></button>
-                                    <button class="nav-btn" id="todayBtn" data-i18n="today"></button>
-                                    <button class="nav-btn" id="nextMonth"><span data-i18n="nextMonth"></span> <i class="bi bi-arrow-right"></i></button>
-                                </div>
+                        </div> -->
+                        
+
+                        <div class="entry-feed hidden" id="entryFeed">
+                            <div class="conversation-messages entry-feed-messages" id="entryFeedMessages">
+                                <!-- Feed entries will be rendered here -->
                             </div>
-                            <div class="weekdays" id="weekdaysContainer"></div>
-                            <div class="days" id="calendarDays"></div>
                         </div>
 
                         <div class="entries-section hidden" id="entriesSection">
-                            <div class="entries-header">
+                            <div class="calendar hidden" id="calendar">
+                                <div class="calendar-header">
+                                    <div class="month-title-container">
+                                        <h2 id="currentMonth"></h2>
+                                    </div>
+                                    <div class="nav-buttons">
+                                        <button class="nav-btn" id="prevMonth"><i class="bi bi-arrow-left"></i> <span data-i18n="prevMonth"></span></button>
+                                        <button class="nav-btn" id="todayBtn" data-i18n="today"></button>
+                                        <button class="nav-btn" id="nextMonth"><span data-i18n="nextMonth"></span> <i class="bi bi-arrow-right"></i></button>
+                                    </div>
+                                </div>
+                                <div class="weekdays" id="weekdaysContainer"></div>
+                                <div class="days" id="calendarDays"></div>
+                            </div>
+                            <div class="entries-header" id="entriesHeader">
                                 <h3>
                                     <div class="selected-date-title">
                                         <span id="selectedDateTitle"></span>
-                                        <!-- <button class="share-day-btn" id="shareDayBtn" title="Переслать все сообщения за этот день"><i class="bi bi-share-fill"></i></button> -->
                                     </div>
                                 </h3>
-
                             </div>                 
 
-                            <div class="entry-form hidden" id="aiForm">
+                            <!-- <div class="entry-form hidden" id="aiForm">
                                 <textarea class="entry-textarea" id="aiTextarea" placeholder="AI Prompt" maxlength="1000"></textarea>
                                 <div class="form-actions">
                                     <button class="save-btn" id="savePromptBtn" data-i18n="done">Готово</button>
@@ -243,7 +249,7 @@
                                         <option value="150">150</option>
                                     </select>
                                 </div>
-                            </div>
+                            </div> -->
 
                             <ul class="entry-list" id="entryList"></ul>
                         </div>
@@ -353,9 +359,6 @@
                                 <i class="bi bi-arrow-right"></i>
                             </button>
                         </div>
-
-                        
-                        
                         <div class="footer">
                             <p id="footerText"><span data-i18n="signInWord" id="footerSignInLink" class="text-link">Войдите</span><span data-i18n="footerText">, чтобы оставлять записи</span></p>
                         </div>
@@ -412,6 +415,7 @@
                                 <div class="conversation-input-wrapper">
                                     <div class="conversation-input-row">
                                         <textarea
+                                            rows="1"
                                             class="conversation-input"
                                             id="conversationInput"
                                             placeholder="Сообщение"
@@ -420,10 +424,10 @@
                                         ></textarea>
                                     </div>
                                     <div class="conversation-buttons-row">
-                                        <button class="conversation-send-btn" id="conversationIconBtn" title="Смайлики">
+                                        <button class="conversation-option-btn" id="conversationIconBtn" title="Смайлики">
                                             <i class="fa-solid fa-face-smile"></i>
                                         </button>
-                                        <button class="conversation-send-btn" id="conversationImageBtn" title="Прикрепить изображение">
+                                        <button class="conversation-option-btn" id="conversationImageBtn" title="Прикрепить изображение">
                                             <i class="fa-solid fa-image"></i>
                                         </button>
                                         <button class="conversation-send-btn" id="conversationSendBtn">
@@ -700,6 +704,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=20"></script>
     <script src="translations.js?v=37"></script>
-    <script type="module" src="app.js?v=96"></script>
+    <script type="module" src="app.js?v=98"></script>
 </body>
 </html>

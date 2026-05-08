@@ -196,7 +196,7 @@ const signInBtn = document.getElementById('signInBtn');
             if (accountBtn) accountBtn.style.display = 'block';
             if (peopleBtn) peopleBtn.style.display = 'block';
             if (notificationsBtn) notificationsBtn.style.display = 'block';
-            if (notificationsBtn) await app.updateNotificationButtonState();
+            // if (notificationsBtn) await app.updateNotificationButtonState();
 
             const username = app.user.user_metadata?.username;
 

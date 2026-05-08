@@ -1182,7 +1182,13 @@ export class ConversationManager {
         }
 
         if (prepend && container.firstChild) {
+            const prevScrollTop = container.scrollTop;
+            const prevScrollHeight = container.scrollHeight;
             container.insertBefore(fragment, container.firstChild);
+            const newScrollHeight = container.scrollHeight;
+            const heightDelta = newScrollHeight - prevScrollHeight;
+            const position = prevScrollTop + heightDelta;
+            container.scrollTo({ top: position, behavior: 'auto' });
         } else {
             container.appendChild(fragment);
         }

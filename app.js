@@ -67,6 +67,17 @@ class DiaryApp {
         this._navStateVersion = 1;
         this._activeImageUrl = null;
         this._entryReturnOnBackHandler = null;
+
+        this.isEntryFeedView = true;
+        this.entryFeedEntries = [];
+        this.entryFeedEntryIds = new Set();
+        this.entryFeedLimit = 20;
+        this.entryFeedOffset = 0;
+        this.entryFeedHasMore = true;
+        this.entryFeedLoading = false;
+        this.entryFeedScrollHandler = null;
+        this._entryFeedReturnOnBackHandler = null;
+
         
         this.initServiceWorker();
         this.initElements();
@@ -314,6 +325,7 @@ class DiaryApp {
 
         document.getElementById('logoContainer').classList.add('hidden');
         this.showMainApp();
+        await this.showEntryFeedView({ reset: true });
     }
 
     // Handle notification click from service worker
@@ -808,8 +820,8 @@ class DiaryApp {
         this.aiBtn = document.getElementById('aiBtn');
         this.aiForm = document.getElementById('aiForm');
         this.aiTextarea = document.getElementById('aiTextarea');
-        this.savePromptBtn = document.getElementById('savePromptBtn');
-        this.clearPromptBtn = document.getElementById('clearPromptBtn');
+        // this.savePromptBtn = document.getElementById('savePromptBtn');
+        // this.clearPromptBtn = document.getElementById('clearPromptBtn');
         this.lengthSelect = document.getElementById('lengthSelect');
         
         // Poll elements
@@ -838,8 +850,12 @@ class DiaryApp {
 
         // Top icons menu
         this.toggleSearchBtn = document.getElementById('toggleSearch');
-
         this.searchContainer = document.getElementById('searchContainer');
+
+        this.btnFeedView = document.getElementById('btnFeedView');
+        this.btnCalendarView = document.getElementById('btnCalendarView');
+        this.entryFeed = document.getElementById('entryFeed');
+        this.entryFeedMessages = document.getElementById('entryFeedMessages');
 
         // Apply display mode styles
         this.applyDisplayModeStyles();
@@ -848,6 +864,13 @@ class DiaryApp {
     // Set up event listeners
     initEventListeners() {
         this.toggleSearchBtn.addEventListener('click', () => this.searchContainer.classList.toggle('hidden'));
+        this.btnCalendarView?.addEventListener('click', () => this.toggleEntryFeedView());
+
+        this.btnFeedView?.addEventListener('click', () => {
+            this.toggleEntryFeedView();
+        });
+
+
         this.prevMonthBtn.addEventListener('click', () => this.changeMonth(-1));
         this.nextMonthBtn.addEventListener('click', () => {
             if (this.canNavigateToFuture(1)) this.changeMonth(1);
@@ -1068,8 +1091,8 @@ class DiaryApp {
         //     if (!this.user && this.user.email !== 'kaydansky@gmail.com' && this.user.email !== 'info@kaydansky.ru') return alert(this.t('Куды?..'));
         //     this.showAiPromptForm();
         // });
-        this.clearPromptBtn.addEventListener('click', () => this.hideAiForm());
-        this.savePromptBtn.addEventListener('click', () => this.generateAiEntry());
+        // this.clearPromptBtn.addEventListener('click', () => this.hideAiForm());
+        // this.savePromptBtn.addEventListener('click', () => this.generateAiEntry());
         
         // Setup auto-expandable textarea for aiTextarea
         if (this.aiTextarea) {
@@ -1346,7 +1369,10 @@ class DiaryApp {
             
             // Fetch diary entries and polls for the month using helpers
             const [entriesData, pollsData] = await Promise.all([
-                this._fetchDiaryEntries({ dateRange: [startDate, endDate] }),
+                this._fetchDiaryEntries({
+                    dateRange: [startDate, endDate],
+                    sort: 'asc'
+                }),
                 this._fetchPolls({ dateRange: [startDate, endDate] })
             ]);
 
@@ -1432,8 +1458,26 @@ class DiaryApp {
     }
 
     // Helper to fetch diary entries with optional filters
-    async _fetchDiaryEntries({ dateRange, userId, date, limit, offset } = {}) {
-        const result = await this.authManager.callDbAPI('get_diary_entries', { dateRange, userId, date, limit, offset }, '/api/rpc/diary');
+    async _fetchDiaryEntries({
+        dateRange,
+        userId,
+        date,
+        limit,
+        offset,
+        sort
+    } = {}) {
+        const result = await this.authManager.callDbAPI(
+            'get_diary_entries',
+            {
+                dateRange,
+                userId,
+                date,
+                limit,
+                offset,
+                sort
+            },
+            '/api/rpc/diary'
+        );
 
         if (result.error) {
             console.error('Error fetching diary entries:', result.error);
@@ -2084,10 +2128,18 @@ class DiaryApp {
     // Display entries section
     showEntries(date) {
         this.entriesSection.classList.remove('hidden');
+        this.entryNavigation?.classList.remove('hidden');
+
+        const footer = document.querySelector('#chatTab .footer');
+        if (footer) {
+            footer.classList.remove('hidden');
+        }
+
         this.selectedDateTitle.textContent = this.formatDate(date);
         this.renderEntries(date);
         this.updateDateSelects();
     }
+
 
     // Render list of entries
     renderEntries(date) {
@@ -3111,7 +3163,12 @@ class DiaryApp {
             }
 
             this.parentEntry = null; // Reset reply state
-            this.showEntries(this.selectedDate);
+            
+            if (this.isEntryFeedView) {
+                await this.showEntryFeedView({ reset: true });
+            } else {
+                this.showEntries(this.selectedDate);
+            }
 
             // Restore buttons
             this.saveEntryBtn.classList.remove('spinning');
@@ -4408,7 +4465,7 @@ class DiaryApp {
             
             const author = document.createElement('span');
             author.className = 'reply-quote-author';
-            author.innerHTML = `— ${this.escapeHtml(entry.parentEntry.username)}<br>${quoteDateTime}`;
+            author.innerHTML = `— ${this.escapeHtml(entry.parentEntry.username)}${quoteDateTime}`;
             
             const text = document.createElement('div');
             text.className = 'reply-quote-text';
@@ -5423,7 +5480,12 @@ async showAiPromptForm() {
         try {
             // Fetch diary entries and polls using helper functions
             const [entriesData, pollsData] = await Promise.all([
-                this._fetchDiaryEntries({ userId, limit, offset }),
+                this._fetchDiaryEntries({
+                    userId,
+                    limit,
+                    offset,
+                    sort: 'desc'
+                }),
                 this._fetchPolls({ userId, limit, offset })
             ]);
 
@@ -5464,7 +5526,10 @@ async showAiPromptForm() {
         try {
             // Fetch entries and polls for the selected date using helper functions
             const [entriesData, pollsData] = await Promise.all([
-                this._fetchDiaryEntries({ date: this.selectedDate }),
+                this._fetchDiaryEntries({
+                    date: this.selectedDate,
+                    sort: 'asc'
+                }),
                 this._fetchPolls({ date: this.selectedDate })
             ]);
 
@@ -5681,6 +5746,464 @@ async showAiPromptForm() {
         }
 
         if (pushHistory) this._pushNavState({ tab: tabId });
+    }
+
+    async toggleEntryFeedView() {
+        if (this.isEntryFeedView) {
+            this.hideEntryFeedView();
+            this.btnCalendarView.classList.add('hidden');
+            this.btnFeedView.classList.remove('hidden');
+            document.getElementById('openCalendarBtn')?.classList.remove('hidden');
+        } else {
+            this.btnCalendarView.classList.remove('hidden');
+            this.btnFeedView.classList.add('hidden');
+            await this.showEntryFeedView({ reset: true });
+        }
+    }
+
+    async showEntryFeedView({ reset = false } = {}) {
+        this.isEntryFeedView = true;
+
+        // this.toggleFeedBtn?.classList.add('active');
+
+        document.getElementById('calendar')?.classList.add('hidden');
+        document.getElementById('openCalendarBtn')?.classList.add('hidden');
+        document.getElementById('closeCalendarBtn')?.classList.add('hidden');
+        this.entriesSection?.classList.add('hidden');
+        this.entryNavigation?.classList.add('hidden');
+
+        this.entryFeed?.classList.remove('hidden');
+
+
+        if (!this.entryFeedMessages) return;
+
+        if (!this.entryFeedScrollHandler) {
+            this.entryFeedScrollHandler = this.debounce(() => {
+                if (!this.entryFeedMessages) return;
+                if (this.entryFeedMessages.scrollTop <= 40) {
+                    this.loadOlderEntryFeedEntries();
+                }
+            }, 200);
+
+            this.entryFeedMessages.addEventListener('scroll', this.entryFeedScrollHandler, { passive: true });
+        }
+
+
+        if (reset || this.entryFeedEntries.length === 0) {
+            this.resetEntryFeedState();
+            this.entryFeedLoading = true;  // ← set before initial load too
+            try {
+                await this.loadEntryFeedEntries({ prepend: false });
+            } finally {
+                this.entryFeedLoading = false;
+            }
+        }
+    }
+
+    hideEntryFeedView() {
+        this.isEntryFeedView = false;
+
+        // this.toggleFeedBtn?.classList.remove('active');
+        this.entryFeed?.classList.add('hidden');
+
+        if (this.entryFeedMessages && this.entryFeedScrollHandler) {
+            this.entryFeedMessages.removeEventListener('scroll', this.entryFeedScrollHandler);
+            this.entryFeedScrollHandler = null;
+        }
+
+        if (this.selectedDate) {
+            this.showEntries(this.selectedDate);
+        }
+    }
+
+    resetEntryFeedState() {
+        this.entryFeedEntries = [];
+        this.entryFeedEntryIds = new Set();
+        this.entryFeedOffset = 0;
+        this.entryFeedHasMore = true;
+        this.entryFeedLoading = false;
+
+        if (this.entryFeedMessages) {
+            this.entryFeedMessages.innerHTML = '';
+        }
+    }
+
+    async loadOlderEntryFeedEntries() {
+        if (!this.entryFeedHasMore || this.entryFeedLoading) return;
+        this.entryFeedLoading = true;  // ← SET IMMEDIATELY, before any await
+        
+        try {
+            await this.loadEntryFeedEntries({ prepend: true });
+        } finally {
+            this.entryFeedLoading = false;
+        }
+    }
+
+    async loadEntryFeedEntries({ prepend = false } = {}) {
+        if (!this.entryFeedHasMore) return;
+
+        const container = this.entryFeedMessages;
+        if (!container) return;
+
+        if (!prepend && this.entryFeedEntries.length === 0) {
+            container.innerHTML = `<div class="conversation-empty">
+                <div class="typing-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>`;
+        }
+
+        try {
+            const rawEntries = await this._fetchDiaryEntries({
+                limit: this.entryFeedLimit,
+                offset: this.entryFeedOffset,
+                sort: 'desc'
+            });
+
+            if (!rawEntries || rawEntries.length === 0) {
+                this.entryFeedHasMore = false;
+
+                if (this.entryFeedEntries.length === 0) {
+                    container.innerHTML = `
+                        <div class="conversation-empty">
+                            ${this.t('noEntries')}
+                        </div>
+                    `;
+                }
+
+                return;
+            }
+
+            this.entryFeedOffset += rawEntries.length;
+
+            if (rawEntries.length < this.entryFeedLimit) {
+                this.entryFeedHasMore = false;
+            }
+
+            const processedEntries = rawEntries
+                .map(entry => this._processDiaryEntry(entry, entry.username || null))
+                .filter(entry => entry.id && !this.entryFeedEntryIds.has(entry.id));
+
+            processedEntries.forEach(entry => {
+                this.entryFeedEntryIds.add(entry.id);
+            });
+
+            const chronologicalEntries = processedEntries.sort((a, b) => {
+                return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+            });
+
+            if (prepend) {
+                this.entryFeedEntries = [...chronologicalEntries, ...this.entryFeedEntries];
+            } else {
+                this.entryFeedEntries = [...this.entryFeedEntries, ...chronologicalEntries];
+            }
+
+            this.renderEntryFeedEntries(chronologicalEntries, { prepend });
+
+            if (!prepend) {
+                requestAnimationFrame(() => {
+                    container.scrollTo({
+                        top: container.scrollHeight,
+                        behavior: 'auto'
+                    });
+                });
+            }
+        } catch (error) {
+            console.error('Failed to load entry feed:', error);
+            this.showToast(this.t('errorLoadingEntries') || 'Failed to load entries');
+        }
+    }
+
+    renderEntryFeedEntries(entries, { prepend = false } = {}) {
+        const container = this.entryFeedMessages;
+        if (!container) return;
+
+        if (!prepend && container.querySelector('.conversation-empty')) {
+            container.innerHTML = '';
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        const existingBoundaryDateKey = (() => {
+            if (!container.children || container.children.length === 0) return null;
+
+            if (prepend) {
+                for (let i = 0; i < container.children.length; i++) {
+                    const child = container.children[i];
+                    if (child.dataset.date) return child.dataset.date;
+                }
+            } else {
+                for (let i = container.children.length - 1; i >= 0; i--) {
+                    const child = container.children[i];
+                    if (child.dataset.date) return child.dataset.date;
+                }
+            }
+
+            return null;
+        })();
+
+        let lastDateKey = existingBoundaryDateKey;
+
+        entries.forEach(entry => {
+            const entryDate = entry.createdAt ? new Date(entry.createdAt) : null;
+            const dateKey = entryDate ? this.formatDateKey(entryDate) : (entry.date || '');
+
+            if (dateKey && dateKey !== lastDateKey) {
+                const dateHeader = document.createElement('div');
+                dateHeader.className = 'conversation-date-header';
+                dateHeader.dataset.date = dateKey;
+                dateHeader.textContent = this.formatDate(dateKey);
+                fragment.appendChild(dateHeader);
+                lastDateKey = dateKey;
+            }
+
+            fragment.appendChild(this.createEntryFeedMessageElement(entry, dateKey));
+        });
+
+        if (prepend && container.firstChild) {
+            // Preserve viewport position when older items are prepended
+            const prevScrollTop = container.scrollTop;
+            const prevScrollHeight = container.scrollHeight;
+
+            if (container.firstChild) {
+                container.insertBefore(fragment, container.firstChild);
+            } else {
+                container.appendChild(fragment);
+            }
+
+            const newScrollHeight = container.scrollHeight;
+            const heightDelta = newScrollHeight - prevScrollHeight;
+
+            // Keep the same visual content in view (no jump to top)
+            // container.scrollTop = prevScrollTop + heightDelta;
+            const position = prevScrollTop + heightDelta;
+            container.scrollTo({ top: position, behavior: 'auto' });
+        } else {
+            container.appendChild(fragment);
+        }
+    }
+
+
+    _prepareBackToFeedEntry(childEntryId) {
+        if (!childEntryId || !this.entryFeedMessages) return;
+
+        if (this._entryFeedReturnOnBackHandler) {
+            window.removeEventListener('popstate', this._entryFeedReturnOnBackHandler);
+            this._entryFeedReturnOnBackHandler = null;
+        }
+
+        const returnScrollTop = this.entryFeedMessages.scrollTop;
+
+        this._entryFeedReturnOnBackHandler = async () => {
+            try {
+                if (!this.isEntryFeedView) {
+                    await this.showEntryFeedView();
+                }
+
+                if (this.entryFeedMessages) {
+                    this.entryFeedMessages.scrollTo({
+                        top: returnScrollTop,
+                        behavior: 'auto'
+                    });
+                }
+
+                await this.focusEntryInFeed(childEntryId);
+            } finally {
+                this._entryFeedReturnOnBackHandler = null;
+            }
+        };
+
+        history.pushState(this._buildNavState(), '', location.href);
+        window.addEventListener('popstate', this._entryFeedReturnOnBackHandler, { once: true });
+    }
+
+    async focusEntryInFeed(entryId) {
+        if (!entryId || !this.entryFeedMessages) return false;
+
+        const focusExistingEntry = () => {
+            const target = this.entryFeedMessages.querySelector(`.entry-feed-message[data-entry-id="${entryId}"]`);
+            if (!target) return false;
+
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('highlight');
+            setTimeout(() => target.classList.remove('highlight'), 2000);
+            return true;
+        };
+
+        if (focusExistingEntry()) return true;
+
+        while (this.entryFeedHasMore && !this.entryFeedLoading) {
+            await this.loadOlderEntryFeedEntries();
+            if (focusExistingEntry()) return true;
+        }
+
+        return focusExistingEntry();
+    }
+
+    createEntryFeedMessageElement(entry, dateKey = null) {
+        const message = document.createElement('div');
+        const isOwn = this.user && entry.user_id === this.user.id;
+        const navigateToEntry = () => {
+            if (!entry.date) return;
+
+            const [year, month, day] = entry.date.split('-').map(Number);
+
+            this.currentDate = new Date(year, month - 1, day);
+            this.selectedDate = entry.date;
+
+            this.hideEntryFeedView();
+
+            this.loadEntriesForMonth(year, month - 1).then(() => {
+                this.renderCalendar();
+                this.showEntries(entry.date);
+                this.entriesSection.classList.remove('hidden');
+                this.scrollToEntry(entry.id);
+            });
+        };
+
+
+        message.className = `conversation-message entry-feed-message ${isOwn ? 'sent' : 'received'}`;
+        message.dataset.entryId = entry.id;
+        message.dataset.date = dateKey || entry.date || '';
+
+        if (entry.parentEntry?.id || entry.parentPoll?.id) {
+            const parentObject = entry.parentEntry || entry.parentPoll;
+            const parentQuote = document.createElement('div');
+            parentQuote.className = 'conversation-parent-quote';
+
+            const quoteContent = document.createElement('div');
+            quoteContent.className = 'conversation-parent-quote-content';
+
+            if (parentObject.text && parentObject.text.trim()) {
+                const textDiv = document.createElement('div');
+                textDiv.className = 'conversation-parent-quote-text';
+                textDiv.textContent = parentObject.text;
+                quoteContent.appendChild(textDiv);
+            }
+
+            const parentImages = parentObject.images || [];
+            if (parentImages.length > 0) {
+                const imagesContainer = document.createElement('div');
+                imagesContainer.className = 'conversation-parent-quote-images';
+
+                parentImages.forEach(imgUrl => {
+                    const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
+                    const imgWrapper = document.createElement('div');
+                    imgWrapper.className = 'conversation-parent-quote-image-wrapper';
+
+                    const img = document.createElement('img');
+                    img.src = proxiedUrl;
+                    img.className = 'conversation-parent-quote-thumbnail';
+                    img.loading = 'lazy';
+                    img.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.showImageModal(proxiedUrl);
+                    });
+
+                    imgWrapper.appendChild(img);
+                    imagesContainer.appendChild(imgWrapper);
+                });
+
+                quoteContent.appendChild(imagesContainer);
+            }
+
+            const authorDiv = document.createElement('div');
+            authorDiv.className = 'conversation-parent-quote-author';
+            authorDiv.textContent = `— ${parentObject.username || ''}`;
+            quoteContent.appendChild(authorDiv);
+
+            parentQuote.appendChild(quoteContent);
+            parentQuote.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const parentObject = entry.parentEntry || entry.parentPoll;
+                if (!parentObject?.id) return;
+
+                this._prepareBackToFeedEntry(entry.id);
+
+                const focused = await this.focusEntryInFeed(parentObject.id);
+                if (!focused) {
+                    this.showToast(this.t('noEntries') || 'Original entry not found in feed');
+                }
+            });
+
+
+            message.appendChild(parentQuote);
+        }
+
+
+        if (!isOwn && entry.username) {
+            const author = document.createElement('div');
+            author.className = 'conversation-message-author clickable-username';
+            author.textContent = entry.username;
+            message.appendChild(author);
+            author.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (!this.user || this.user.is_anonymous === true) {
+                    this.authManager.showSignIn();
+                    return;
+                }
+                this.switchToContactsTab();
+                await new Promise(resolve => setTimeout(resolve, 100));
+                await this.conversationManager.showPrivateConversation(entry.user_id, entry.username, entry.avatar_url);
+            });
+        }
+
+        if (entry.text) {
+            const text = document.createElement('div');
+            text.className = 'conversation-message-text entry-feed-message-text';
+
+            const cleanText = (entry.text || '').replace(/\[\d+\]/g, '');
+            text.innerHTML = this.truncateText(this.escapeHtml(cleanText), 40);
+
+            message.appendChild(text);
+        }
+
+        if (Array.isArray(entry.images) && entry.images.length > 0) {
+            const images = document.createElement('div');
+            images.className = 'conversation-image-wrapper entry-feed-images';
+
+            entry.images.forEach(imageUrl => {
+                const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imageUrl);
+
+                const img = document.createElement('img');
+                img.className = 'conversation-image-thumbnail image-thumbnail';
+                img.src = proxiedUrl;
+                img.loading = 'lazy';
+                img.alt = '';
+
+                img.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.showImageModal(proxiedUrl);
+                });
+
+                images.appendChild(img);
+            });
+
+            message.appendChild(images);
+        }
+
+        const time = document.createElement('div');
+        time.className = 'conversation-message-time';
+
+        if (entry.createdAt) {
+            const createdAt = new Date(entry.createdAt);
+            time.textContent = `${createdAt.toLocaleDateString('ru-RU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+            })} ${createdAt.toLocaleTimeString('ru-RU', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            })}`;
+        }
+
+        message.appendChild(time);
+        // message.addEventListener('click', navigateToEntry);
+
+        return message;
     }
 }
 

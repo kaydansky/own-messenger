@@ -147,14 +147,24 @@ export class CalendarManager {
         app.calendarDays.appendChild(frag);
 
         if (!app._calendarClickHandler) {
-            app._calendarClickHandler = (e) => {
+            app._calendarClickHandler = async (e) => {
                 const day = e.target.closest('.day:not(.other-month):not(.future)');
                 if (!day) return;
+
                 const date = day.dataset.date;
                 app.selectedDate = date;
                 app.renderCalendar();
-                app.showEntries(date);
+
+                await app.showEntries(date); // wait until list content is updated (if async)
+
+                requestAnimationFrame(() => {
+                    const entryList = document.getElementById('entryList');
+                    if (entryList) {
+                        entryList.scrollTo({ top: 0, behavior: 'auto' });
+                    }
+                });
             };
+
             app.calendarDays.addEventListener('click', app._calendarClickHandler);
         }
     }
@@ -188,8 +198,11 @@ export class CalendarManager {
         const openCalendarBtn = document.getElementById('openCalendarBtn');
         const closeCalendarBtn = document.getElementById('closeCalendarBtn');
         const calendar = document.getElementById('calendar');
+        const entryFeed = document.getElementById('entryFeed');
         
         openCalendarBtn.addEventListener('click', () => {
+            if (!calendar || entryFeed && !entryFeed.classList.contains('hidden')) return;
+
             calendar.style.maxHeight = '0';
             calendar.classList.remove('hidden');
             requestAnimationFrame(() => {
@@ -197,9 +210,17 @@ export class CalendarManager {
             });
             openCalendarBtn.classList.add('hidden');
             closeCalendarBtn.classList.remove('hidden');
+
+            const dateToShow = this.app.selectedDate || this.app.formatDateKey(new Date());
+            this.app.showEntries(dateToShow);
+            this.app.entriesSection?.classList.remove('hidden');
+            const entriesSection = document.getElementById('entriesSection');
+            entriesSection.scrollTop = 0;
         });
         
         closeCalendarBtn.addEventListener('click', () => {
+            if (!calendar) return;
+
             calendar.style.maxHeight = calendar.scrollHeight + 'px';
             requestAnimationFrame(() => {
                 calendar.style.maxHeight = '0';
@@ -211,6 +232,7 @@ export class CalendarManager {
             closeCalendarBtn.classList.add('hidden');
         });   
     }
+
 
     initSwipeAndWheelNavigation() {
         const app = this.app;
