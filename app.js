@@ -669,7 +669,7 @@ class DiaryApp {
 
     // Send push notification to all users except author (or to contact_id for private messages)
     async sendPushNotification(type, entryId = null, message = null, contactId = null) {
-        return;
+        // return;
         if (!this.user || this.user.is_anonymous === true) return;
 
         try {
