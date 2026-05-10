@@ -44,7 +44,7 @@ export class BroadcastManager {
 
         this._publicRefreshTimer = setInterval(() => {
             this.reconcilePublicFeed('interval');
-        }, 15000);
+        }, 3000);
     }
 
     async reconcilePublicFeed(reason = 'manual') {
@@ -1156,7 +1156,7 @@ export class BroadcastManager {
             clearInterval(this._publicRefreshTimer);
             this._publicRefreshTimer = null;
         }
-        
+
         if (this._publicLifecycleHooksBound) {
             document.removeEventListener('visibilitychange', this._onVisibilityReconcile);
             window.removeEventListener('online', this._onOnlineReconcile);
