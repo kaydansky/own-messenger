@@ -34,6 +34,7 @@ class DiaryApp {
         this.parentEntry = null; // To hold parent entry data when replying
         this.conversationQuoteDisplay = null; // Quote display for conversation replies
         this.currentEntryIsPrivate = false; // Whether the current entry action is for a private message
+        this.currentEntryData = null; // Fallback for actions opened from feed/modal contexts
         this.currentPrivateMessageContactId = null; // Contact user ID for private message actions
         this.quoteMaxLength = 100; // Max length for quoted text
         this.aiEntryWordsLength = 100; // Avoid vanishing text in AI
@@ -669,7 +670,7 @@ class DiaryApp {
 
     // Send push notification to all users except author (or to contact_id for private messages)
     async sendPushNotification(type, entryId = null, message = null, contactId = null) {
-        // return;
+        return;
         if (!this.user || this.user.is_anonymous === true) return;
 
         try {
@@ -1046,10 +1047,68 @@ class DiaryApp {
                 }
             });
         }
+
+        // Feed: delegate poll radio changes (for createPollElement rendered inside feed)
+        if (this.entryFeedMessages) {
+            this.entryFeedMessages.addEventListener('change', (e) => {
+                const input = e.target.closest('input[type="radio"]');
+                if (!input) return;
+
+                const name = input.name || '';
+                if (!name.startsWith('poll-')) return;
+
+                const pollId = name.replace('poll-', '');
+                const optionId = input.value;
+                this.pollManager.voteOnPoll(pollId, optionId);
+            });
+
+            this.entryFeedMessages.addEventListener('click', (e) => {
+                const menuBtn = e.target.closest('.menu-btn');
+                if (menuBtn) {
+                    e.stopPropagation();
+
+                    const entryId = menuBtn.dataset.entryId;
+                    const date = menuBtn.dataset.date;
+                    const feedEntry = this.entryFeedEntries.find(en => en.id === entryId);
+
+                    if (feedEntry?.type === 'poll') {
+                        this.showPollActionsModal(entryId, date, feedEntry);
+                    } else {
+                        this.showEntryActionsModal(entryId, date, feedEntry);
+                    }
+                    return;
+                }
+
+                const img = e.target.closest('.image-thumbnail');
+                if (img) {
+                    const src = img.dataset?.src || img.src;
+                    if (src) this.imageManager.showImageModal(src);
+                    return;
+                }
+
+                const likeBtn = e.target.closest('.btn-like');
+                if (likeBtn) {
+                    e.stopPropagation();
+                    const entryId = likeBtn.dataset.entryId;
+                    this.handleLikeDislike(entryId, true);
+                    return;
+                }
+
+                const dislikeBtn = e.target.closest('.btn-dislike');
+                if (dislikeBtn) {
+                    e.stopPropagation();
+                    const entryId = dislikeBtn.dataset.entryId;
+                    this.handleLikeDislike(entryId, false);
+                    return;
+                }
+            });
+        }
+
         this.headerMenuToggle.addEventListener('click', (e) => {
             e.stopPropagation();
             this.toggleHeaderMenu();
         });
+
         this.toggleThemeBtn.addEventListener('click', () => this.toggleTheme());
         document.getElementById('signInBtn').addEventListener('click', () => this.showSignIn());
         // document.getElementById('footerSignInLink').addEventListener('click', () => this.showSignIn());
@@ -1500,7 +1559,7 @@ class DiaryApp {
     }
 
     // Helper to fetch unified feed (entries + polls) from backend view
-    async _fetchUnifiedFeed({ dateRange, userId, date, limit, offset, sort } = {}) {
+    async _fetchUnifiedFeed({ dateRange, userId, date, limit, offset, sort = 'desc' } = {}) {
         const result = await this.authManager.callDbAPI(
             'get_unified_feed',
             { dateRange, userId, date, limit, offset, sort },
@@ -1830,7 +1889,9 @@ class DiaryApp {
             return;
         }
         
-        const entryEl = document.querySelector(`.entry-item[data-entry-id="${entryId}"]`);
+        const entryEl = document.querySelector(
+            `.entry-feed-message[data-entry-id="${entryId}"], .entry-item[data-entry-id="${entryId}"]`
+        );
         if (!entryEl) return;
 
         const currentStatus = entryEl.dataset.userVote === 'true' ? true : 
@@ -1887,13 +1948,18 @@ class DiaryApp {
             ]);
 
             for (const entryId of entryIds) {
-                const entryEl = document.querySelector(`.entry-item[data-entry-id="${entryId}"]`);
+                const entryEl = document.querySelector(
+                    `.entry-feed-message[data-entry-id="${entryId}"], .entry-item[data-entry-id="${entryId}"]`
+                );
                 if (!entryEl) continue;
 
                 const countData = counts.find(c => c.entry_id === entryId);
                 const userStatus = userStatuses.find(s => s.entry_id === entryId);
-                const entry = this.entries[this.selectedDate]?.find(e => e.id === entryId);
-                
+
+                const entry =
+                    this.entries[this.selectedDate]?.find(e => e.id === entryId) ||
+                    this.entryFeedEntries?.find(e => e.id === entryId);
+
                 if (entry) {
                     entry.likesCount = countData?.likes_count || 0;
                     entry.dislikesCount = countData?.dislikes_count || 0;
@@ -3257,19 +3323,25 @@ class DiaryApp {
     }
 
     // Show entry actions modal (delegated to modalManager)
-    showEntryActionsModal(entryId, date) {
-        const entries = this.entries[date] || [];
-        const entry = entries.find(e => e.id === entryId);
+    showEntryActionsModal(entryId, date, entryOverride = null) {
+        const entryFromDate = (this.entries[date] || []).find(e => e.id === entryId);
+        const entryFromFeed = this.entryFeedEntries?.find(e => e.id === entryId);
+        const entry = entryOverride || entryFromDate || entryFromFeed;
+
+        if (!entry) return;
+
+        const resolvedDate = date || entry.date || this.selectedDate;
 
         // Only show edit/delete for own entries
-        const isOwnEntry = this.user && entry && entry.user_id === this.user.id;
-        const isToday = this.selectedDate === this.formatDateKey(new Date());
+        const isOwnEntry = this.user && entry.user_id === this.user.id;
+        const isToday = resolvedDate === this.formatDateKey(new Date());
+
         document.getElementById('editEntryModalBtn').style.display = isOwnEntry && isToday ? '' : 'none';
         document.getElementById('deleteEntryModalBtn').style.display = isOwnEntry ? '' : 'none';
         document.getElementById('imageEntryModalBtn').style.display = isOwnEntry ? '' : 'none';
         document.getElementById('copyEntryModalBtn').style.display = this.user ? '' : 'none';
         document.getElementById('shareEntryModalBtn').style.display = this.user ? '' : 'none';
-        document.getElementById('forwardEntryModalBtn').style.display = 'none'; // Hidden for public entries
+        document.getElementById('forwardEntryModalBtn').style.display = 'none';
 
         const replyEntryBtn = document.getElementById('replyEntryModalBtn');
         replyEntryBtn.onclick = () => {
@@ -3290,7 +3362,10 @@ class DiaryApp {
         };
 
         this.currentEntryId = entryId;
-        this.currentEntryDate = date;
+        this.currentEntryDate = resolvedDate;
+        this.currentEntryIsPrivate = false;
+        this.currentEntryData = entry;
+
         this.modalManager.show('entryActions');
     }
 
@@ -3304,17 +3379,21 @@ class DiaryApp {
     }
 
     // Show poll actions modal (delegated to modalManager)
-    showPollActionsModal(pollId, date) {
-    const entries = this.entries[date] || [];
-    const poll = entries.find(e => e.id === pollId);
+    showPollActionsModal(pollId, date, pollOverride = null) {
+        const pollFromDate = (this.entries[date] || []).find(e => e.id === pollId);
+        const pollFromFeed = this.entryFeedEntries?.find(e => e.id === pollId);
+        const poll = pollOverride || pollFromDate || pollFromFeed;
 
-    // Only show delete for own polls
-    const isOwnPoll = this.user && poll && poll.user_id === this.user.id;
-    document.getElementById('deletePollModalBtn').style.display = isOwnPoll ? '' : 'none';
-    document.getElementById('imagePollModalBtn').style.display = isOwnPoll ? '' : 'none';
-    document.getElementById('sharePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+        if (!poll) return;
 
-    const replyPollBtn = document.getElementById('replyPollModalBtn');
+        const resolvedDate = date || poll.date || this.selectedDate;
+
+        const isOwnPoll = this.user && poll.user_id === this.user.id;
+        document.getElementById('deletePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+        document.getElementById('imagePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+        document.getElementById('sharePollModalBtn').style.display = isOwnPoll ? '' : 'none';
+
+        const replyPollBtn = document.getElementById('replyPollModalBtn');
         replyPollBtn.style.display = this.user ? '' : 'none';
         replyPollBtn.onclick = () => {
             if (!this.user || this.user.is_anonymous === true) {
@@ -3341,7 +3420,10 @@ class DiaryApp {
         };
 
         this.currentEntryId = pollId;
-        this.currentEntryDate = date;
+        this.currentEntryDate = resolvedDate;
+        this.currentEntryIsPrivate = false;
+        this.currentEntryData = poll;
+
         this.modalManager.show('pollActions');
     }
 
@@ -3367,7 +3449,10 @@ class DiaryApp {
         } else {
             // Find public entry in entries
             const entries = this.entries[this.currentEntryDate] || [];
-            entry = entries.find(e => e.id === this.currentEntryId);
+            entry = entries.find(e => e.id === this.currentEntryId)
+                || this.currentEntryData
+                || this.entryFeedEntries?.find(e => e.id === this.currentEntryId)
+                || null;
         }
         
         if (action === 'share' && entry) {
@@ -3404,6 +3489,9 @@ class DiaryApp {
                 this.imageManager.handleImageUpload();
             }
         }
+
+        // Cleanup transient action context
+        this.currentEntryData = null;
     }
 
     setPendingEntryImageCompose(file) {
@@ -3464,7 +3552,25 @@ class DiaryApp {
 
     // Copy entry text
     async copyEntryText(entry) {
-        if (!entry.text) {
+        console.log(entry.text);
+        
+        // Check if entry is a poll and has question text
+        if (entry.type === 'poll') {
+            if (!entry.question || entry.question.trim() === '') {
+                alert(this.t('noTextToCopy'));
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(entry.question);
+                this.showToast(this.t('textCopied'));
+            } catch (err) {
+                alert(this.t('failedToCopy'));
+            }
+            return;
+        }
+        
+        // For regular entries, check for meaningful text
+        if (!entry.text || entry.text.trim() === '') {
             alert(this.t('noTextToCopy'));
             return;
         }
@@ -5889,10 +5995,14 @@ async showAiPromptForm() {
                 .filter(item => item?.id && item?.type)
                 .map(item => {
                     if (item.type === 'entry') {
-                        return this._processDiaryEntry(item, item.username || null);
+                        // ensure both parent key variants are supported
+                        const entryWithParentAliases = {
+                            ...item,
+                            parent_poll_id: item.parent_poll_id || item.poll_entry_id || null
+                        };
+                        return this._processDiaryEntry(entryWithParentAliases, item.username || null);
                     }
 
-                    // Poll row from unified view (options will be hydrated below)
                     return {
                         id: item.id,
                         user_id: item.user_id,
@@ -5960,6 +6070,15 @@ async showAiPromptForm() {
                 await this._loadUserVotesForPolls(pollIds, normalizedFeed);
             }
             // --- end Step 4 ---
+
+            // Hydrate like/dislike state for entry items in this feed page
+            const feedEntryIds = normalizedFeed
+                .filter(item => item.type === 'entry' && item.id)
+                .map(item => item.id);
+
+            if (feedEntryIds.length > 0 && this.likeDislikeManager) {
+                await this.loadLikeDislikeDataForEntries(feedEntryIds, normalizedFeed);
+            }
 
             if (normalizedFeed.length === 0 && !this.entryFeedHasMore) {
                 if (this.entryFeedEntries.length === 0) {
@@ -6057,6 +6176,13 @@ async showAiPromptForm() {
         } else {
             container.appendChild(fragment);
         }
+
+        // Feed poll images: load only after DOM insertion
+        entries.forEach(item => {
+            if (item?.type === 'poll' && Array.isArray(item.images) && item.images.length > 0) {
+                this.imageManager.loadEntryImages(item.id, item.images);
+            }
+        });
     }
 
     _prepareBackToFeedEntry(childEntryId) {
@@ -6130,11 +6256,6 @@ async showAiPromptForm() {
             pollEl.dataset.entryId = entry.id || '';
             pollEl.dataset.date = pollDate || '';
 
-            // Ensure poll images are loaded similarly to calendar/day rendering
-            if (entry.images && entry.images.length > 0) {
-                this.imageManager.loadEntryImages(entry.id, entry.images);
-            }
-
             return pollEl;
         }
 
@@ -6163,6 +6284,7 @@ async showAiPromptForm() {
         message.className = `conversation-message entry-feed-message ${isOwn ? 'sent' : 'received'}`;
         message.dataset.entryId = entry.id || '';
         message.dataset.date = dateKey || entry.date || '';
+        message.dataset.userVote = entry.userVote === true ? 'true' : entry.userVote === false ? 'false' : '';
 
         // Parent quote block (entry or poll)
         if (entry.parentEntry?.id || entry.parentPoll?.id) {
@@ -6305,13 +6427,40 @@ async showAiPromptForm() {
 
         if (entry.createdAt) {
             const createdAt = new Date(entry.createdAt);
-            time.textContent = `${createdAt.toLocaleTimeString('ru-RU', {
+            time.innerHTML = `<span class="time-to-left">${createdAt.toLocaleTimeString('ru-RU', {
                 hour: '2-digit',
                 minute: '2-digit',
                 hour12: false
-            })}`;
+            })}</span>`;
         }
 
+        // Entry actions
+        // const actionsDiv = document.createElement('div');
+        // actionsDiv.className = 'entry-actions';
+
+        const likeBtn = document.createElement('button');
+        likeBtn.className = `btn-like ${entry.userVote === true ? 'active' : ''} ${(entry.likesCount || 0) > 0 && (entry.userVote !== true) ? 'filled' : ''}`;
+        likeBtn.setAttribute('data-entry-id', entry.id);
+        likeBtn.setAttribute('title', this.t('like'));
+        likeBtn.innerHTML = `<i class="bi bi-hand-thumbs-up${entry.userVote === true ? '-fill' : ''}"></i> <span class="count">${entry.likesCount || 0}</span>`;
+
+        const dislikeBtn = document.createElement('button');
+        dislikeBtn.className = `btn-dislike ${entry.userVote === false ? 'active' : ''} ${(entry.dislikesCount || 0) > 0 && (entry.userVote !== false) ? 'filled' : ''}`;
+        dislikeBtn.setAttribute('data-entry-id', entry.id);
+        dislikeBtn.setAttribute('title', this.t('dislike'));
+        dislikeBtn.innerHTML = `<i class="bi bi-hand-thumbs-down${entry.userVote === false ? '-fill' : ''}"></i> <span class="count">${entry.dislikesCount || 0}</span>`;
+
+        time.appendChild(likeBtn);
+        time.appendChild(dislikeBtn);
+
+        const menuBtn = document.createElement('button');
+        menuBtn.className = 'menu-btn';
+        menuBtn.setAttribute('data-entry-id', entry.id);
+        menuBtn.setAttribute('data-date', entry.date);
+        menuBtn.title = this.t('entryOptions');
+        menuBtn.innerHTML = '<i class="bi bi-three-dots-vertical"></i>';
+
+        time.appendChild(menuBtn);
         message.appendChild(time);
 
         // Open source day/entry when tapping message body (but not inner controls)

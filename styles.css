@@ -1413,7 +1413,7 @@ label {
 
 .header-menu {
     position: absolute;
-    top: 24px;
+    top: 20px;
     right: 30px;
 }
 
@@ -2503,6 +2503,13 @@ label {
     justify-content: flex-end;
     gap: 4px;
     position: relative;
+}
+
+.time-to-left {
+    display: flex;
+    justify-content: flex-start;
+    float: left;
+    width: 100%;
 }
 
 .conversation-message-emoji {
