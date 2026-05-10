@@ -8,6 +8,7 @@ export class BroadcastManager {
         this._privateRealtimeRecovering = false;
         this._publicRealtimeRecovering = false;
         this._publicRefreshTimer = null;
+        this._pollHydrationTimers = new Map(); // NEW: debounce timers per pollId
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
@@ -244,7 +245,57 @@ export class BroadcastManager {
         await this.broadcastPrivateAPI();
     }
 
+    // NEW: best-effort date resolver from client cache
+    _resolvePollDateFromCache(pollId) {
+        const app = this.app;
 
+        const fromFeed = (app.entryFeedEntries || []).find(e => e.type === 'poll' && e.id === pollId);
+        if (fromFeed?.date) return fromFeed.date;
+
+        const dateKeys = Object.keys(app.entries || {});
+        for (const dateKey of dateKeys) {
+            const found = (app.entries[dateKey] || []).find(e => e.type === 'poll' && e.id === pollId);
+            if (found) return found.date || dateKey;
+        }
+
+        return null;
+    }
+
+    // Debounce + single place to hydrate/repaint poll
+    _schedulePollHydration(pollId, dateHint = null, delayMs = 250) {
+        if (!pollId) return;
+
+        const existing = this._pollHydrationTimers.get(pollId);
+        if (existing) clearTimeout(existing);
+
+        const timer = setTimeout(async () => {
+            this._pollHydrationTimers.delete(pollId);
+
+            const app = this.app;
+            const pollDate = dateHint || this._resolvePollDateFromCache(pollId);
+            if (!pollDate) return;
+
+            try {
+                const hydratedPoll = await app.hydratePollForRealtime(pollId, pollDate);
+                if (!hydratedPoll) return;
+
+                app._upsertEntryInDateCache(hydratedPoll, pollDate);
+
+                if (app.isEntryFeedView) {
+                    app.upsertFeedItem(hydratedPoll);
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else if (app.selectedDate === pollDate) {
+                    app.showEntries(app.selectedDate);
+                }
+
+                app.renderCalendar();
+            } catch (err) {
+                console.warn('[Broadcast] Poll hydrate failed:', err);
+            }
+        }, delayMs);
+
+        this._pollHydrationTimers.set(pollId, timer);
+    }
 
     async broadcastPublicAPI() {
         const app = this.app;
@@ -465,12 +516,6 @@ export class BroadcastManager {
 
     async broadcastPublic() {
         const app = this.app;
-        console.log('[Broadcast][Public] start called', {
-            hasUser: !!app.user,
-            isAnonymous: app.user?.is_anonymous,
-            hasExistingChannel: !!this.broadcastChannel,
-            channelType: this.broadcastChannel?.type || null
-        });
         if (!app.user || app.user.is_anonymous === true) return;
 
         if (!this._initSupabase()) {
@@ -551,20 +596,7 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
 
-                app.hydratePollForRealtime(data.id, data.date)
-                    .then((hydratedPoll) => {
-                        if (!hydratedPoll) return;
-
-                        app._upsertEntryInDateCache(hydratedPoll, data.date);
-
-                        if (app.isEntryFeedView) {
-                            app.upsertFeedItem(hydratedPoll);
-                            app.renderEntryFeedFromState({ preserveScroll: true });
-                        } else if (app.selectedDate === data.date) {
-                            app.showEntries(app.selectedDate);
-                        }
-                    })
-                    .catch((err) => console.warn('[Broadcast] Poll hydrate (INSERT) failed:', err));
+                this._schedulePollHydration(data.id, data.date);
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'polls' }, async (payload) => {
                 const data = payload.new;
@@ -591,20 +623,7 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
 
-                app.hydratePollForRealtime(data.id, data.date)
-                    .then((hydratedPoll) => {
-                        if (!hydratedPoll) return;
-
-                        app._upsertEntryInDateCache(hydratedPoll, data.date);
-
-                        if (app.isEntryFeedView) {
-                            app.upsertFeedItem(hydratedPoll);
-                            app.renderEntryFeedFromState({ preserveScroll: true });
-                        } else if (app.selectedDate === data.date) {
-                            app.showEntries(app.selectedDate);
-                        }
-                    })
-                    .catch((err) => console.warn('[Broadcast] Poll hydrate (UPDATE) failed:', err));
+                this._schedulePollHydration(data.id, data.date);
             })
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'polls' }, (payload) => {
                 const deletedId = payload.old?.id;
@@ -620,6 +639,20 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
             })
+            
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_votes' }, (payload) => {
+                const pollId = payload.new?.poll_id;
+                this._schedulePollHydration(pollId);
+            })
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'poll_votes' }, (payload) => {
+                const pollId = payload.old?.poll_id;
+                this._schedulePollHydration(pollId);
+            })
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'poll_votes' }, (payload) => {
+                const pollId = payload.new?.poll_id || payload.old?.poll_id;
+                this._schedulePollHydration(pollId);
+            })
+
             .on('error', async (error) => {
                 console.error('[Broadcast] Public entries channel error:', error);
                 if (this._isSocketClosed1001Error(error)) {
