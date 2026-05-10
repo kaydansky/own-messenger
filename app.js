@@ -6526,6 +6526,37 @@ async showAiPromptForm() {
         return `${type || 'entry'}:${id}`;
     }
 
+    _mergeEntrySnapshot(prevItem, nextItem) {
+        if (!prevItem) return nextItem;
+        if (!nextItem) return prevItem;
+
+        const merged = { ...prevItem, ...nextItem };
+        const type = nextItem.type || prevItem.type || 'entry';
+
+        if (type === 'poll') {
+            const prevOptions = Array.isArray(prevItem.options) ? prevItem.options : [];
+            const nextOptions = Array.isArray(nextItem.options) ? nextItem.options : [];
+
+            // Prevent losing hydrated options when incoming payload is partial (options: [])
+            if (nextOptions.length === 0 && prevOptions.length > 0) {
+                merged.options = prevOptions;
+            }
+
+            const prevImages = Array.isArray(prevItem.images) ? prevItem.images : [];
+            const nextImages = Array.isArray(nextItem.images) ? nextItem.images : [];
+            if (nextImages.length === 0 && prevImages.length > 0) {
+                merged.images = prevImages;
+                if (!merged.image && prevItem.image) merged.image = prevItem.image;
+            }
+
+            if ((!nextItem.question || !String(nextItem.question).trim()) && prevItem.question) {
+                merged.question = prevItem.question;
+            }
+        }
+
+        return merged;
+    }
+
     _dedupeAndSortFeedEntries(entries = []) {
         const byKey = new Map();
 
@@ -6533,7 +6564,7 @@ async showAiPromptForm() {
             if (!item?.id) continue;
             const key = this._feedKey(item.type, item.id);
             const prev = byKey.get(key);
-            byKey.set(key, prev ? { ...prev, ...item } : item);
+            byKey.set(key, prev ? this._mergeEntrySnapshot(prev, item) : item);
         }
 
         const deduped = Array.from(byKey.values()).sort(
@@ -6555,7 +6586,7 @@ async showAiPromptForm() {
         const arr = this.entries[dateKey];
         const idx = arr.findIndex(e => e.id === entry.id && (e.type || 'entry') === (entry.type || 'entry'));
 
-        if (idx >= 0) arr[idx] = { ...arr[idx], ...entry };
+        if (idx >= 0) arr[idx] = this._mergeEntrySnapshot(arr[idx], entry);
         else arr.push(entry);
 
         arr.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
@@ -6576,9 +6607,12 @@ async showAiPromptForm() {
             e => this._feedKey(e.type, e.id) === key
         );
 
-        // IMPORTANT: latest item must win (existing should not overwrite new data like options)
-        const mergedExisting = existing.reduce((acc, e) => ({ ...acc, ...e }), {});
-        const mergedItem = { ...mergedExisting, ...item };
+        const mergedExisting = existing.reduce(
+            (acc, e) => this._mergeEntrySnapshot(acc, e),
+            null
+        );
+
+        const mergedItem = this._mergeEntrySnapshot(mergedExisting, item);
 
         this.entryFeedEntries = (this.entryFeedEntries || []).filter(
             e => this._feedKey(e.type, e.id) !== key
