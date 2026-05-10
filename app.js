@@ -1609,7 +1609,7 @@ class DiaryApp {
                 createdAt: entry.parent_entry.created_at
             } : null,
             parentPoll: entry.parent_poll_id ? {
-                id: entry.parent_poll.id,
+                id: entry.parent_poll_id,
                 username: entry.parent_poll.username || null,
                 text: this.truncateQuote(entry.parent_poll.question) || null,
                 images: entry.parent_poll.images || [],
