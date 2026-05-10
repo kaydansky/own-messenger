@@ -78,7 +78,7 @@ class DiaryApp {
         this.entryFeedLoading = false;
         this.entryFeedScrollHandler = null;
         this._entryFeedReturnOnBackHandler = null;
-
+        this._recentLocalFeedMutations = new Map();
         
         this.initServiceWorker();
         this.initElements();
@@ -3264,9 +3264,6 @@ class DiaryApp {
                 // ignore
             }
 
-            // Background reconciliation as safety net for missed realtime events
-            this.broadcastManager?.reconcilePublicFeed?.('save_entry').catch(() => {});
-
             // Restore buttons
             this.saveEntryBtn.classList.remove('spinning');
             this.saveEntryBtn.disabled = false;
@@ -3275,6 +3272,7 @@ class DiaryApp {
             // Focus on newly added entry
             this.scrollToEntry(result.data.id);
             this.replyQuoteDisplay.classList.add('hidden');
+            this._markRecentLocalFeedMutation(savedEntry.type || 'entry', savedEntry.id);   
             await this.sendPushNotification('entry', result.data.id, this.truncateMessage(result.data.text));
         } catch (error) {
             console.error('Error saving entry:', error);
@@ -3738,6 +3736,8 @@ class DiaryApp {
         this._removeEntryFromDateCache(id);
         this.removeFeedItem(id);
 
+        this._markRecentLocalFeedMutation(entry?.type || 'entry', id);
+
         // Invalidate month cache for visible month
         try {
             const monthKey = this.selectedDate?.slice(0, 7);
@@ -3751,9 +3751,6 @@ class DiaryApp {
             if (this.selectedDate) this.showEntries(this.selectedDate);
             this.renderCalendar();
         }
-
-        // Safety net if realtime event is missed
-        this.broadcastManager?.reconcilePublicFeed?.('delete_entry').catch(() => {});
     }
 
     // Delete private message
@@ -6661,6 +6658,24 @@ async showAiPromptForm() {
         await this._loadPollVoteCounts([poll.id], [poll]);
         await this._loadUserVotesForPolls([poll.id], [poll]);
         return poll;
+    }
+
+    _markRecentLocalFeedMutation(type, id) {
+        if (!id) return;
+        const key = this._feedKey(type, id);
+        this._recentLocalFeedMutations.set(key, Date.now());
+
+        // cleanup old marks
+        const cutoff = Date.now() - 5000;
+        for (const [k, ts] of this._recentLocalFeedMutations.entries()) {
+            if (ts < cutoff) this._recentLocalFeedMutations.delete(k);
+        }
+    }
+
+    _isRecentLocalFeedMutation(type, id, ttlMs = 4000) {
+        const key = this._feedKey(type, id);
+        const ts = this._recentLocalFeedMutations.get(key);
+        return !!ts && (Date.now() - ts) <= ttlMs;
     }
 }
 

@@ -734,17 +734,19 @@ export class BroadcastManager {
         this.broadcastChannel = channel
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'diary_entries' }, (payload) => {
                 const data = payload.new;
-                if (data.fire_time && new Date(data.fire_time) > new Date()) return;
-
                 const newEntry = app._processDiaryEntry(data, null);
-                app._upsertEntryInDateCache(newEntry, data.date);
 
-                if (app.isEntryFeedView) {
-                    app.upsertFeedItem(newEntry);
-                    app.renderEntryFeedFromState({ preserveScroll: true });
-                } else {
-                    if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
-                    app.renderCalendar();
+                app._upsertEntryInDateCache(newEntry, data.date);
+                app.upsertFeedItem(newEntry);
+
+                // Skip rerender if this is local echo of just-saved item
+                if (app._isRecentLocalFeedMutation?.('entry', data.id)) return;
+
+                if (app.isEntryFeedView) app.renderEntryFeedFromState({ preserveScroll: true });
+                else { 
+                    if (app.selectedDate === data.date) 
+                        app.showEntries(app.selectedDate); 
+                    app.renderCalendar(); 
                 }
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'diary_entries' }, (payload) => {
@@ -767,11 +769,13 @@ export class BroadcastManager {
                 app._removeEntryFromDateCache(deletedId);
                 app.removeFeedItem(deletedId);
 
-                if (app.isEntryFeedView) {
-                    app.renderEntryFeedFromState({ preserveScroll: true });
-                } else {
-                    if (app.selectedDate) app.showEntries(app.selectedDate);
-                    app.renderCalendar();
+                // Skip rerender if this is local echo of just-deleted item
+                if (app._isRecentLocalFeedMutation?.('entry', deletedId)) return;
+
+                if (app.isEntryFeedView) app.renderEntryFeedFromState({ preserveScroll: true });
+                else { 
+                    if (app.selectedDate) app.showEntries(app.selectedDate); 
+                    app.renderCalendar(); 
                 }
             })
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'polls' }, async (payload) => {
