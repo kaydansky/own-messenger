@@ -2214,8 +2214,10 @@ class DiaryApp {
 
     // Display entries section
     showEntries(date) {
-        this.entriesSection.classList.remove('hidden');
-        this.entryNavigation?.classList.remove('hidden');
+        if (!this.isEntryFeedView) {
+            this.entriesSection.classList.remove('hidden');
+            this.entryNavigation?.classList.remove('hidden');
+        } 
 
         const footer = document.querySelector('#chatTab .footer');
         if (footer) {
@@ -6560,7 +6562,7 @@ async showAiPromptForm() {
 
     upsertFeedItem(item) {
         if (!item?.id) return;
-        
+
         const key = this._feedKey(item.type, item.id);
         const existing = (this.entryFeedEntries || []).filter(
             e => this._feedKey(e.type, e.id) === key
