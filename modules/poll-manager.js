@@ -179,13 +179,25 @@ export class PollManager {
             
             if (resultOptions?.optionsError) throw resultOptions.optionsError;
             
-            // Add the new poll to the entries object so it appears immediately
-            const optionsSaved = resultOptions.optionsInsertData.map(optionData => ({
-                    id: optionData.id, // Use actual database ID
+            const insertedOptions = Array.isArray(resultOptions?.optionsInsertData)
+                ? resultOptions.optionsInsertData
+                : [];
+
+            // Build options from DB response; fallback to local typed options if response is empty
+            const optionsSaved = (insertedOptions.length > 0
+                ? insertedOptions.map(optionData => ({
+                    id: optionData.id,
                     text: optionData.option_text,
                     position: optionData.position,
                     votes: 0
-                }));
+                }))
+                : options.map((text, index) => ({
+                    id: `temp-${resultSave.pollData.id}-${index}`,
+                    text,
+                    position: index + 1,
+                    votes: 0
+                }))
+            ).sort((a, b) => (a.position || 0) - (b.position || 0));
 
             const newPoll = {
                 id: resultSave.pollData.id,
@@ -232,20 +244,24 @@ export class PollManager {
                 app.renderCalendar();
             }
 
-            // Optional background hydration (ensures vote/userVote/options fully in sync)
-            app.hydratePollForRealtime?.(newPoll.id, newPoll.date)
-                .then((hydrated) => {
-                    if (!hydrated) return;
-                    app._upsertEntryInDateCache(hydrated, newPoll.date);
-                    if (app.isEntryFeedView) {
-                        app.upsertFeedItem(hydrated);
-                        app.renderEntryFeedFromState({ preserveScroll: true });
-                    } else if (app.selectedDate === newPoll.date) {
-                        app.renderEntries(app.selectedDate);
-                    }
-                    app.renderCalendar();
-                })
-                .catch(() => {});
+            const hasCompleteLocalOptions = Array.isArray(newPoll.options) && newPoll.options.length >= 2;
+
+            // Hydrate only when local poll payload looks incomplete
+            if (!hasCompleteLocalOptions) {
+                app.hydratePollForRealtime?.(newPoll.id, newPoll.date)
+                    .then((hydrated) => {
+                        if (!hydrated) return;
+                        app._upsertEntryInDateCache(hydrated, newPoll.date);
+                        if (app.isEntryFeedView) {
+                            app.upsertFeedItem(hydrated);
+                            app.renderEntryFeedFromState({ preserveScroll: true });
+                        } else if (app.selectedDate === newPoll.date) {
+                            app.renderEntries(app.selectedDate);
+                        }
+                        app.renderCalendar();
+                    })
+                    .catch(() => {});
+            }
             
             await app.sendPushNotification('poll', resultSave.pollData.id, app.truncateMessage(question));
         } catch (error) {

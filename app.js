@@ -6570,7 +6570,10 @@ async showAiPromptForm() {
             e => this._feedKey(e.type, e.id) === key
         );
 
-        const mergedItem = existing.reduce((acc, e) => ({ ...acc, ...e }), { ...item });
+        // IMPORTANT: latest item must win (existing should not overwrite new data like options)
+        const mergedExisting = existing.reduce((acc, e) => ({ ...acc, ...e }), {});
+        const mergedItem = { ...mergedExisting, ...item };
+
         this.entryFeedEntries = (this.entryFeedEntries || []).filter(
             e => this._feedKey(e.type, e.id) !== key
         );
