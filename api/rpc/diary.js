@@ -2,6 +2,7 @@ import { createUserClient } from '../../lib/supabase-server.js';
 import { setHeaders } from '../../lib/headers.js';
 import { 
     getDiaryEntries,
+    getUnifiedFeed,
     getDatesFromDiaryEntries,
     saveEntries,
     saveEntry,
