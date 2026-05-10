@@ -50,6 +50,19 @@ export default async function handler(req, res) {
             return res.status(200).json(result);
         }
 
+        case 'get_unified_feed': {
+            const result = await getUnifiedFeed(
+                supabase,
+                dateRange,
+                userId,
+                date,
+                limit,
+                offset,
+                sort
+            );
+            return res.status(200).json(result);
+        }
+
         case 'get_dates_from_diary_entries': {
             const result = await getDatesFromDiaryEntries(supabase);
             return res.status(200).json(result);
