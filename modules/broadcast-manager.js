@@ -15,6 +15,7 @@ export class BroadcastManager {
         this._pollHydrationTimers = new Map();
 
         this._disableAutoLoopRequests = true;
+        this._disableAutoPollingRpc = true;
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
@@ -24,6 +25,8 @@ export class BroadcastManager {
     _bindPublicLifecycleReconcileHooks() {
         if (this._publicLifecycleHooksBound || typeof document === 'undefined') return;
 
+        if (this._disableAutoPollingRpc) return;
+        
         if (this._disableAutoLoopRequests) {
             console.warn('[Broadcast] Lifecycle auto reconcile hooks disabled');
             return;
@@ -47,6 +50,8 @@ export class BroadcastManager {
     _startPublicReconcileLoop() {
         if (this._publicRefreshTimer) clearInterval(this._publicRefreshTimer);
 
+        if (this._disableAutoPollingRpc) return;
+        
         this._bindPublicLifecycleReconcileHooks();
 
         if (this._disableAutoLoopRequests) {
@@ -847,8 +852,10 @@ export class BroadcastManager {
 
                 if (status === 'SUBSCRIBED') {
                     console.log('[Broadcast] Subscribed to public realtime channel');
-                    this._startPublicReconcileLoop();
-                    this.reconcilePublicFeed('subscribed');
+                    if (!this._disableAutoPollingRpc) {
+                        this._startPublicReconcileLoop();
+                        this.reconcilePublicFeed('subscribed');
+                    }
                 } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
                     console.warn('[Broadcast] Public realtime unavailable, attempting reconnect. Status:', status);
                     await this._attemptPublicRealtimeReconnectThenFallback(`status ${status}`);
