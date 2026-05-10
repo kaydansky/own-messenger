@@ -4,142 +4,7 @@ export class PollManager {
     }
 
     createPollElement(poll, date) {
-        const app = this.app;
-        const li = document.createElement('li');
-        li.className = 'entry-item poll-item';
-        li.setAttribute('data-poll-id', poll.id);
-
-        const contentDiv = document.createElement('div');
-        contentDiv.className = 'entry-content';
-
-        if (poll.username) {
-            const authorDiv = document.createElement('div');
-            authorDiv.className = 'entry-author';
-
-            const dashText = document.createTextNode('— ');
-            authorDiv.appendChild(dashText);
-
-            const usernameSpan = document.createElement('span');
-            usernameSpan.className = 'clickable-username';
-            usernameSpan.setAttribute('title', app.t('viewUserEntries'));
-            usernameSpan.textContent = poll.username;
-            usernameSpan.addEventListener('click', () => {
-                app.showUserEntriesModal(poll.user_id, poll.username);
-            });
-
-            const pollTime = poll.createdAt ? new Date(poll.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-            const timeSpan = document.createElement('span');
-            timeSpan.innerHTML = ` &bull; ${pollTime} <br> `;
-            authorDiv.appendChild(usernameSpan);
-            authorDiv.appendChild(timeSpan);
-
-            const countdownSpan = document.createElement('span');
-            countdownSpan.className = 'poll-countdown';
-            countdownSpan.setAttribute('data-poll-id', poll.id);
-
-            const isExpired = app.isPollExpired(poll);
-            if (!isExpired && poll.createdAt) {
-                const pollCreationTime = new Date(poll.createdAt).getTime();
-                const expirationTime = pollCreationTime + (POLL_LIFETIME_SECONDS * 1000);
-                const timeLeft = expirationTime - Date.now();
-                countdownSpan.textContent = app.formatTimeRemaining(timeLeft);
-            } else {
-                countdownSpan.innerHTML = `<span class="poll-expired">${app.t('pollExpired')}</span>`;
-            }
-
-            authorDiv.appendChild(countdownSpan);
-            contentDiv.appendChild(authorDiv);
-        }
-
-        const questionDiv = document.createElement('div');
-        questionDiv.className = 'poll-question';
-        questionDiv.innerHTML = app.truncateText(poll.question);
-        contentDiv.appendChild(questionDiv);
-
-        const imagesDiv = document.createElement('div');
-        imagesDiv.className = 'entry-images';
-        imagesDiv.id = `images-${poll.id}`;
-        contentDiv.appendChild(imagesDiv);
-
-        const optionsDiv = document.createElement('div');
-        optionsDiv.className = 'poll-options';
-
-        const isExpired = app.isPollExpired(poll);
-        poll.options.forEach(option => {
-            const optionDiv = document.createElement('div');
-            optionDiv.className = 'poll-option';
-
-            const labelEl = document.createElement('label');
-            labelEl.className = 'poll-option-label';
-
-            const input = document.createElement('input');
-            input.type = 'radio';
-            input.name = `poll-${poll.id}`;
-            input.value = option.id;
-
-            if (app.user && app.user.id === poll.user_id && poll.userVote && poll.userVote.option_id === option.id && poll.userVote.user_id === app.user.id) {
-                input.checked = true;
-            }
-            if (isExpired) {
-                input.disabled = true;
-            }
-
-            const optionText = document.createElement('span');
-            optionText.className = 'poll-option-text';
-            optionText.textContent = option.text;
-
-            const voteCount = document.createElement('span');
-            voteCount.className = 'poll-vote-count';
-            voteCount.textContent = option.votes || 0;
-
-            labelEl.appendChild(input);
-            labelEl.appendChild(optionText);
-            labelEl.appendChild(voteCount);
-            optionDiv.appendChild(labelEl);
-            optionsDiv.appendChild(optionDiv);
-        });
-
-        contentDiv.appendChild(optionsDiv);
-        li.appendChild(contentDiv);
-
-        const actionsDiv = document.createElement('div');
-        actionsDiv.className = 'entry-actions';
-        const menuBtn = document.createElement('button');
-        menuBtn.className = 'menu-btn';
-        menuBtn.setAttribute('data-entry-id', poll.id);
-        menuBtn.setAttribute('data-date', date);
-        menuBtn.setAttribute('data-user-id', poll.user_id);
-        menuBtn.title = app.t('entryOptions');
-        menuBtn.innerHTML = '<i class="bi bi-three-dots-vertical"></i>';
-        actionsDiv.appendChild(menuBtn);
-        li.appendChild(actionsDiv);
-
-        li.style.cursor = 'pointer';
-        li.addEventListener('click', (e) => {
-            if (e.target.closest('input[type="radio"]') || e.target.closest('.menu-btn')) return;
-            const pollDate = date;
-            if (pollDate) {
-                const [year, month, day] = pollDate.split('-').map(Number);
-                app.currentDate = new Date(year, month - 1, day);
-                app.selectedDate = pollDate;
-
-                if (app.modalManager.isVisible('userEntries')) {
-                    app.hideUserEntriesModal();
-                }
-                if (app.modalManager.isVisible('people')) {
-                    app.hidePeopleModal();
-                }
-
-                app.loadEntriesForMonth(year, month - 1).then(() => {
-                    app.renderCalendar();
-                    app.showEntries(pollDate);
-                    app.entriesSection.classList.remove('hidden');
-                    app.scrollToEntry(poll.id);
-                });
-            }
-        });
-
-        return li;
+        return this.app.createPollElement(poll, date);
     }
 
     async voteOnPoll(pollId, optionId) {
@@ -147,59 +12,74 @@ export class PollManager {
         
         if (!app.user) {
             alert(app.t('alertSignInToVote'));
-            app.renderEntries(app.selectedDate);
+            if (app.isEntryFeedView) app.renderEntryFeedFromState({ preserveScroll: true });
+            else app.renderEntries(app.selectedDate);
             return;
         }
 
         try {
-            // Check if user has already voted
-        const resultCheck = await app.authManager.callDbAPI('check_user_voted', { pollId, userId: app.user.id }, '/api/rpc/polling');
+            const resultCheck = await app.authManager.callDbAPI(
+                'check_user_voted',
+                { pollId, userId: app.user.id },
+                '/api/rpc/polling'
+            );
 
             if (resultCheck?.existingVote) {
                 app.showToast(app.t('alertAlreadyVoted'));
-                // Re-render to show the current state
-                app.renderEntries(app.selectedDate);
+                if (app.isEntryFeedView) app.renderEntryFeedFromState({ preserveScroll: true });
+                else app.renderEntries(app.selectedDate);
                 return;
             }
 
             if (!confirm(app.t('confirmVote'))) {
-                // Re-render to reset the selected radio button
-                app.renderEntries(app.selectedDate);
+                if (app.isEntryFeedView) app.renderEntryFeedFromState({ preserveScroll: true });
+                else app.renderEntries(app.selectedDate);
                 return;
             }
 
-            // Insert the vote
-            const resultVote = await app.authManager.callDbAPI('insert_vote', { pollId, userId: app.user.id, optionId }, '/api/rpc/polling');
-
+            const resultVote = await app.authManager.callDbAPI(
+                'insert_vote',
+                { pollId, userId: app.user.id, optionId },
+                '/api/rpc/polling'
+            );
             if (resultVote?.error) throw resultVote.error;
 
-            // Update local entries data with the user's vote
-            const entries = app.entries[app.selectedDate] || [];
-            const poll = entries.find(entry => entry.type === 'poll' && entry.id === pollId);
-            
-            if (poll) {
-                // Add user vote to the poll object
-                poll.userVote = {
-                    poll_id: pollId,
-                    option_id: optionId
-                };
-
-                // Update vote count for the selected option
-                const option = poll.options.find(opt => opt.id === optionId);
-                if (option) {
-                    option.votes = (option.votes || 0) + 1;
+            // Optimistic update in all local caches (day + feed)
+            const applyVote = (poll) => {
+                if (!poll || poll.type !== 'poll') return;
+                poll.userVote = { poll_id: pollId, option_id: optionId, user_id: app.user.id };
+                if (Array.isArray(poll.options)) {
+                    poll.options = poll.options.map(opt => ({
+                        ...opt,
+                        votes: opt.id === optionId ? (opt.votes || 0) + 1 : (opt.votes || 0)
+                    }));
                 }
+            };
+
+            for (const dateKey of Object.keys(app.entries || {})) {
+                const poll = (app.entries[dateKey] || []).find(e => e.type === 'poll' && e.id === pollId);
+                if (poll) applyVote(poll);
             }
 
-            // Update the poll display with new vote count
-            app.renderEntries(app.selectedDate);
+            const feedPoll = (app.entryFeedEntries || []).find(e => e.type === 'poll' && e.id === pollId);
+            if (feedPoll) {
+                applyVote(feedPoll);
+                app.upsertFeedItem(feedPoll);
+            }
+
+            // Render current view only (no full reload)
+            if (app.isEntryFeedView) {
+                app.renderEntryFeedFromState({ preserveScroll: true });
+            } else {
+                app.renderEntries(app.selectedDate);
+            }
         } catch (error) {
             console.error('Error voting on poll:', error);
             alert(app.t('alertFailedToVote'));
         }
     }
 
-showPollForm() {
+    showPollForm() {
         const app = this.app;
         app.pollForm.classList.remove('hidden');
         app.pollQuestion.focus();

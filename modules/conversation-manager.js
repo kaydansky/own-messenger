@@ -1334,7 +1334,7 @@ export class ConversationManager {
             if (entry.type === 'entry') {
                 element = app.createEntryElementModal(entry, entry.date);
             } else if (entry.type === 'poll') {
-                element = app.pollManager.createPollElement(entry, entry.date);
+                element = app.createPollElement(entry, entry.date);
             } else {
                 return;
             }

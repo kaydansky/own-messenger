@@ -2769,13 +2769,10 @@ class DiaryApp {
             input.name = `poll-${poll.id}`;
             input.value = option.id;
 
-            if (this.user 
-                && this.user.id === poll.user_id 
-                && poll.userVote 
-                && poll.userVote.option_id === option.id 
-                && poll.userVote.user_id === this.user.id) {
+            if (this.user && poll.userVote && poll.userVote.option_id === option.id) {
                 input.checked = true;
-            } 
+            }
+            
             if (isExpired) {
                 input.disabled = true;
             }

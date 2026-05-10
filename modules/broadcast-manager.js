@@ -8,11 +8,148 @@ export class BroadcastManager {
         this._privateRealtimeRecovering = false;
         this._publicRealtimeRecovering = false;
         this._publicRefreshTimer = null;
-        this._pollHydrationTimers = new Map(); // NEW: debounce timers per pollId
+        this._publicReconcileInFlight = false;
+        this._publicLifecycleHooksBound = false;
+        this._onVisibilityReconcile = null;
+        this._onOnlineReconcile = null;
+        this._pollHydrationTimers = new Map();
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
         this._initSupabase();
+    }
+
+    _bindPublicLifecycleReconcileHooks() {
+        if (this._publicLifecycleHooksBound || typeof document === 'undefined') return;
+
+        this._onVisibilityReconcile = () => {
+            if (document.visibilityState === 'visible') {
+                this.reconcilePublicFeed('visibilitychange');
+            }
+        };
+
+        this._onOnlineReconcile = () => {
+            this.reconcilePublicFeed('online');
+        };
+
+        document.addEventListener('visibilitychange', this._onVisibilityReconcile);
+        window.addEventListener('online', this._onOnlineReconcile);
+        this._publicLifecycleHooksBound = true;
+    }
+
+    _startPublicReconcileLoop() {
+        if (this._publicRefreshTimer) clearInterval(this._publicRefreshTimer);
+
+        this._bindPublicLifecycleReconcileHooks();
+
+        this._publicRefreshTimer = setInterval(() => {
+            this.reconcilePublicFeed('interval');
+        }, 15000);
+    }
+
+    async reconcilePublicFeed(reason = 'manual') {
+        const app = this.app;
+        if (!app.user || app.user.is_anonymous === true) return;
+        if (this.broadcastChannel?.type === 'public-polling') return; // polling already reconciles
+        if (this._publicReconcileInFlight) return;
+
+        this._publicReconcileInFlight = true;
+        try {
+            if (app.isEntryFeedView) {
+                // Reconcile visible feed window incrementally (no reset/full reload)
+                const currentCount = (app.entryFeedEntries || []).length;
+                const limit = Math.min(Math.max(currentCount + 20, app.entryFeedLimit || 30), 200);
+
+                const rawFeed = await app._fetchUnifiedFeed({ limit, offset: 0, sort: 'desc' });
+                const incoming = (rawFeed || [])
+                    .filter(item => item?.id && item?.type)
+                    .map(item => {
+                        if (item.type === 'entry') {
+                            return app._processDiaryEntry({
+                                ...item,
+                                parent_poll_id: item.parent_poll_id || item.poll_entry_id || null
+                            }, item.username || null);
+                        }
+
+                        return {
+                            id: item.id,
+                            user_id: item.user_id,
+                            question: item.question,
+                            options: [],
+                            createdAt: item.created_at,
+                            username: item.username || null,
+                            images: Array.isArray(item.images) ? item.images : [],
+                            image: Array.isArray(item.images) ? (item.images[0] || null) : null,
+                            type: 'poll',
+                            date: item.date
+                        };
+                    })
+                    .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+
+                let changed = false;
+                for (const item of incoming) {
+                    const before = JSON.stringify(
+                        (app.entryFeedEntries || []).find(e => (e.type || 'entry') === (item.type || 'entry') && e.id === item.id) || null
+                    );
+
+                    app.upsertFeedItem(item);
+                    app._upsertEntryInDateCache(item, item.date);
+
+                    const after = JSON.stringify(
+                        (app.entryFeedEntries || []).find(e => (e.type || 'entry') === (item.type || 'entry') && e.id === item.id) || null
+                    );
+
+                    if (before !== after) changed = true;
+
+                    if (item.type === 'poll') {
+                        this._schedulePollHydration(item.id, item.date, 150);
+                    }
+                }
+
+                if (changed) {
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                }
+            } else if (app.selectedDate) {
+                // Reconcile selected day incrementally
+                const [entriesData, pollsData] = await Promise.all([
+                    app._fetchDiaryEntries({ date: app.selectedDate, sort: 'asc' }),
+                    app._fetchPolls({ date: app.selectedDate })
+                ]);
+
+                const nextItems = [
+                    ...(entriesData || []).map(e => app._processDiaryEntry(e, e.username || null)),
+                    ...(pollsData || []).map(p => app._processPoll(p, p.username || null))
+                ];
+
+                const nextKeys = new Set(nextItems.map(e => `${e.type || 'entry'}:${e.id}`));
+                const current = Array.isArray(app.entries?.[app.selectedDate]) ? app.entries[app.selectedDate] : [];
+                const currentKeys = new Set(current.map(e => `${e.type || 'entry'}:${e.id}`));
+
+                // Upsert changed/new
+                nextItems.forEach(item => app._upsertEntryInDateCache(item, app.selectedDate));
+
+                // Remove missing (deletes)
+                if (app.entries?.[app.selectedDate]) {
+                    app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(
+                        e => nextKeys.has(`${e.type || 'entry'}:${e.id}`)
+                    );
+                }
+
+                // Hydrate polls in background (votes/options)
+                nextItems.filter(i => i.type === 'poll').forEach(p => {
+                    this._schedulePollHydration(p.id, app.selectedDate, 150);
+                });
+
+                if (nextKeys.size !== currentKeys.size || [...nextKeys].some(k => !currentKeys.has(k))) {
+                    app.showEntries(app.selectedDate);
+                    app.renderCalendar();
+                }
+            }
+        } catch (error) {
+            console.warn(`[Broadcast] Public reconcile failed (${reason}):`, error);
+        } finally {
+            this._publicReconcileInFlight = false;
+        }
     }
 
     async _attemptPublicRealtimeReconnectThenFallback(reason = 'unknown') {
@@ -639,7 +776,7 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
             })
-            
+
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_votes' }, (payload) => {
                 const pollId = payload.new?.poll_id;
                 this._schedulePollHydration(pollId);
@@ -676,6 +813,8 @@ export class BroadcastManager {
 
                 if (status === 'SUBSCRIBED') {
                     console.log('[Broadcast] Subscribed to public realtime channel');
+                    this._startPublicReconcileLoop();
+                    this.reconcilePublicFeed('subscribed');
                 } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
                     console.warn('[Broadcast] Public realtime unavailable, attempting reconnect. Status:', status);
                     await this._attemptPublicRealtimeReconnectThenFallback(`status ${status}`);
@@ -1011,6 +1150,19 @@ export class BroadcastManager {
             clearInterval(this.privateBroadcastChannel.intervalId);
             this.privateBroadcastChannel.intervalId = null;
             console.log('[Broadcast] Stopped private messages polling');
+        }
+
+        if (this._publicRefreshTimer) {
+            clearInterval(this._publicRefreshTimer);
+            this._publicRefreshTimer = null;
+        }
+        
+        if (this._publicLifecycleHooksBound) {
+            document.removeEventListener('visibilitychange', this._onVisibilityReconcile);
+            window.removeEventListener('online', this._onOnlineReconcile);
+            this._publicLifecycleHooksBound = false;
+            this._onVisibilityReconcile = null;
+            this._onOnlineReconcile = null;
         }
         
         // Reset badge cache to force refresh on next initialization
