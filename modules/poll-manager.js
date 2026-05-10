@@ -314,7 +314,8 @@ showPollForm() {
                 options: optionsSaved,
                 createdAt: new Date().toISOString(),
                 username: username,
-                type: 'poll'
+                type: 'poll',
+                date: resultSave.pollData?.date || app.selectedDate
             };
 
             // Initialize the date array if it doesn't exist
@@ -330,6 +331,15 @@ showPollForm() {
             app.showToast(app.t('pollCreated'));
             // Render entries immediately - the poll is already in app.entries
             app.renderEntries(app.selectedDate);
+            
+            // Refresh active view
+            if (app.isEntryFeedView) {
+                await app.showEntryFeedView({ reset: true });
+            } else {
+                app.renderEntries(app.selectedDate);
+                app.renderCalendar();
+            }
+            
             await app.sendPushNotification('poll', resultSave.pollData.id, app.truncateMessage(question));
         } catch (error) {
             console.error('Error saving poll:', error);

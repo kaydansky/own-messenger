@@ -6,11 +6,42 @@ export class BroadcastManager {
         this.app = app;
         this.unreadBadgeCount = null; // Cache for unread count, null means needs refresh
         this._privateRealtimeRecovering = false;
-
+        this._publicRefreshTimer = null;
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
         this._initSupabase();
+    }
+
+    _schedulePublicViewRefresh() {
+        const app = this.app;
+
+        if (this._publicRefreshTimer) {
+            clearTimeout(this._publicRefreshTimer);
+        }
+
+        this._publicRefreshTimer = setTimeout(async () => {
+            try {
+                // Feed mode: rebuild from unified feed
+                if (app.isEntryFeedView) {
+                    await app.showEntryFeedView({ reset: true });
+                    return;
+                }
+
+                // Calendar/day mode: existing behavior
+                await app.loadEntriesForMonth(
+                    app.currentDate.getFullYear(),
+                    app.currentDate.getMonth(),
+                    true
+                );
+                app.renderCalendar();
+                if (app.selectedDate) {
+                    app.showEntries(app.selectedDate);
+                }
+            } catch (e) {
+                console.error('[Broadcast] Failed to refresh public view:', e);
+            }
+        }, 200);
     }
 
     _initSupabase() {
@@ -172,6 +203,12 @@ export class BroadcastManager {
 
             isSyncing = true;
             try {
+                // Feed mode: use unified feed refresh (includes polls)
+                if (app.isEntryFeedView) {
+                    await app.showEntryFeedView({ reset: true });
+                    return;
+                }
+                
                 const result = await this.app.authManager.callDbAPI(
                     'get_public_broadcast_entries',
                     { date: app.selectedDate },
@@ -408,7 +445,7 @@ export class BroadcastManager {
                     app.entries[data.date] = [];
                 }
                 app.entries[data.date].push(newEntry);
-                app.showEntries(app.selectedDate);
+                this._schedulePublicViewRefresh();
             })
             .on('postgres_changes', {
                 event: 'DELETE',
@@ -418,12 +455,41 @@ export class BroadcastManager {
                 const data = payload.old;
                 const deletedId = data.id;
                 
-                if (!app.entries || !app.selectedDate || !app.entries[app.selectedDate]) {
-                    console.warn('Cannot delete entry: entries or selectedDate missing', { entries: app.entries, selectedDate: app.selectedDate });
-                    return;
+                if (app.entries?.[app.selectedDate]) {
+                    app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== deletedId);
                 }
-                app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== deletedId);
-                app.showEntries(app.selectedDate);
+
+                this._schedulePublicViewRefresh();
+            })
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'polls'
+            }, () => {
+                this._schedulePublicViewRefresh();
+            })
+            .on('postgres_changes', {
+                event: 'DELETE',
+                schema: 'public',
+                table: 'polls'
+            }, () => {
+                this._schedulePublicViewRefresh();
+            })
+            .on('postgres_changes', {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'polls'
+            }, () => {
+                this._schedulePublicViewRefresh();
+            })
+
+            // Optional but useful for edited entries/images updates
+            .on('postgres_changes', {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'diary_entries'
+            }, () => {
+                this._schedulePublicViewRefresh();
             })
             .subscribe((status) => {
                 if (status === 'SUBSCRIBED') {

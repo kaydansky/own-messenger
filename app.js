@@ -322,6 +322,11 @@ class DiaryApp {
             this.broadcastManager.broadcastPrivate().catch(err =>
                 console.error('Failed to start private broadcast:', err)
             );
+
+            // Start public realtime immediately (entries + polls updates)
+            this.broadcastManager.broadcastPublic().catch(err =>
+                console.error('Failed to start public broadcast:', err)
+            );
         }
 
         document.getElementById('logoContainer').classList.add('hidden');
@@ -670,7 +675,7 @@ class DiaryApp {
 
     // Send push notification to all users except author (or to contact_id for private messages)
     async sendPushNotification(type, entryId = null, message = null, contactId = null) {
-        // return;
+        return;
         if (!this.user || this.user.is_anonymous === true) return;
 
         try {
@@ -3478,7 +3483,7 @@ class DiaryApp {
             if (this.currentEntryIsPrivate) {
                 this.deletePrivateMessage(this.currentEntryId);
             } else {
-                this.deleteEntry(this.currentEntryId);
+                this.deleteEntry(this.currentEntryId, entry);
             }
         } else if (action === 'image') {
             if (this.currentEntryIsPrivate) {
@@ -3676,47 +3681,72 @@ class DiaryApp {
         this.showEntryForm(false, entry.text);
     }
 
-    // Delete entry
-    async deleteEntry(id) {
+    // Delete entry (entry or poll)
+    async deleteEntry(id, entryOverride = null) {
         if (!confirm(this.t('deleteEntryConfirm'))) return;
 
-        // Ensure entries for selectedDate exists
-        if (!this.entries[this.selectedDate]) {
-            this.entries[this.selectedDate] = [];
-        }
-        
-        let entry = this.entries[this.selectedDate].find(e => e.id === id);
-        
-        // If not found, search across all dates
+        let entry = entryOverride
+            || this.entryFeedEntries?.find(e => e.id === id)
+            || null;
+
+        // fallback: search day cache
         if (!entry) {
-            for (const date in this.entries) {
-                entry = this.entries[date].find(e => e.id === id);
-                if (entry) break;
+            if (!this.entries[this.selectedDate]) this.entries[this.selectedDate] = [];
+            entry = this.entries[this.selectedDate].find(e => e.id === id);
+
+            if (!entry) {
+                for (const date in this.entries) {
+                    entry = this.entries[date].find(e => e.id === id);
+                    if (entry) break;
+                }
             }
         }
-        
+
         if (!entry) {
-            console.warn('Entry not found in local state, cannot delete');
-            return;
+            console.warn('Entry not found in local state, fallback delete as diary entry');
         }
-        
-        if (entry.type === 'poll') {
-            // Delete poll and related data
-            await this.authManager.callDbAPI('delete_poll', { pollId: id }, '/api/rpc/polling');
+
+        if (entry?.type === 'poll') {
+            const delPoll = await this.authManager.callDbAPI('delete_poll', { pollId: id }, '/api/rpc/polling');
+            if (delPoll?.error) {
+                console.error('delete_poll failed:', delPoll.error);
+                this.showToast(this.t('errorLoadingEntries') || 'Delete failed');
+                return;
+            }
         } else {
-            // Handle diary entry deletion (existing behavior)
-            if (entry && entry.images) {
+            if (entry?.images?.length) {
                 for (const imageUrl of entry.images) {
                     await this.imageManager.deleteImageFromStorage(imageUrl);
                 }
             }
 
-            await this.authManager.callDbAPI('delete_entry', { id }, '/api/rpc/diary');
+            const delEntry = await this.authManager.callDbAPI('delete_entry', { id }, '/api/rpc/diary');
+            if (delEntry?.error) {
+                console.error('delete_entry failed:', delEntry.error);
+                this.showToast(this.t('errorLoadingEntries') || 'Delete failed');
+                return;
+            }
         }
 
-        await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
-        this.renderEntries(this.selectedDate);
-        this.renderCalendar();
+        // Keep local feed cache consistent immediately
+        this.entryFeedEntries = (this.entryFeedEntries || []).filter(e => e.id !== id);
+        this.entryFeedEntryIds?.delete(`entry:${id}`);
+        this.entryFeedEntryIds?.delete(`poll:${id}`);
+
+        // Invalidate month cache for visible month
+        try {
+            const monthKey = this.selectedDate?.slice(0, 7);
+            if (monthKey && this._monthCache?.has(monthKey)) this._monthCache.delete(monthKey);
+        } catch (_) {}
+
+        // Refresh active view
+        if (this.isEntryFeedView) {
+            await this.showEntryFeedView({ reset: true });
+        } else {
+            await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
+            this.renderEntries(this.selectedDate);
+            this.renderCalendar();
+        }
     }
 
     // Delete private message
