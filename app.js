@@ -2772,7 +2772,7 @@ class DiaryApp {
             if (this.user && poll.userVote && poll.userVote.option_id === option.id) {
                 input.checked = true;
             }
-            
+
             if (isExpired) {
                 input.disabled = true;
             }
@@ -6123,13 +6123,24 @@ async showAiPromptForm() {
                 return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
             });
 
-            if (prepend) {
-                this.entryFeedEntries = [...chronologicalEntries, ...this.entryFeedEntries];
-            } else {
-                this.entryFeedEntries = [...this.entryFeedEntries, ...chronologicalEntries];
-            }
+            const prevKeys = new Set(
+                (this.entryFeedEntries || []).map(e => this._feedKey(e.type, e.id))
+            );
 
-            this.renderEntryFeedEntries(chronologicalEntries, { prepend });
+            const merged = prepend
+                ? [...chronologicalEntries, ...this.entryFeedEntries]
+                : [...this.entryFeedEntries, ...chronologicalEntries];
+
+            this.entryFeedEntries = this._dedupeAndSortFeedEntries(merged);
+
+            // Render only truly new keys to avoid duplicate DOM append
+            const renderChunk = chronologicalEntries.filter(
+                item => !prevKeys.has(this._feedKey(item.type, item.id))
+            );
+
+            if (renderChunk.length > 0) {
+                this.renderEntryFeedEntries(renderChunk, { prepend });
+            }
 
             if (!prepend) {
                 requestAnimationFrame(() => {
@@ -6505,6 +6516,27 @@ async showAiPromptForm() {
         return `${type || 'entry'}:${id}`;
     }
 
+    _dedupeAndSortFeedEntries(entries = []) {
+        const byKey = new Map();
+
+        for (const item of entries) {
+            if (!item?.id) continue;
+            const key = this._feedKey(item.type, item.id);
+            const prev = byKey.get(key);
+            byKey.set(key, prev ? { ...prev, ...item } : item);
+        }
+
+        const deduped = Array.from(byKey.values()).sort(
+            (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0)
+        );
+
+        this.entryFeedEntryIds = new Set(
+            deduped.map(item => this._feedKey(item.type, item.id))
+        );
+
+        return deduped;
+    }
+
     _upsertEntryInDateCache(entry, dateHint = null) {
         const dateKey = dateHint || entry?.date;
         if (!dateKey || !entry?.id) return;
@@ -6528,23 +6560,19 @@ async showAiPromptForm() {
 
     upsertFeedItem(item) {
         if (!item?.id) return;
-        const type = item.type || 'entry';
-        const key = this._feedKey(type, item.id);
-
-        const idx = (this.entryFeedEntries || []).findIndex(
-            e => this._feedKey(e.type || 'entry', e.id) === key
+        
+        const key = this._feedKey(item.type, item.id);
+        const existing = (this.entryFeedEntries || []).filter(
+            e => this._feedKey(e.type, e.id) === key
         );
 
-        if (idx >= 0) {
-            this.entryFeedEntries[idx] = { ...this.entryFeedEntries[idx], ...item };
-        } else {
-            this.entryFeedEntries.push(item);
-        }
+        const mergedItem = existing.reduce((acc, e) => ({ ...acc, ...e }), { ...item });
+        this.entryFeedEntries = (this.entryFeedEntries || []).filter(
+            e => this._feedKey(e.type, e.id) !== key
+        );
 
-        this.entryFeedEntries.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-
-        if (!this.entryFeedEntryIds) this.entryFeedEntryIds = new Set();
-        this.entryFeedEntryIds.add(key);
+        this.entryFeedEntries.push(mergedItem);
+        this.entryFeedEntries = this._dedupeAndSortFeedEntries(this.entryFeedEntries);
     }
 
     removeFeedItem(entryId) {
