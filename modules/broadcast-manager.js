@@ -734,6 +734,7 @@ export class BroadcastManager {
         this.broadcastChannel = channel
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'diary_entries' }, (payload) => {
                 const data = payload.new;
+                const resolved = app._resolveEntryParentRefs ? app._resolveEntryParentRefs(data) : data;
                 const newEntry = app._processDiaryEntry(data, null);
 
                 app._upsertEntryInDateCache(newEntry, data.date);
@@ -742,15 +743,17 @@ export class BroadcastManager {
                 // Skip rerender if this is local echo of just-saved item
                 if (app._isRecentLocalFeedMutation?.('entry', data.id)) return;
 
-                if (app.isEntryFeedView) app.renderEntryFeedFromState({ preserveScroll: true });
-                else { 
-                    if (app.selectedDate === data.date) 
-                        app.showEntries(app.selectedDate); 
-                    app.renderCalendar(); 
+                if (app.isEntryFeedView) {
+                    app.upsertFeedItem(newEntry);
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
                 }
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'diary_entries' }, (payload) => {
                 const data = payload.new;
+                const resolved = app._resolveEntryParentRefs ? app._resolveEntryParentRefs(data) : data;
                 const updatedEntry = app._processDiaryEntry(data, null);
                 app._upsertEntryInDateCache(updatedEntry, data.date);
 

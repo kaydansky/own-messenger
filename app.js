@@ -1584,6 +1584,7 @@ class DiaryApp {
 
     // Process a raw diary entry into standardized format
     _processDiaryEntry(entry, usernameFallback = null) {
+        const source = this._resolveEntryParentRefs(entry || {});
         const rawParentEntry = entry?.parent_entry || null;
         const rawParentPoll = entry?.parent_poll || null;
 
@@ -3170,6 +3171,13 @@ class DiaryApp {
         
         // const entryDate = isAdmin ? this.selectedDate : this.formatDateKey(new Date());
         const entryDate = this.formatDateKey(new Date());
+
+        const replyContext = this.parentEntry
+            ? {
+                ...this.parentEntry,
+                images: Array.isArray(this.parentEntry.images) ? [...this.parentEntry.images] : []
+            }
+            : null;
   
         const payload = {
             user_id: this.user.id,
@@ -3239,6 +3247,27 @@ class DiaryApp {
                 date: result?.data?.date || entryDate,
                 images: result?.data?.images || (uploadedImageUrl ? [uploadedImageUrl] : [])
             };
+
+            if (!savedRaw.parent_entry && savedRaw.parent_entry_id && replyContext?.id === savedRaw.parent_entry_id) {
+                savedRaw.parent_entry = {
+                    id: replyContext.id,
+                    username: replyContext.username || null,
+                    created_at: replyContext.createdAt || null,
+                    text: replyContext.text || null,
+                    images: Array.isArray(replyContext.images) ? replyContext.images : []
+                };
+            }
+
+            if (!savedRaw.parent_poll && savedRaw.parent_poll_id && replyContext?.poll_id === savedRaw.parent_poll_id) {
+                savedRaw.parent_poll = {
+                    id: replyContext.poll_id,
+                    username: replyContext.username || null,
+                    created_at: replyContext.createdAt || null,
+                    question: replyContext.text || null,
+                    images: Array.isArray(replyContext.images) ? replyContext.images : []
+                };
+            }
+            
             const savedEntry = this._processDiaryEntry(savedRaw, savedRaw.username || null);
 
             this._upsertEntryInDateCache(savedEntry, savedRaw.date);
@@ -6676,6 +6705,57 @@ async showAiPromptForm() {
         const key = this._feedKey(type, id);
         const ts = this._recentLocalFeedMutations.get(key);
         return !!ts && (Date.now() - ts) <= ttlMs;
+    }
+    
+    _findCachedFeedOrDateItemById(itemId, typeHint = null) {
+        if (!itemId) return null;
+
+        const feedMatch = (this.entryFeedEntries || []).find(item =>
+            item?.id === itemId && (!typeHint || (item.type || 'entry') === typeHint)
+        );
+        if (feedMatch) return feedMatch;
+
+        for (const dateKey of Object.keys(this.entries || {})) {
+            const dayItems = this.entries?.[dateKey] || [];
+            const found = dayItems.find(item =>
+                item?.id === itemId && (!typeHint || (item.type || 'entry') === typeHint)
+            );
+            if (found) return found;
+        }
+
+        return null;
+    }
+
+    _resolveEntryParentRefs(rawEntry = {}) {
+        const normalized = { ...rawEntry };
+
+        if (!normalized.parent_entry && normalized.parent_entry_id) {
+            const parent = this._findCachedFeedOrDateItemById(normalized.parent_entry_id, 'entry');
+            if (parent) {
+                normalized.parent_entry = {
+                    id: parent.id,
+                    username: parent.username || null,
+                    created_at: parent.createdAt || parent.created_at || null,
+                    text: parent.text || null,
+                    images: Array.isArray(parent.images) ? parent.images : []
+                };
+            }
+        }
+
+        if (!normalized.parent_poll && normalized.parent_poll_id) {
+            const parent = this._findCachedFeedOrDateItemById(normalized.parent_poll_id, 'poll');
+            if (parent) {
+                normalized.parent_poll = {
+                    id: parent.id,
+                    username: parent.username || null,
+                    created_at: parent.createdAt || parent.created_at || null,
+                    question: parent.question || parent.text || null,
+                    images: Array.isArray(parent.images) ? parent.images : (parent.image ? [parent.image] : [])
+                };
+            }
+        }
+
+        return normalized;
     }
 }
 
