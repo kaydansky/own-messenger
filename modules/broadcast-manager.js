@@ -465,6 +465,12 @@ export class BroadcastManager {
 
     async broadcastPublic() {
         const app = this.app;
+        console.log('[Broadcast][Public] start called', {
+            hasUser: !!app.user,
+            isAnonymous: app.user?.is_anonymous,
+            hasExistingChannel: !!this.broadcastChannel,
+            channelType: this.broadcastChannel?.type || null
+        });
         if (!app.user || app.user.is_anonymous === true) return;
 
         if (!this._initSupabase()) {
