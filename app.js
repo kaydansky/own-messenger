@@ -1499,6 +1499,22 @@ class DiaryApp {
         return result.data || [];
     }
 
+    // Helper to fetch unified feed (entries + polls) from backend view
+    async _fetchUnifiedFeed({ dateRange, userId, date, limit, offset, sort } = {}) {
+        const result = await this.authManager.callDbAPI(
+            'get_unified_feed',
+            { dateRange, userId, date, limit, offset, sort },
+            '/api/rpc/diary'
+        );
+
+        if (result?.error) {
+            console.error('Error fetching unified feed:', result.error);
+            return [];
+        }
+
+        return result?.data || [];
+    }
+
     // Process a raw diary entry into standardized format
     _processDiaryEntry(entry, usernameFallback = null) {
         return {
@@ -2976,7 +2992,7 @@ class DiaryApp {
         const todayKey = this.formatDateKey(new Date());
         if (this.selectedDate !== todayKey) {
             this.selectedDate = todayKey;
-            this.goToToday();
+            if (!this.isEntryFeedView) this.goToToday();
         }
         
         this.pollForm.classList.remove('hidden');
@@ -5853,15 +5869,99 @@ async showAiPromptForm() {
         }
 
         try {
-            const rawEntries = await this._fetchDiaryEntries({
+            // Unified feed page (entries + polls) from one source
+            const rawFeed = await this._fetchUnifiedFeed({
                 limit: this.entryFeedLimit,
                 offset: this.entryFeedOffset,
                 sort: 'desc'
             });
 
-            if (!rawEntries || rawEntries.length === 0) {
-                this.entryFeedHasMore = false;
+            const safeFeed = rawFeed || [];
 
+            // Advance one shared offset
+            this.entryFeedOffset += this.entryFeedLimit;
+
+            // Continue while current page is full
+            this.entryFeedHasMore = safeFeed.length === this.entryFeedLimit;
+
+            // Normalize unified items into app feed shape
+            const normalizedFeed = safeFeed
+                .filter(item => item?.id && item?.type)
+                .map(item => {
+                    if (item.type === 'entry') {
+                        return this._processDiaryEntry(item, item.username || null);
+                    }
+
+                    // Poll row from unified view (options will be hydrated below)
+                    return {
+                        id: item.id,
+                        user_id: item.user_id,
+                        question: item.question,
+                        options: [],
+                        createdAt: item.created_at,
+                        username: item.username || null,
+                        images: Array.isArray(item.images) ? item.images : [],
+                        image: Array.isArray(item.images) ? (item.images[0] || null) : null,
+                        type: 'poll',
+                        date: item.date
+                    };
+                })
+                .filter(item => {
+                    const key = `${item.type || 'entry'}:${item.id}`;
+                    if (this.entryFeedEntryIds.has(key)) return false;
+                    this.entryFeedEntryIds.add(key);
+                    return true;
+                });
+
+            // --- Step 4: hydrate polls and load vote data ---
+            const pollItems = normalizedFeed.filter(item => item.type === 'poll');
+            const pollIds = pollItems.map(p => p.id);
+
+            if (pollIds.length > 0) {
+                const pollIdSet = new Set(pollIds);
+                const pollDates = [...new Set(pollItems.map(p => p.date).filter(Boolean))];
+                const detailedPollMap = new Map();
+
+                // Fetch full poll payloads (with poll_options) for affected dates
+                await Promise.all(
+                    pollDates.map(async (pollDate) => {
+                        const dayPolls = await this._fetchPolls({ date: pollDate });
+                        (dayPolls || []).forEach(rawPoll => {
+                            if (pollIdSet.has(rawPoll.id)) {
+                                detailedPollMap.set(
+                                    rawPoll.id,
+                                    this._processPoll(rawPoll, rawPoll.username || null)
+                                );
+                            }
+                        });
+                    })
+                );
+
+                // Merge detailed poll data into normalized feed items
+                normalizedFeed.forEach(item => {
+                    if (item.type !== 'poll') return;
+                    const fullPoll = detailedPollMap.get(item.id);
+                    if (!fullPoll) return;
+
+                    item.question = fullPoll.question;
+                    item.options = fullPoll.options || [];
+                    item.images = fullPoll.images || [];
+                    item.image = fullPoll.image ?? null;
+                    item.createdAt = fullPoll.createdAt || item.createdAt;
+                    item.username = fullPoll.username || item.username;
+                    item.user_id = fullPoll.user_id || item.user_id;
+                    item.date = fullPoll.date || item.date;
+                });
+
+                // Load total votes per option
+                await this._loadPollVoteCounts(pollIds, normalizedFeed);
+
+                // Load current user vote per poll
+                await this._loadUserVotesForPolls(pollIds, normalizedFeed);
+            }
+            // --- end Step 4 ---
+
+            if (normalizedFeed.length === 0 && !this.entryFeedHasMore) {
                 if (this.entryFeedEntries.length === 0) {
                     container.innerHTML = `
                         <div class="conversation-empty">
@@ -5869,25 +5969,11 @@ async showAiPromptForm() {
                         </div>
                     `;
                 }
-
                 return;
             }
 
-            this.entryFeedOffset += rawEntries.length;
-
-            if (rawEntries.length < this.entryFeedLimit) {
-                this.entryFeedHasMore = false;
-            }
-
-            const processedEntries = rawEntries
-                .map(entry => this._processDiaryEntry(entry, entry.username || null))
-                .filter(entry => entry.id && !this.entryFeedEntryIds.has(entry.id));
-
-            processedEntries.forEach(entry => {
-                this.entryFeedEntryIds.add(entry.id);
-            });
-
-            const chronologicalEntries = processedEntries.sort((a, b) => {
+            // Render in chronological order (oldest -> newest)
+            const chronologicalEntries = normalizedFeed.sort((a, b) => {
                 return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
             });
 
@@ -5960,28 +6046,18 @@ async showAiPromptForm() {
         });
 
         if (prepend && container.firstChild) {
-            // Preserve viewport position when older items are prepended
             const prevScrollTop = container.scrollTop;
             const prevScrollHeight = container.scrollHeight;
 
-            if (container.firstChild) {
-                container.insertBefore(fragment, container.firstChild);
-            } else {
-                container.appendChild(fragment);
-            }
+            container.insertBefore(fragment, container.firstChild);
 
             const newScrollHeight = container.scrollHeight;
             const heightDelta = newScrollHeight - prevScrollHeight;
-
-            // Keep the same visual content in view (no jump to top)
-            // container.scrollTop = prevScrollTop + heightDelta;
-            const position = prevScrollTop + heightDelta;
-            container.scrollTo({ top: position, behavior: 'auto' });
+            container.scrollTo({ top: prevScrollTop + heightDelta, behavior: 'auto' });
         } else {
             container.appendChild(fragment);
         }
     }
-
 
     _prepareBackToFeedEntry(childEntryId) {
         if (!childEntryId || !this.entryFeedMessages) return;
@@ -6040,33 +6116,58 @@ async showAiPromptForm() {
     }
 
     createEntryFeedMessageElement(entry, dateKey = null) {
+        // Render polls in feed using existing poll renderer
+        if (entry?.type === 'poll') {
+            const pollDate =
+                entry.date ||
+                dateKey ||
+                (entry.createdAt ? this.formatDateKey(new Date(entry.createdAt)) : '');
+
+            const pollEl = this.createPollElement(entry, pollDate);
+
+            // Normalize feed hooks (used by focus/highlight/navigation helpers)
+            pollEl.classList.add('entry-feed-message', 'entry-feed-poll-item');
+            pollEl.dataset.entryId = entry.id || '';
+            pollEl.dataset.date = pollDate || '';
+
+            // Ensure poll images are loaded similarly to calendar/day rendering
+            if (entry.images && entry.images.length > 0) {
+                this.imageManager.loadEntryImages(entry.id, entry.images);
+            }
+
+            return pollEl;
+        }
+
         const message = document.createElement('div');
-        const isOwn = this.user && entry.user_id === this.user.id;
-        const navigateToEntry = () => {
-            if (!entry.date) return;
+        const isOwn = !!(this.user && entry.user_id === this.user.id);
 
-            const [year, month, day] = entry.date.split('-').map(Number);
+        // const navigateToEntry = () => {
+        //     if (!entry?.date) return;
 
-            this.currentDate = new Date(year, month - 1, day);
-            this.selectedDate = entry.date;
+        //     const [year, month, day] = entry.date.split('-').map(Number);
+        //     if ([year, month, day].some(Number.isNaN)) return;
 
-            this.hideEntryFeedView();
+        //     this.currentDate = new Date(year, month - 1, day);
+        //     this.selectedDate = entry.date;
 
-            this.loadEntriesForMonth(year, month - 1).then(() => {
-                this.renderCalendar();
-                this.showEntries(entry.date);
-                this.entriesSection.classList.remove('hidden');
-                this.scrollToEntry(entry.id);
-            });
-        };
+        //     this.hideEntryFeedView();
 
+        //     this.loadEntriesForMonth(year, month - 1).then(() => {
+        //         this.renderCalendar();
+        //         this.showEntries(entry.date);
+        //         this.entriesSection.classList.remove('hidden');
+        //         this.scrollToEntry(entry.id);
+        //     });
+        // };
 
         message.className = `conversation-message entry-feed-message ${isOwn ? 'sent' : 'received'}`;
-        message.dataset.entryId = entry.id;
+        message.dataset.entryId = entry.id || '';
         message.dataset.date = dateKey || entry.date || '';
 
+        // Parent quote block (entry or poll)
         if (entry.parentEntry?.id || entry.parentPoll?.id) {
             const parentObject = entry.parentEntry || entry.parentPoll;
+
             const parentQuote = document.createElement('div');
             parentQuote.className = 'conversation-parent-quote';
 
@@ -6080,13 +6181,14 @@ async showAiPromptForm() {
                 quoteContent.appendChild(textDiv);
             }
 
-            const parentImages = parentObject.images || [];
+            const parentImages = Array.isArray(parentObject.images) ? parentObject.images : [];
             if (parentImages.length > 0) {
                 const imagesContainer = document.createElement('div');
                 imagesContainer.className = 'conversation-parent-quote-images';
 
                 parentImages.forEach(imgUrl => {
                     const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imgUrl);
+
                     const imgWrapper = document.createElement('div');
                     imgWrapper.className = 'conversation-parent-quote-image-wrapper';
 
@@ -6094,6 +6196,7 @@ async showAiPromptForm() {
                     img.src = proxiedUrl;
                     img.className = 'conversation-parent-quote-thumbnail';
                     img.loading = 'lazy';
+
                     img.addEventListener('click', (e) => {
                         e.stopPropagation();
                         this.imageManager.showImageModal(proxiedUrl);
@@ -6112,56 +6215,71 @@ async showAiPromptForm() {
             quoteContent.appendChild(authorDiv);
 
             parentQuote.appendChild(quoteContent);
+
             parentQuote.addEventListener('click', async (e) => {
                 e.stopPropagation();
-                const parentObject = entry.parentEntry || entry.parentPoll;
-                if (!parentObject?.id) return;
+                const parent = entry.parentEntry || entry.parentPoll;
+                if (!parent?.id) return;
 
                 this._prepareBackToFeedEntry(entry.id);
 
-                const focused = await this.focusEntryInFeed(parentObject.id);
+                const focused = await this.focusEntryInFeed(parent.id);
                 if (!focused) {
                     this.showToast(this.t('noEntries') || 'Original entry not found in feed');
                 }
             });
 
-
             message.appendChild(parentQuote);
         }
 
-
+        // Author (clickable for other users)
         if (!isOwn && entry.username) {
             const author = document.createElement('div');
             author.className = 'conversation-message-author clickable-username';
             author.textContent = entry.username;
-            message.appendChild(author);
+
             author.addEventListener('click', async (e) => {
                 e.stopPropagation();
+
                 if (!this.user || this.user.is_anonymous === true) {
                     this.authManager.showSignIn();
                     return;
                 }
+
                 this.switchToContactsTab();
                 await new Promise(resolve => setTimeout(resolve, 100));
-                await this.conversationManager.showPrivateConversation(entry.user_id, entry.username, entry.avatar_url);
+                await this.conversationManager.showPrivateConversation(
+                    entry.user_id,
+                    entry.username,
+                    entry.avatar_url
+                );
             });
+
+            message.appendChild(author);
         }
 
-        if (entry.text) {
+        // Text (entry only in this branch)
+        const messageText = entry.text;
+        if (messageText) {
             const text = document.createElement('div');
             text.className = 'conversation-message-text entry-feed-message-text';
 
-            const cleanText = (entry.text || '').replace(/\[\d+\]/g, '');
+            const cleanText = String(messageText).replace(/\[\d+\]/g, '');
             text.innerHTML = this.truncateText(this.escapeHtml(cleanText), 40);
 
             message.appendChild(text);
         }
 
-        if (Array.isArray(entry.images) && entry.images.length > 0) {
+        // Images: supports both entry.images and poll.image fallback
+        const feedImages = Array.isArray(entry.images)
+            ? entry.images
+            : (entry.image ? [entry.image] : []);
+
+        if (feedImages.length > 0) {
             const images = document.createElement('div');
             images.className = 'conversation-image-wrapper entry-feed-images';
 
-            entry.images.forEach(imageUrl => {
+            feedImages.forEach(imageUrl => {
                 const proxiedUrl = VERCEL_URL + '/api/rpc/image?url=' + encodeURIComponent(imageUrl);
 
                 const img = document.createElement('img');
@@ -6181,16 +6299,13 @@ async showAiPromptForm() {
             message.appendChild(images);
         }
 
+        // Timestamp
         const time = document.createElement('div');
         time.className = 'conversation-message-time';
 
         if (entry.createdAt) {
             const createdAt = new Date(entry.createdAt);
-            time.textContent = `${createdAt.toLocaleDateString('ru-RU', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric'
-            })} ${createdAt.toLocaleTimeString('ru-RU', {
+            time.textContent = `${createdAt.toLocaleTimeString('ru-RU', {
                 hour: '2-digit',
                 minute: '2-digit',
                 hour12: false
@@ -6198,7 +6313,14 @@ async showAiPromptForm() {
         }
 
         message.appendChild(time);
-        // message.addEventListener('click', navigateToEntry);
+
+        // Open source day/entry when tapping message body (but not inner controls)
+        // message.addEventListener('click', (e) => {
+        //     if (e.target.closest('.clickable-username')) return;
+        //     if (e.target.closest('.conversation-parent-quote')) return;
+        //     if (e.target.closest('.image-thumbnail')) return;
+        //     navigateToEntry();
+        // });
 
         return message;
     }
