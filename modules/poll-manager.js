@@ -195,8 +195,12 @@ export class PollManager {
                 createdAt: new Date().toISOString(),
                 username: username,
                 type: 'poll',
-                date: resultSave.pollData?.date || app.selectedDate
+                date: resultSave.pollData?.date || app.selectedDate,
+                images: Array.isArray(resultSave.pollData?.images) ? resultSave.pollData.images : [],
+                image: Array.isArray(resultSave.pollData?.images) ? (resultSave.pollData.images[0] || null) : null
             };
+
+            app._upsertEntryInDateCache(newPoll, newPoll.date);
 
             // Initialize the date array if it doesn't exist
             if (!app.entries[app.selectedDate]) {
@@ -209,16 +213,39 @@ export class PollManager {
             // Reset form and hide it
             this.hidePollForm();
             app.showToast(app.t('pollCreated'));
-            // Render entries immediately - the poll is already in app.entries
-            app.renderEntries(app.selectedDate);
-            
-            // Refresh active view
+
+            // Update active view immediately from local state (no full feed reset)
             if (app.isEntryFeedView) {
-                await app.showEntryFeedView({ reset: true });
+                app.upsertFeedItem(newPoll);
+                app.renderEntryFeedFromState({ preserveScroll: true });
+
+                // Optional: keep latest item visible in chat-like feed
+                requestAnimationFrame(() => {
+                    if (app.entryFeedMessages) {
+                        app.entryFeedMessages.scrollTop = app.entryFeedMessages.scrollHeight;
+                    }
+                });
             } else {
-                app.renderEntries(app.selectedDate);
+                if (app.selectedDate === newPoll.date) {
+                    app.renderEntries(app.selectedDate);
+                }
                 app.renderCalendar();
             }
+
+            // Optional background hydration (ensures vote/userVote/options fully in sync)
+            app.hydratePollForRealtime?.(newPoll.id, newPoll.date)
+                .then((hydrated) => {
+                    if (!hydrated) return;
+                    app._upsertEntryInDateCache(hydrated, newPoll.date);
+                    if (app.isEntryFeedView) {
+                        app.upsertFeedItem(hydrated);
+                        app.renderEntryFeedFromState({ preserveScroll: true });
+                    } else if (app.selectedDate === newPoll.date) {
+                        app.renderEntries(app.selectedDate);
+                    }
+                    app.renderCalendar();
+                })
+                .catch(() => {});
             
             await app.sendPushNotification('poll', resultSave.pollData.id, app.truncateMessage(question));
         } catch (error) {
