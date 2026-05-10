@@ -24,6 +24,11 @@ export class BroadcastManager {
     _bindPublicLifecycleReconcileHooks() {
         if (this._publicLifecycleHooksBound || typeof document === 'undefined') return;
 
+        if (this._disableAutoLoopRequests) {
+            console.warn('[Broadcast] Lifecycle auto reconcile hooks disabled');
+            return;
+        }
+        
         this._onVisibilityReconcile = () => {
             if (document.visibilityState === 'visible') {
                 this.reconcilePublicFeed('visibilitychange');
