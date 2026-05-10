@@ -440,16 +440,31 @@ export class BroadcastManager {
         const existing = this._pollHydrationTimers.get(pollId);
         if (existing) clearTimeout(existing);
 
-        const timer = setTimeout(async () => {
+        const app = this.app;
+        const maxAttempts = source === 'poll_create' ? 6 : 1;
+        let attempt = 0;
+
+        const runHydration = async () => {
+            attempt += 1;
             this._pollHydrationTimers.delete(pollId);
 
-            const app = this.app;
             const pollDate = dateHint || this._resolvePollDateFromCache(pollId);
             if (!pollDate) return;
 
             try {
                 const hydratedPoll = await app.hydratePollForRealtime(pollId, pollDate);
-                if (!hydratedPoll) return;
+
+                const optionsCount = Array.isArray(hydratedPoll?.options) ? hydratedPoll.options.length : 0;
+                const shouldRetryCreate = source === 'poll_create' && optionsCount < 2 && attempt < maxAttempts;
+
+                if (!hydratedPoll || shouldRetryCreate) {
+                    if (attempt < maxAttempts) {
+                        const retryDelay = Math.min(1200, delayMs + attempt * 200);
+                        const retryTimer = setTimeout(runHydration, retryDelay);
+                        this._pollHydrationTimers.set(pollId, retryTimer);
+                    }
+                    return;
+                }
 
                 app._upsertEntryInDateCache(hydratedPoll, pollDate);
 
@@ -463,9 +478,16 @@ export class BroadcastManager {
                 app.renderCalendar();
             } catch (err) {
                 console.warn('[Broadcast] Poll hydrate failed:', err);
-            }
-        }, delayMs);
 
+                if (source === 'poll_create' && attempt < maxAttempts) {
+                    const retryDelay = Math.min(1200, delayMs + attempt * 200);
+                    const retryTimer = setTimeout(runHydration, retryDelay);
+                    this._pollHydrationTimers.set(pollId, retryTimer);
+                }
+            }
+        };
+
+        const timer = setTimeout(runHydration, delayMs);
         this._pollHydrationTimers.set(pollId, timer);
     }
 
@@ -778,7 +800,8 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
 
-                // this._schedulePollHydration(data.id, data.date, 250, 'poll_create');
+                // IMPORTANT: hydrate options for broadcasted new poll
+                this._schedulePollHydration(data.id, data.date, 350, 'poll_create');
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'polls' }, async (payload) => {
                 const data = payload.new;
@@ -805,7 +828,7 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
 
-                this._schedulePollHydration(data.id, data.date);
+                // this._schedulePollHydration(data.id, data.date);
             })
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'polls' }, (payload) => {
                 const deletedId = payload.old?.id;
