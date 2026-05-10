@@ -16,10 +16,15 @@ export class BroadcastManager {
 
         this._disableAutoLoopRequests = true;
         this._disableAutoPollingRpc = true;
+        this._autoPollHydrationAllowedSources = new Set(['poll_create', 'poll_vote']);
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
         this._initSupabase();
+    }
+
+    _shouldAutoHydratePoll(source) {
+        return this._autoPollHydrationAllowedSources.has(source);
     }
 
     _bindPublicLifecycleReconcileHooks() {
@@ -118,9 +123,9 @@ export class BroadcastManager {
 
                     if (before !== after) changed = true;
 
-                    if (item.type === 'poll') {
-                        this._schedulePollHydration(item.id, item.date, 150);
-                    }
+                    // if (item.type === 'poll') {
+                    //     this._schedulePollHydration(item.id, item.date, 150);
+                    // }
                 }
 
                 if (changed) {
@@ -153,9 +158,9 @@ export class BroadcastManager {
                 }
 
                 // Hydrate polls in background (votes/options)
-                nextItems.filter(i => i.type === 'poll').forEach(p => {
-                    this._schedulePollHydration(p.id, app.selectedDate, 150);
-                });
+                // nextItems.filter(i => i.type === 'poll').forEach(p => {
+                //     this._schedulePollHydration(p.id, app.selectedDate, 150);
+                // });
 
                 if (nextKeys.size !== currentKeys.size || [...nextKeys].some(k => !currentKeys.has(k))) {
                     app.showEntries(app.selectedDate);
@@ -428,8 +433,9 @@ export class BroadcastManager {
     }
 
     // Debounce + single place to hydrate/repaint poll
-    _schedulePollHydration(pollId, dateHint = null, delayMs = 250) {
+    _schedulePollHydration(pollId, dateHint = null, delayMs = 250, source = 'unknown') {
         if (!pollId) return;
+        if (!this._shouldAutoHydratePoll(source)) return;
 
         const existing = this._pollHydrationTimers.get(pollId);
         if (existing) clearTimeout(existing);
@@ -772,7 +778,7 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
 
-                this._schedulePollHydration(data.id, data.date);
+                // this._schedulePollHydration(data.id, data.date, 250, 'poll_create');
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'polls' }, async (payload) => {
                 const data = payload.new;
@@ -818,15 +824,15 @@ export class BroadcastManager {
 
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_votes' }, (payload) => {
                 const pollId = payload.new?.poll_id;
-                this._schedulePollHydration(pollId);
+                this._schedulePollHydration(pollId, null, 250, 'poll_vote');
             })
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'poll_votes' }, (payload) => {
                 const pollId = payload.old?.poll_id;
-                this._schedulePollHydration(pollId);
+                this._schedulePollHydration(pollId, null, 250, 'poll_vote');
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'poll_votes' }, (payload) => {
                 const pollId = payload.new?.poll_id || payload.old?.poll_id;
-                this._schedulePollHydration(pollId);
+                this._schedulePollHydration(pollId, null, 250, 'poll_vote');
             })
 
             .on('error', async (error) => {
