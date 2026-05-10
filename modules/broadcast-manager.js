@@ -550,6 +550,21 @@ export class BroadcastManager {
                     if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
                     app.renderCalendar();
                 }
+
+                app.hydratePollForRealtime(data.id, data.date)
+                    .then((hydratedPoll) => {
+                        if (!hydratedPoll) return;
+
+                        app._upsertEntryInDateCache(hydratedPoll, data.date);
+
+                        if (app.isEntryFeedView) {
+                            app.upsertFeedItem(hydratedPoll);
+                            app.renderEntryFeedFromState({ preserveScroll: true });
+                        } else if (app.selectedDate === data.date) {
+                            app.showEntries(app.selectedDate);
+                        }
+                    })
+                    .catch((err) => console.warn('[Broadcast] Poll hydrate (INSERT) failed:', err));
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'polls' }, async (payload) => {
                 const data = payload.new;
@@ -575,6 +590,21 @@ export class BroadcastManager {
                     if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
                     app.renderCalendar();
                 }
+
+                app.hydratePollForRealtime(data.id, data.date)
+                    .then((hydratedPoll) => {
+                        if (!hydratedPoll) return;
+
+                        app._upsertEntryInDateCache(hydratedPoll, data.date);
+
+                        if (app.isEntryFeedView) {
+                            app.upsertFeedItem(hydratedPoll);
+                            app.renderEntryFeedFromState({ preserveScroll: true });
+                        } else if (app.selectedDate === data.date) {
+                            app.showEntries(app.selectedDate);
+                        }
+                    })
+                    .catch((err) => console.warn('[Broadcast] Poll hydrate (UPDATE) failed:', err));
             })
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'polls' }, (payload) => {
                 const deletedId = payload.old?.id;
