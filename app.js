@@ -891,12 +891,13 @@ class DiaryApp {
         this.imageModalClose.addEventListener('click', () => this.requestBackNavigation());
         this.fileInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
+            const isComposeFlow = ['entry-compose', 'private'].includes(this.imageUploadFlow);
 
             if (file) {
                 if (this.isAvatarUpload) {
                     this.processAvatarFile(file);
                     this.isAvatarUpload = false;
-                } else if (this.imageUploadFlow === 'entry-compose') {
+                } else if (isComposeFlow) {
                     this.imageManager.startEntryImageCompose(file);
                 } else if (this.imageUploadFlow === 'private-compose') {
                     this.imageManager.startPrivateMessageImageCompose(file, this.currentPrivateMessageContactId);
@@ -914,14 +915,16 @@ class DiaryApp {
                 this.imageUploadFlow = null;
             }
         });
+
         this.cameraInput.addEventListener('change', (e) => {
             const file = e.target.files[0];
+            const isComposeFlow = ['entry-compose', 'private'].includes(this.imageUploadFlow);
 
             if (file) {
                 if (this.isAvatarUpload) {
                     this.processAvatarFile(file);
                     this.isAvatarUpload = false;
-                } else if (this.imageUploadFlow === 'entry-compose' || 'private') {
+                } else if (isComposeFlow) {
                     this.imageManager.startEntryImageCompose(file);
                 }  else if (this.imageUploadFlow === 'private-compose') {
                     this.imageManager.startPrivateMessageImageCompose(file, this.currentPrivateMessageContactId);
@@ -3223,56 +3226,50 @@ class DiaryApp {
  
             if (result?.error) throw result.error;
 
-            // Only generate AI reply for new entries, not edits
-            // if (!this.editingEntryId) {
-            //     await this.generateAiReply(result.data.text, result.data.username, result.data.id, this.parentEntry?.id || null);
-            // }
+            // Build normalized saved entry and update both caches immediately
+            const savedRaw = {
+                ...result.data,
+                type: 'entry',
+                date: result?.data?.date || entryDate,
+                images: result?.data?.images || (uploadedImageUrl ? [uploadedImageUrl] : [])
+            };
+            const savedEntry = this._processDiaryEntry(savedRaw, savedRaw.username || null);
 
-            // Add new entry to local state immediately
-            if (!this.editingEntryId) {
-                if (!this.entries[this.selectedDate]) this.entries[this.selectedDate] = [];
-                this.entries[this.selectedDate].push({
-                    id: result.data.id,
-                    type: 'entry',
-                    user_id: result.data.user_id,
-                    username: result.data.username,
-                    text: result.data.text,
-                    createdAt: result.data.created_at,
-                    updatedAt: result.data.updated_at,
-                    isEdited: result.data.is_edited || false,
-                    editDate: result.data.edit_date || null,
-                    parentEntry: this.parentEntry || null,
-                    originalText: result.data.text,
-                    images: result.data.images || (uploadedImageUrl ? [uploadedImageUrl] : []),
-                    originalImages: [...(result.data.images || (uploadedImageUrl ? [uploadedImageUrl] : []))]
-                });
-            }
+            this._upsertEntryInDateCache(savedEntry, savedRaw.date);
+            this.upsertFeedItem(savedEntry);
 
             this.parentEntry = null; // Reset reply state
-            
+
+            // Render current view from local state (no hard dependency on realtime timing)
             if (this.isEntryFeedView) {
-                await this.showEntryFeedView({ reset: true });
+                this.renderEntryFeedFromState({ preserveScroll: true });
             } else {
-                this.showEntries(this.selectedDate);
+                if (this.selectedDate === savedRaw.date) {
+                    this.showEntries(this.selectedDate);
+                }
+                this.renderCalendar();
             }
+
+            // Invalidate month cache for the saved entry month
+            try {
+                const monthKey = (savedRaw.date || this.selectedDate).slice(0, 7);
+                if (this._monthCache?.has(monthKey)) this._monthCache.delete(monthKey);
+            } catch (e) {
+                // ignore
+            }
+
+            // Background reconciliation as safety net for missed realtime events
+            this.broadcastManager?.reconcilePublicFeed?.('save_entry').catch(() => {});
 
             // Restore buttons
             this.saveEntryBtn.classList.remove('spinning');
             this.saveEntryBtn.disabled = false;
             this.clearEntryForm(false);
 
-            // Invalidate cached month for the selected date so next fetch reads fresh data
-            try {
-                const monthKey = this.selectedDate.slice(0,7); // YYYY-MM
-                if (this._monthCache && this._monthCache.has(monthKey)) this._monthCache.delete(monthKey);
-            } catch (e) {
-                // ignore
-            }
-
             // Focus on newly added entry
             this.scrollToEntry(result.data.id);
             this.replyQuoteDisplay.classList.add('hidden');
-            await this.sendPushNotification('entry', result.data.id, this.truncateMessage(result.data.text)); // Send notification
+            await this.sendPushNotification('entry', result.data.id, this.truncateMessage(result.data.text));
         } catch (error) {
             console.error('Error saving entry:', error);
             this.showToast(this.t('errorSavingEntry'));
@@ -3732,6 +3729,9 @@ class DiaryApp {
         this.entryFeedEntryIds?.delete(`entry:${id}`);
         this.entryFeedEntryIds?.delete(`poll:${id}`);
 
+        this._removeEntryFromDateCache(id);
+        this.removeFeedItem(id);
+
         // Invalidate month cache for visible month
         try {
             const monthKey = this.selectedDate?.slice(0, 7);
@@ -3740,12 +3740,14 @@ class DiaryApp {
 
         // Refresh active view
         if (this.isEntryFeedView) {
-            await this.showEntryFeedView({ reset: true });
+            this.renderEntryFeedFromState({ preserveScroll: true });
         } else {
-            await this.loadEntriesForMonth(this.currentDate.getFullYear(), this.currentDate.getMonth(), true);
-            this.renderEntries(this.selectedDate);
+            if (this.selectedDate) this.showEntries(this.selectedDate);
             this.renderCalendar();
         }
+
+        // Safety net if realtime event is missed
+        this.broadcastManager?.reconcilePublicFeed?.('delete_entry').catch(() => {});
     }
 
     // Delete private message
