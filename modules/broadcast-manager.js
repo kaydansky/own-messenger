@@ -14,34 +14,14 @@ export class BroadcastManager {
     }
 
     _schedulePublicViewRefresh() {
+        // keep method for compatibility, but do NOT hard-reload feed here anymore
         const app = this.app;
-
-        if (this._publicRefreshTimer) {
-            clearTimeout(this._publicRefreshTimer);
+        if (!app.isEntryFeedView && app.selectedDate) {
+            app.showEntries(app.selectedDate);
+            app.renderCalendar();
+        } else if (app.isEntryFeedView) {
+            app.renderEntryFeedFromState({ preserveScroll: true });
         }
-
-        this._publicRefreshTimer = setTimeout(async () => {
-            try {
-                // Feed mode: rebuild from unified feed
-                if (app.isEntryFeedView) {
-                    await app.showEntryFeedView({ reset: true });
-                    return;
-                }
-
-                // Calendar/day mode: existing behavior
-                await app.loadEntriesForMonth(
-                    app.currentDate.getFullYear(),
-                    app.currentDate.getMonth(),
-                    true
-                );
-                app.renderCalendar();
-                if (app.selectedDate) {
-                    app.showEntries(app.selectedDate);
-                }
-            } catch (e) {
-                console.error('[Broadcast] Failed to refresh public view:', e);
-            }
-        }, 200);
     }
 
     _initSupabase() {
@@ -419,83 +399,150 @@ export class BroadcastManager {
         if (this.broadcastChannel) return;
 
         this.broadcastChannel = this.supabase.channel('diary:entries', { config: { private: true } })
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'diary_entries'
-            }, (payload) => {
+
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'diary_entries' }, async (payload) => {
                 const data = payload.new;
-                if (app.user.id === data.user_id) return;
                 if (data.fire_time && new Date(data.fire_time) > new Date()) return;
 
-                const newEntry = {
+                const newEntry = app._processDiaryEntry(data, null);
+
+                // hydrate like/dislike in background for this new entry
+                if (app.likeDislikeManager) {
+                    await app.loadLikeDislikeDataForEntries([newEntry.id], [newEntry]);
+                }
+
+                app._upsertEntryInDateCache(newEntry, data.date);
+
+                if (app.isEntryFeedView) {
+                    app.upsertFeedItem(newEntry);
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
+                }
+            })
+
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'diary_entries' }, async (payload) => {
+                const data = payload.new;
+                const updatedEntry = app._processDiaryEntry(data, null);
+
+                if (app.likeDislikeManager) {
+                    await app.loadLikeDislikeDataForEntries([updatedEntry.id], [updatedEntry]);
+                }
+
+                app._upsertEntryInDateCache(updatedEntry, data.date);
+
+                if (app.isEntryFeedView) {
+                    app.upsertFeedItem(updatedEntry);
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
+                }
+            })
+
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'diary_entries' }, (payload) => {
+                const deletedId = payload.old?.id;
+                if (!deletedId) return;
+
+                app._removeEntryFromDateCache(deletedId);
+                app.removeFeedItem(deletedId);
+
+                if (app.isEntryFeedView) {
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
+                }
+            })
+
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'polls' }, async (payload) => {
+                const data = payload.new;
+
+                // optimistic poll shape (options not in realtime payload)
+                const optimisticPoll = {
                     id: data.id,
                     user_id: data.user_id,
-                    username: data.username,
-                    text: data.text,
-                    images: data.images || [],
-                    type: 'entry',
+                    question: data.question,
+                    options: [],
                     createdAt: data.created_at,
-                    updatedAt: data.updated_at,
-                    isEdited: data.is_edited || false,
-                    editDate: data.edit_date || null
+                    username: data.username || null,
+                    images: Array.isArray(data.images) ? data.images : [],
+                    image: Array.isArray(data.images) ? (data.images[0] || null) : null,
+                    type: 'poll',
+                    date: data.date
                 };
 
-                if (!app.entries[data.date]) {
-                    app.entries[data.date] = [];
-                }
-                app.entries[data.date].push(newEntry);
-                this._schedulePublicViewRefresh();
-            })
-            .on('postgres_changes', {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'diary_entries'
-            }, (payload) => {
-                const data = payload.old;
-                const deletedId = data.id;
-                
-                if (app.entries?.[app.selectedDate]) {
-                    app.entries[app.selectedDate] = app.entries[app.selectedDate].filter(e => e.id !== deletedId);
+                app._upsertEntryInDateCache(optimisticPoll, data.date);
+                if (app.isEntryFeedView) {
+                    app.upsertFeedItem(optimisticPoll);
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
                 }
 
-                this._schedulePublicViewRefresh();
-            })
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'polls'
-            }, () => {
-                this._schedulePublicViewRefresh();
-            })
-            .on('postgres_changes', {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'polls'
-            }, () => {
-                this._schedulePublicViewRefresh();
-            })
-            .on('postgres_changes', {
-                event: 'UPDATE',
-                schema: 'public',
-                table: 'polls'
-            }, () => {
-                this._schedulePublicViewRefresh();
+                // background hydrate full poll (options + votes)
+                const fullPoll = await app.hydratePollForRealtime(data.id, data.date);
+                if (fullPoll) {
+                    app._upsertEntryInDateCache(fullPoll, data.date);
+                    if (app.isEntryFeedView) {
+                        app.upsertFeedItem(fullPoll);
+                        app.renderEntryFeedFromState({ preserveScroll: true });
+                    } else if (app.selectedDate === data.date) {
+                        app.showEntries(app.selectedDate);
+                    }
+                }
             })
 
-            // Optional but useful for edited entries/images updates
-            .on('postgres_changes', {
-                event: 'UPDATE',
-                schema: 'public',
-                table: 'diary_entries'
-            }, () => {
-                this._schedulePublicViewRefresh();
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'polls' }, async (payload) => {
+                const data = payload.new;
+
+                const fullPoll = await app.hydratePollForRealtime(data.id, data.date);
+                const pollToApply = fullPoll || {
+                    id: data.id,
+                    user_id: data.user_id,
+                    question: data.question,
+                    options: [],
+                    createdAt: data.created_at,
+                    username: data.username || null,
+                    images: Array.isArray(data.images) ? data.images : [],
+                    image: Array.isArray(data.images) ? (data.images[0] || null) : null,
+                    type: 'poll',
+                    date: data.date
+                };
+
+                app._upsertEntryInDateCache(pollToApply, data.date);
+
+                if (app.isEntryFeedView) {
+                    app.upsertFeedItem(pollToApply);
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
+                }
             })
+
+            .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'polls' }, (payload) => {
+                const deletedId = payload.old?.id;
+                if (!deletedId) return;
+
+                app._removeEntryFromDateCache(deletedId);
+                app.removeFeedItem(deletedId);
+
+                if (app.isEntryFeedView) {
+                    app.renderEntryFeedFromState({ preserveScroll: true });
+                } else {
+                    if (app.selectedDate) app.showEntries(app.selectedDate);
+                    app.renderCalendar();
+                }
+            })
+
             .subscribe((status) => {
                 if (status === 'SUBSCRIBED') {
-                    console.log('Subscribed to diary realtime channel');
+                    console.log('[Broadcast] Subscribed to public realtime channel');
                 } else {
-                    console.log('Channel status:', status);
+                    console.log('[Broadcast] Public channel status:', status);
                 }
             });
     }

@@ -6503,6 +6503,93 @@ async showAiPromptForm() {
 
         return message;
     }
+
+    _feedKey(type, id) {
+        return `${type || 'entry'}:${id}`;
+    }
+
+    _upsertEntryInDateCache(entry, dateHint = null) {
+        const dateKey = dateHint || entry?.date;
+        if (!dateKey || !entry?.id) return;
+
+        if (!this.entries[dateKey]) this.entries[dateKey] = [];
+        const arr = this.entries[dateKey];
+        const idx = arr.findIndex(e => e.id === entry.id && (e.type || 'entry') === (entry.type || 'entry'));
+
+        if (idx >= 0) arr[idx] = { ...arr[idx], ...entry };
+        else arr.push(entry);
+
+        arr.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+    }
+
+    _removeEntryFromDateCache(entryId) {
+        for (const dateKey of Object.keys(this.entries || {})) {
+            this.entries[dateKey] = (this.entries[dateKey] || []).filter(e => e.id !== entryId);
+            if (this.entries[dateKey].length === 0) delete this.entries[dateKey];
+        }
+    }
+
+    upsertFeedItem(item) {
+        if (!item?.id) return;
+        const type = item.type || 'entry';
+        const key = this._feedKey(type, item.id);
+
+        const idx = (this.entryFeedEntries || []).findIndex(
+            e => this._feedKey(e.type || 'entry', e.id) === key
+        );
+
+        if (idx >= 0) {
+            this.entryFeedEntries[idx] = { ...this.entryFeedEntries[idx], ...item };
+        } else {
+            this.entryFeedEntries.push(item);
+        }
+
+        this.entryFeedEntries.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+
+        if (!this.entryFeedEntryIds) this.entryFeedEntryIds = new Set();
+        this.entryFeedEntryIds.add(key);
+    }
+
+    removeFeedItem(entryId) {
+        this.entryFeedEntries = (this.entryFeedEntries || []).filter(e => e.id !== entryId);
+        this.entryFeedEntryIds?.delete(this._feedKey('entry', entryId));
+        this.entryFeedEntryIds?.delete(this._feedKey('poll', entryId));
+    }
+
+    renderEntryFeedFromState({ preserveScroll = true } = {}) {
+        const container = this.entryFeedMessages;
+        if (!container) return;
+
+        const prevBottomOffset = preserveScroll
+            ? (container.scrollHeight - container.scrollTop)
+            : null;
+
+        container.innerHTML = '';
+
+        if (!this.entryFeedEntries || this.entryFeedEntries.length === 0) {
+            container.innerHTML = `<div class="conversation-empty">${this.t('noEntries')}</div>`;
+            return;
+        }
+
+        this.renderEntryFeedEntries([...this.entryFeedEntries], { prepend: false });
+
+        if (preserveScroll && prevBottomOffset !== null) {
+            requestAnimationFrame(() => {
+                container.scrollTop = Math.max(0, container.scrollHeight - prevBottomOffset);
+            });
+        }
+    }
+
+    async hydratePollForRealtime(pollId, pollDate) {
+        const dayPolls = await this._fetchPolls({ date: pollDate });
+        const raw = (dayPolls || []).find(p => p.id === pollId);
+        if (!raw) return null;
+
+        const poll = this._processPoll(raw, raw.username || null);
+        await this._loadPollVoteCounts([poll.id], [poll]);
+        await this._loadUserVotesForPolls([poll.id], [poll]);
+        return poll;
+    }
 }
 
 // Initialize app
