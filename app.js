@@ -1584,6 +1584,12 @@ class DiaryApp {
 
     // Process a raw diary entry into standardized format
     _processDiaryEntry(entry, usernameFallback = null) {
+        const rawParentEntry = entry?.parent_entry || null;
+        const rawParentPoll = entry?.parent_poll || null;
+
+        const hasParentEntry = Boolean(entry?.parent_entry_id || rawParentEntry?.id);
+        const hasParentPoll = Boolean(entry?.parent_poll_id || rawParentPoll?.id);
+
         return {
             id: entry.id,
             user_id: entry.user_id,
@@ -1601,19 +1607,19 @@ class DiaryApp {
             originalImages: [...(entry.images || [])],
             type: entry.type || 'entry',
             date: entry.date,
-            parentEntry: entry.parent_entry ? {
-                id: entry.parent_entry.id,
-                username: entry.parent_entry.username || null,
-                text: this.truncateQuote(entry.parent_entry.text) || null,
-                images: entry.parent_entry.images || [],
-                createdAt: entry.parent_entry.created_at
+            parentEntry: hasParentEntry ? {
+                id: rawParentEntry?.id || entry?.parent_entry_id || null,
+                username: rawParentEntry?.username || null,
+                text: this.truncateQuote(rawParentEntry?.text) || null,
+                images: Array.isArray(rawParentEntry?.images) ? rawParentEntry.images : [],
+                createdAt: rawParentEntry?.created_at || rawParentEntry?.createdAt || null
             } : null,
-            parentPoll: entry.parent_poll_id ? {
-                id: entry.parent_poll_id,
-                username: entry.parent_poll.username || null,
-                text: this.truncateQuote(entry.parent_poll.question) || null,
-                images: entry.parent_poll.images || [],
-                createdAt: entry.parent_poll.created_at
+            parentPoll: hasParentPoll ? {
+                id: rawParentPoll?.id || entry?.parent_poll_id || null,
+                username: rawParentPoll?.username || null,
+                text: this.truncateQuote(rawParentPoll?.question || rawParentPoll?.text) || null,
+                images: Array.isArray(rawParentPoll?.images) ? rawParentPoll.images : [],
+                createdAt: rawParentPoll?.created_at || rawParentPoll?.createdAt || null
             } : null,
             forwarded_from_id: entry.forwarded_from_id || null,
             forwarded_from_username: entry.forwarded_from_username || null,
