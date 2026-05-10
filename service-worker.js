@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.12.9';
+const CACHE_NAME = 'diary-cloud-v1.12.10';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
@@ -96,6 +96,33 @@ self.addEventListener('fetch', event => {
             });
         })
     );
+
+    // Cache image proxy responses to avoid re-requesting same /api/rpc/image?url=...
+    if (url.origin === self.location.origin && url.pathname === '/api/rpc/image') {
+        event.respondWith((async () => {
+            const cache = await caches.open(IMAGE_CACHE_NAME);
+            const cached = await cache.match(event.request);
+
+            if (cached) {
+                // refresh in background (stale-while-revalidate)
+                event.waitUntil(
+                    fetch(event.request).then(response => {
+                        if (response && response.ok) {
+                            return cache.put(event.request, response.clone());
+                        }
+                    }).catch(() => {})
+                );
+                return cached;
+            }
+
+            const response = await fetch(event.request);
+            if (response && response.ok) {
+                await cache.put(event.request, response.clone());
+            }
+            return response;
+        })());
+        return;
+    }
 });
 
 // Per-client state for conversation view.
