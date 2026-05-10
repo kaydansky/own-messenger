@@ -14,6 +14,8 @@ export class BroadcastManager {
         this._onOnlineReconcile = null;
         this._pollHydrationTimers = new Map();
 
+        this._disableAutoLoopRequests = true;
+
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
         this._initSupabase();
@@ -42,9 +44,14 @@ export class BroadcastManager {
 
         this._bindPublicLifecycleReconcileHooks();
 
+        if (this._disableAutoLoopRequests) {
+            console.warn('[Broadcast] Auto reconcile loop disabled');
+            return;
+        }
+
         this._publicRefreshTimer = setInterval(() => {
             this.reconcilePublicFeed('interval');
-        }, 3000);
+        }, 15000);
     }
 
     async reconcilePublicFeed(reason = 'manual') {
@@ -224,6 +231,12 @@ export class BroadcastManager {
         }
 
         this.broadcastChannel = null;
+
+        if (this._disableAutoLoopRequests) {
+            console.warn(`[Broadcast] Public polling fallback blocked (auto loops disabled): ${reason}`);
+            return;
+        }
+
         console.warn(`[Broadcast] Switching public entries to polling (${reason})`);
         await this.broadcastPublicAPI();
     }
@@ -378,6 +391,12 @@ export class BroadcastManager {
         }
 
         this.privateBroadcastChannel = null;
+
+        if (this._disableAutoLoopRequests) {
+            console.warn(`[Broadcast] Private polling fallback blocked (auto loops disabled): ${reason}`);
+            return;
+        }
+
         console.warn(`[Broadcast] Switching private messages to polling (${reason})`);
         await this.broadcastPrivateAPI();
     }
@@ -501,6 +520,11 @@ export class BroadcastManager {
         };
 
         await syncPublicEntries();
+
+        if (this._disableAutoLoopRequests) {
+            console.warn('[Broadcast] Public polling interval disabled');
+            return;
+        }
 
         const intervalId = setInterval(() => {
             syncPublicEntries();
@@ -641,6 +665,11 @@ export class BroadcastManager {
         };
 
         await syncPrivateMessages();
+
+        if (this._disableAutoLoopRequests) {
+            console.warn('[Broadcast] Private polling interval disabled');
+            return;
+        }
 
         const intervalId = setInterval(() => {
             syncPrivateMessages();
