@@ -6,11 +6,88 @@ export class BroadcastManager {
         this.app = app;
         this.unreadBadgeCount = null; // Cache for unread count, null means needs refresh
         this._privateRealtimeRecovering = false;
+        this._publicRealtimeRecovering = false;
         this._publicRefreshTimer = null;
 
         // Do NOT fail here if the CDN hasn't loaded yet.
         // We'll try to create the client lazily when realtime is actually needed.
         this._initSupabase();
+    }
+
+    async _attemptPublicRealtimeReconnectThenFallback(reason = 'unknown') {
+        if (this._publicRealtimeRecovering) return;
+        this._publicRealtimeRecovering = true;
+
+        let fallbackReason = null;
+
+        try {
+            const app = this.app;
+            if (!app.user || app.user.is_anonymous === true) return;
+
+            const existingChannel = this.broadcastChannel;
+            const isPollingChannel = existingChannel?.type === 'public-polling';
+            if (isPollingChannel) return;
+
+            if (existingChannel && this.supabase?.removeChannel) {
+                try {
+                    await this.supabase.removeChannel(existingChannel);
+                } catch (removeError) {
+                    console.warn('[Broadcast] Failed to remove public realtime channel before reconnect:', removeError);
+                }
+            }
+
+            this.broadcastChannel = null;
+
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            if (!app.user || app.user.is_anonymous === true) return;
+
+            if (!this._initSupabase()) {
+                fallbackReason = `supabase unavailable after reconnect attempt (${reason})`;
+                return;
+            }
+
+            this._ensureRealtimeAuth();
+            await this.broadcastPublic();
+
+            const hasRealtimeChannel = this.broadcastChannel && this.broadcastChannel.type !== 'public-polling';
+            if (hasRealtimeChannel) {
+                console.log('[Broadcast] Reconnected public realtime channel successfully');
+                return;
+            }
+
+            fallbackReason = `reconnect did not subscribe (${reason})`;
+        } catch (error) {
+            console.error('[Broadcast] Public realtime reconnect attempt failed:', error);
+            fallbackReason = `reconnect error (${reason})`;
+        } finally {
+            this._publicRealtimeRecovering = false;
+        }
+
+        if (fallbackReason) {
+            await this._switchPublicRealtimeToPolling(fallbackReason);
+        }
+    }
+
+    async _switchPublicRealtimeToPolling(reason = 'unknown') {
+        if (this._publicRealtimeRecovering) return;
+
+        const existingChannel = this.broadcastChannel;
+        if (existingChannel?.type === 'public-polling') return;
+
+        const isRealtimeChannel = existingChannel && existingChannel.type !== 'public-polling';
+
+        if (isRealtimeChannel && this.supabase?.removeChannel) {
+            try {
+                await this.supabase.removeChannel(existingChannel);
+            } catch (removeError) {
+                console.warn('[Broadcast] Failed to remove public realtime channel during fallback:', removeError);
+            }
+        }
+
+        this.broadcastChannel = null;
+        console.warn(`[Broadcast] Switching public entries to polling (${reason})`);
+        await this.broadcastPublicAPI();
     }
 
     _schedulePublicViewRefresh() {
@@ -390,7 +467,6 @@ export class BroadcastManager {
         const app = this.app;
         if (!app.user || app.user.is_anonymous === true) return;
 
-        // If Supabase isn't available, fall back to API polling so the app still works
         if (!this._initSupabase()) {
             console.warn('[Broadcast] Supabase not available, falling back to public polling');
             return this.broadcastPublicAPI();
@@ -398,19 +474,14 @@ export class BroadcastManager {
 
         if (this.broadcastChannel) return;
 
-        this.broadcastChannel = this.supabase.channel('diary:entries', { config: { private: true } })
+        const channel = this.supabase.channel('diary:entries', { config: { private: true } });
 
-            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'diary_entries' }, async (payload) => {
+        this.broadcastChannel = channel
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'diary_entries' }, (payload) => {
                 const data = payload.new;
                 if (data.fire_time && new Date(data.fire_time) > new Date()) return;
 
                 const newEntry = app._processDiaryEntry(data, null);
-
-                // hydrate like/dislike in background for this new entry
-                if (app.likeDislikeManager) {
-                    await app.loadLikeDislikeDataForEntries([newEntry.id], [newEntry]);
-                }
-
                 app._upsertEntryInDateCache(newEntry, data.date);
 
                 if (app.isEntryFeedView) {
@@ -421,15 +492,9 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
             })
-
-            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'diary_entries' }, async (payload) => {
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'diary_entries' }, (payload) => {
                 const data = payload.new;
                 const updatedEntry = app._processDiaryEntry(data, null);
-
-                if (app.likeDislikeManager) {
-                    await app.loadLikeDislikeDataForEntries([updatedEntry.id], [updatedEntry]);
-                }
-
                 app._upsertEntryInDateCache(updatedEntry, data.date);
 
                 if (app.isEntryFeedView) {
@@ -440,7 +505,6 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
             })
-
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'diary_entries' }, (payload) => {
                 const deletedId = payload.old?.id;
                 if (!deletedId) return;
@@ -455,11 +519,9 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
             })
-
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'polls' }, async (payload) => {
                 const data = payload.new;
 
-                // optimistic poll shape (options not in realtime payload)
                 const optimisticPoll = {
                     id: data.id,
                     user_id: data.user_id,
@@ -474,6 +536,7 @@ export class BroadcastManager {
                 };
 
                 app._upsertEntryInDateCache(optimisticPoll, data.date);
+
                 if (app.isEntryFeedView) {
                     app.upsertFeedItem(optimisticPoll);
                     app.renderEntryFeedFromState({ preserveScroll: true });
@@ -481,25 +544,10 @@ export class BroadcastManager {
                     if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
                     app.renderCalendar();
                 }
-
-                // background hydrate full poll (options + votes)
-                const fullPoll = await app.hydratePollForRealtime(data.id, data.date);
-                if (fullPoll) {
-                    app._upsertEntryInDateCache(fullPoll, data.date);
-                    if (app.isEntryFeedView) {
-                        app.upsertFeedItem(fullPoll);
-                        app.renderEntryFeedFromState({ preserveScroll: true });
-                    } else if (app.selectedDate === data.date) {
-                        app.showEntries(app.selectedDate);
-                    }
-                }
             })
-
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'polls' }, async (payload) => {
                 const data = payload.new;
-
-                const fullPoll = await app.hydratePollForRealtime(data.id, data.date);
-                const pollToApply = fullPoll || {
+                const optimisticPoll = {
                     id: data.id,
                     user_id: data.user_id,
                     question: data.question,
@@ -512,17 +560,16 @@ export class BroadcastManager {
                     date: data.date
                 };
 
-                app._upsertEntryInDateCache(pollToApply, data.date);
+                app._upsertEntryInDateCache(optimisticPoll, data.date);
 
                 if (app.isEntryFeedView) {
-                    app.upsertFeedItem(pollToApply);
+                    app.upsertFeedItem(optimisticPoll);
                     app.renderEntryFeedFromState({ preserveScroll: true });
                 } else {
                     if (app.selectedDate === data.date) app.showEntries(app.selectedDate);
                     app.renderCalendar();
                 }
             })
-
             .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'polls' }, (payload) => {
                 const deletedId = payload.old?.id;
                 if (!deletedId) return;
@@ -537,10 +584,32 @@ export class BroadcastManager {
                     app.renderCalendar();
                 }
             })
+            .on('error', async (error) => {
+                console.error('[Broadcast] Public entries channel error:', error);
+                if (this._isSocketClosed1001Error(error)) {
+                    await this._attemptPublicRealtimeReconnectThenFallback('socket closed 1001');
+                }
+            })
+            .on('close', async () => {
+                console.log('[Broadcast] Public entries channel closed');
+                if (app.user && app.user.is_anonymous !== true) {
+                    await this._attemptPublicRealtimeReconnectThenFallback('channel close event');
+                }
+            })
+            .subscribe(async (status, err) => {
+                if (err) {
+                    console.error('[Broadcast] Public entries channel subscription error:', err);
+                    if (this._isSocketClosed1001Error(err)) {
+                        await this._attemptPublicRealtimeReconnectThenFallback('subscription socket closed 1001');
+                        return;
+                    }
+                }
 
-            .subscribe((status) => {
                 if (status === 'SUBSCRIBED') {
                     console.log('[Broadcast] Subscribed to public realtime channel');
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    console.warn('[Broadcast] Public realtime unavailable, attempting reconnect. Status:', status);
+                    await this._attemptPublicRealtimeReconnectThenFallback(`status ${status}`);
                 } else {
                     console.log('[Broadcast] Public channel status:', status);
                 }
