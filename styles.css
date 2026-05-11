@@ -2393,7 +2393,7 @@ label {
 .conversation-header {
     display: flex;
     align-items: center;
-    padding: 15px;
+    padding: 0 15px 15px 15px;
     /* background: var(--entry-bg); */
     border-bottom: 1px solid var(--border-color);
     gap: 10px;
