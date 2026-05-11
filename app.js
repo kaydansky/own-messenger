@@ -512,7 +512,6 @@ class DiaryApp {
 
         const icon = notificationsBtn.querySelector('i');
         const span = notificationsBtn.querySelector('span');
-        const hasDismissed = localStorage.getItem('notificationBannerDismissed');
 
         icon.className = 'bi bi-bell';
         span.setAttribute('data-i18n', 'turnOnNotifications');
@@ -529,22 +528,18 @@ class DiaryApp {
 
             // data is now a boolean (true/false) from the backend
             this.isNotificationsEnabled = result.data === true;
-            this.showToast('hasDismissed', hasDismissed);
+            
             if (this.isNotificationsEnabled) {
                 icon.className = 'bi bi-bell-slash';
                 span.setAttribute('data-i18n', 'turnOffNotifications');
                 span.textContent = this.t('turnOffNotifications');
-            } else if (!hasDismissed) {
+            } else {
                 this.showToast('hasDismissed', hasDismissed);
                 try {
                     await this.subscribeToNotifications();
                 } catch (error) {
-                    // this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
-                } finally {
-                    this.showToast('subscribed');
+                    this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
                 }
-            } else {
-                // this.showToast(this.t('notificationsDisabled'), 'warn');
             }
         } catch (error) {
             console.error('Failed to update notification button state:', error);
