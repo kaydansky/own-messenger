@@ -1,4 +1,4 @@
-const CACHE_NAME = 'diary-cloud-v1.12.13';
+const CACHE_NAME = 'diary-cloud-v1.12.14';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 

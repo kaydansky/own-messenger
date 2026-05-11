@@ -513,7 +513,7 @@ class DiaryApp {
         const icon = notificationsBtn.querySelector('i');
         const span = notificationsBtn.querySelector('span');
 
-        icon.className = 'bi bi-bell';
+        icon.className = 'fa-solid fa-bell';
         span.setAttribute('data-i18n', 'turnOnNotifications');
         span.textContent = this.t('turnOnNotifications');
 
@@ -530,7 +530,7 @@ class DiaryApp {
             this.isNotificationsEnabled = result.data === true;
             
             if (this.isNotificationsEnabled) {
-                icon.className = 'bi bi-bell-slash';
+                icon.className = 'fa-solid fa-bell-slash';
                 span.setAttribute('data-i18n', 'turnOffNotifications');
                 span.textContent = this.t('turnOffNotifications');
             } else {
@@ -761,7 +761,7 @@ class DiaryApp {
         const theme = savedTheme || systemTheme;
 
         document.documentElement.setAttribute('data-theme', theme);
-        this.themeIcon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+        this.themeIcon.className = theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
 
         // Bind once: auto-update only while there is NO user-selected theme in localStorage
         if (!this._systemThemeListenerBound && mql) {
@@ -773,7 +773,7 @@ class DiaryApp {
 
                 const nextTheme = e.matches ? 'dark' : 'light';
                 document.documentElement.setAttribute('data-theme', nextTheme);
-                this.themeIcon.className = nextTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+                this.themeIcon.className = nextTheme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
             };
 
             if (typeof mql.addEventListener === 'function') {
@@ -5097,7 +5097,7 @@ class DiaryApp {
         document.documentElement.setAttribute('data-theme', newTheme);
         localStorage.setItem('theme', newTheme);
         
-        this.themeIcon.className = newTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+        this.themeIcon.className = newTheme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
         this.hideHeaderMenu();
     }
 
