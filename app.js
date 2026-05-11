@@ -535,10 +535,13 @@ class DiaryApp {
                 span.setAttribute('data-i18n', 'turnOffNotifications');
                 span.textContent = this.t('turnOffNotifications');
             } else if (!hasDismissed) {
+                this.showToast('hasDismissed', hasDismissed);
                 try {
                     await this.subscribeToNotifications();
                 } catch (error) {
                     this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
+                } finally {
+                    this.showToast('subscribed');
                 }
             } else {
                 this.showToast(this.t('notificationsDisabled'), 'warn');
