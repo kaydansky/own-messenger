@@ -529,7 +529,7 @@ class DiaryApp {
 
             // data is now a boolean (true/false) from the backend
             this.isNotificationsEnabled = result.data === true;
-
+            this.showToast('hasDismissed', hasDismissed);
             if (this.isNotificationsEnabled) {
                 icon.className = 'bi bi-bell-slash';
                 span.setAttribute('data-i18n', 'turnOffNotifications');
