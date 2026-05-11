@@ -235,40 +235,19 @@ body::-webkit-scrollbar {
 }
 
 .main-tab {
-    flex: 1;
-    padding: 14px 12px 12px;
     border: none;
-    background: var(--day-bg);
     color: var(--text-color);
     cursor: pointer;
-    transition: all 0.3s;
-    font-size: 1rem;
-    font-weight: 500;
-    text-align: center;
-    border-radius: 12px 12px 0 0;
-    border: 1px solid var(--border-color);
-    border-bottom: none;
-    position: relative;
-    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.05);
-    margin-top: 4px;
 }
 
-.main-tab:not(.active):hover {
+/* .main-tab:not(.active):hover {
     background: var(--day-hover);
     transform: translateY(-2px);
     box-shadow: 0 -4px 8px rgba(0, 0, 0, 0.1);
-}
+} */
 
 .main-tab.active {
-    background: var(--container-bg);
     color: var(--text-color);
-    font-weight: 600;
-    margin-top: 0;
-    padding-top: 16px;
-    box-shadow: 0 -4px 8px rgba(0, 0, 0, 0.1);
-    border-bottom: 1px solid var(--container-bg);
-    z-index: 3;
-    transform: translateY(0);
 }
 
 .main-tabs-content {
@@ -1673,14 +1652,14 @@ label {
     }
 
     /* Tab adjustments for tablet */
-    .main-tab {
+    /* .main-tab {
         padding: 12px 8px 10px;
         font-size: 0.95rem;
-    }
+    } */
     
-    .main-tab.active {
+    /* .main-tab.active {
         padding-top: 14px;
-    }
+    } */
     
     .main-tabs-content {
         padding: 5px;
@@ -1791,15 +1770,15 @@ label {
     }
 
     /* Tab adjustments for mobile */
-    .main-tab {
+    /* .main-tab {
         padding: 10px 6px 8px;
         font-size: 0.9rem;
         border-radius: 6px 6px 0 0;
-    }
+    } */
     
-    .main-tab.active {
+    /* .main-tab.active {
         padding-top: 12px;
-    }
+    } */
     
     .main-tabs-content {
         padding: 5px;

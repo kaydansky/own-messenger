@@ -170,19 +170,20 @@
 
         <div class="content">
             <div class="main-tabs">
-                <div class="main-tabs-nav">
+                <!-- <div class="main-tabs-nav">
                     <button class="main-tab active" data-tab="chatTab">Общий чат</button>
                     <button class="main-tab" data-tab="contactsTab">Контакты<span class="tab-badge hidden" id="contactsTabBadge"></span></button>
-                </div>
+                </div> -->
                 <div class="main-tabs-content">
+                    <div class="icon-menu">
+                        <span class="icon-menu-item main-tab" data-tab="chatTab" id="btnFeedView"><i class="fa-solid fa-user-group"></i></span>
+                        <span class="icon-menu-item" id="btnCalendarView"><i class="fa-solid fa-calendar-days"></i></span>
+                        <span class="icon-menu-item" id="openCalendarBtn"><i class="fa-solid fa-calendar-plus"></i></span>
+                        <span class="icon-menu-item" id="closeCalendarBtn"><i class="fa-solid fa-calendar-minus"></i></span>
+                        <span class="icon-menu-item" id="toggleSearch"><i class="fa-solid fa-magnifying-glass"></i></span>
+                        <span class="icon-menu-item main-tab" data-tab="contactsTab"><i class="fa-solid fa-user"></i><span class="tab-badge hidden" id="contactsTabBadge"></span></span>
+                    </div>
                     <div class="tab-pane active" id="chatTab">
-                        <div class="icon-menu">
-                            <span class="icon-menu-item" id="toggleSearch"><i class="fa-solid fa-magnifying-glass"></i></span>
-                            <span class="icon-menu-item" id="btnCalendarView"><i class="fa-solid fa-calendar-days"></i></span>
-                            <span class="icon-menu-item" id="openCalendarBtn"><i class="fa-solid fa-calendar-plus"></i></span>
-                            <span class="icon-menu-item" id="closeCalendarBtn"><i class="fa-solid fa-calendar-minus"></i></span>
-                            <span class="icon-menu-item hidden" id="btnFeedView"><i class="fa-solid fa-comments"></i></span>
-                        </div>
                         <div class="search-container hidden" id="searchContainer">
                             <div class="search-input-wrapper">
                                 <input type="text" autocomplete="off" class="search-box" id="searchInput" data-i18n-placeholder="searchPlaceholder">
