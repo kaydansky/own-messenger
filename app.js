@@ -816,6 +816,7 @@ class DiaryApp {
         this.searchInput.setAttribute('readonly', 'readonly');
         setTimeout(() => this.searchInput.removeAttribute('readonly'), 100);
         this.searchResults = document.getElementById('searchResults');
+        this.searchClear = document.getElementById('searchClear');
         this.headerMenuToggle = document.getElementById('headerMenuToggle');
         this.headerDropdown = document.getElementById('headerDropdown');
         this.toggleThemeBtn = document.getElementById('toggleThemeBtn');
@@ -996,6 +997,22 @@ class DiaryApp {
         // Debounced search input to reduce DB queries
         this._debouncedSearch = this.debounce((e) => this.handleSearch(e.target.value), 300);
         this.searchInput.addEventListener('input', this._debouncedSearch);
+        // Update clear button visibility on input
+        this.searchInput.addEventListener('input', () => this.updateSearchClearVisibility());
+
+        // Clear search button
+        if (this.searchClear) {
+            this.searchClear.addEventListener('click', () => {
+                this.searchInput.value = '';
+                this.searchResults.classList.add('hidden');
+                // Optionally trigger search to clear results
+                this.handleSearch('');
+                this.updateSearchClearVisibility();
+            });
+        }
+
+        // Initial update of clear button visibility
+        this.updateSearchClearVisibility();
 
         // Event delegation for entry actions and image clicks
         if (this.entryList) {
@@ -1825,6 +1842,17 @@ class DiaryApp {
         }
     }
 
+    // Update visibility of search clear button
+    updateSearchClearVisibility() {
+        if (!this.searchClear) return;
+        const hasValue = this.searchInput.value.trim().length > 0;
+        if (hasValue) {
+            this.searchClear.classList.remove('hidden');
+        } else {
+            this.searchClear.classList.add('hidden');
+        }
+    }
+
     // Handle search input
     async handleSearch(query) {
         if (!query || !query.trim()) {
@@ -1833,21 +1861,6 @@ class DiaryApp {
         }
 
         const q = query.trim();
-
-        // Run both queries in parallel
-        // const [entriesResult, pollsResult] = await Promise.all([
-        //     this.supabase
-        //         .from('diary_entries')
-        //         .select('*')
-        //         .ilike('text', `%${q}%`)
-        //         .limit(10),
-        //     this.supabase
-        //         .from('polls')
-        //         .select('*')
-        //         .ilike('question', `%${q}%`)
-        //         .limit(10)
-        // ]);
-
         const result = await this.authManager.callDbAPI('search_entries_polls', { query: q }, '/api/rpc/diary');
 
         // Combine results from both queries
@@ -1887,11 +1900,26 @@ class DiaryApp {
             this.currentDate = new Date(year, month - 1, day);
             this.selectedDate = date;
             this.searchQuery = q;
-            await this.loadEntriesForMonth(year, month - 1);
-            this.showEntries(date);
-            this.scrollToEntry(entryId);
-            this.searchInput.value = '';
-            this.searchResults.classList.add('hidden');
+            this.showLoadingOverlay();
+            this._prepareBackToFeedEntry(entryId);
+
+            try {
+                if (this.isEntryFeedView) {
+                    await this.focusEntryInFeed(entryId);
+                } else {
+                    await this.loadEntriesForMonth(year, month - 1);
+                    this.showEntries(date);
+                    this.scrollToEntry(entryId);
+                }
+            } catch (e) {
+                this.showToast(this.t('noEntries'));
+                console.error(e);
+            } finally {
+                this.hideLoadingOverlay();
+            }
+                       
+            // this.searchInput.value = '';
+            // this.searchResults.classList.add('hidden');
         };
         this.searchResults.addEventListener('click', this._searchResultsClick);
 
@@ -6421,7 +6449,7 @@ async showAiPromptForm() {
 
                 const focused = await this.focusEntryInFeed(parent.id);
                 if (!focused) {
-                    this.showToast(this.t('noEntries') || 'Original entry not found in feed');
+                    this.showToast(this.t('noEntries'));
                 }
             });
 

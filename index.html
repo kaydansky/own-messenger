@@ -184,9 +184,12 @@
                             <span class="icon-menu-item hidden" id="btnFeedView"><i class="fa-solid fa-comments"></i></span>
                         </div>
                         <div class="search-container hidden" id="searchContainer">
-                            <input type="text" autocomplete="off" class="search-box" id="searchInput" data-i18n-placeholder="searchPlaceholder">
+                            <div class="search-input-wrapper">
+                                <input type="text" autocomplete="off" class="search-box" id="searchInput" data-i18n-placeholder="searchPlaceholder">
+                                <button type="button" class="search-clear hidden" id="searchClear" aria-label="Clear search">&times;</button>
+                            </div>
                             <div class="search-results hidden" id="searchResults"></div>
-                        </div>                       
+                        </div>
 
                         <div class="entry-feed hidden" id="entryFeed">
                             <div class="conversation-messages entry-feed-messages" id="entryFeedMessages">
