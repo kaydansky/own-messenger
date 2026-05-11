@@ -1,10 +1,10 @@
-const CACHE_NAME = 'diary-cloud-v1.12.11';
+const CACHE_NAME = 'diary-cloud-v1.12.12';
 const CDN_CACHE_NAME = 'diary-cloud-cdn-v1';
 const IMAGE_CACHE_NAME = 'diary-cloud-images-v1';
 
 // Add explicit notification asset defaults
 const DEFAULT_NOTIFICATION_ICON = '/assets/icons/favicon-32x32.png';
-const DEFAULT_NOTIFICATION_BADGE = '/assets/icons/favicon-32x32.png';
+const DEFAULT_NOTIFICATION_BADGE = '/assets/icons/badge-96x96.png';
 
 // Only critical app files — fail gracefully if unavailable
 const CRITICAL_ASSETS = [
