@@ -5957,6 +5957,7 @@ async showAiPromptForm() {
         localStorage.setItem('selectedTab', tabId);
 
         if (tabId === 'contactsTab') {
+            this.toggleSearchBtn.classList.add('hidden');
             this.loadContactsList(true);
         } else if (tabId === 'chatTab') {
             this.updateServiceWorkerConversationState(false, null);
