@@ -869,7 +869,7 @@ class DiaryApp {
 
     // Set up event listeners
     initEventListeners() {
-        this.toggleSearchBtn.addEventListener('click', () => this.searchContainer.classList.toggle('hidden'));
+        this.toggleSearchBtn.addEventListener('click', () => this.toggleSearch());
         this.btnCalendarView?.addEventListener('click', () => this.toggleEntryFeedView());
 
         this.btnFeedView?.addEventListener('click', () => {
