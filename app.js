@@ -4552,6 +4552,8 @@ class DiaryApp {
             } else {
                 badge.classList.add('hidden');
             }
+
+            badge.addEventListener('click', (e) => { this.handleIconMenuClick('contacts') });
         } catch (error) {
             console.error('Failed to update contacts tab badge:', error);
         }
