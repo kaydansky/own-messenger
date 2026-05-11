@@ -539,12 +539,12 @@ class DiaryApp {
                 try {
                     await this.subscribeToNotifications();
                 } catch (error) {
-                    this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
+                    // this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
                 } finally {
                     this.showToast('subscribed');
                 }
             } else {
-                this.showToast(this.t('notificationsDisabled'), 'warn');
+                // this.showToast(this.t('notificationsDisabled'), 'warn');
             }
         } catch (error) {
             console.error('Failed to update notification button state:', error);
