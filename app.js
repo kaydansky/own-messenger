@@ -699,6 +699,17 @@ class DiaryApp {
                     contactId: contactId
                 })
             });
+            
+            // Set app badge to indicate new content was added
+            if ('setAppBadge' in navigator) {
+                try {
+                    // Get current badge count or default to 0
+                    const currentCount = await navigator.getAppBadge?.() || 0;
+                    await navigator.setAppBadge(currentCount + 1);
+                } catch (badgeError) {
+                    console.warn('Failed to set app badge:', badgeError);
+                }
+            }
         } catch (error) {
             console.error('Failed to send push notification:', error);
         }

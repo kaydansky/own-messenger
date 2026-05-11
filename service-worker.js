@@ -39,7 +39,7 @@ self.addEventListener('activate', event => {
                 cacheNames
                     .filter(name => name !== CACHE_NAME && name !== CDN_CACHE_NAME && name !== IMAGE_CACHE_NAME)
                     .map(name => {
-                        console.log('Deleting old cache:', name);
+                        // console.log('Deleting old cache:', name);
                         return caches.delete(name);
                     })
             );
@@ -204,6 +204,30 @@ self.addEventListener('message', event => {
     }
 });
 
+// Helper function to set app badge
+async function setAppBadge(count = 1) {
+    if ('setAppBadge' in navigator) {
+        try {
+            await navigator.setAppBadge(count);
+            // console.log('[Service Worker] App badge set to', count);
+        } catch (error) {
+            // console.error('[Service Worker] Failed to set app badge:', error);
+        }
+    }
+}
+
+// Helper function to clear app badge
+async function clearAppBadge() {
+    if ('clearAppBadge' in navigator) {
+        try {
+            await navigator.clearAppBadge();
+            // console.log('[Service Worker] App badge cleared');
+        } catch (error) {
+            // console.error('[Service Worker] Failed to clear app badge:', error);
+        }
+    }
+}
+
 // Push notification handler
 self.addEventListener('push', event => {
     event.waitUntil((async () => {
@@ -212,7 +236,7 @@ self.addEventListener('push', event => {
         try {
             payload = event.data ? event.data.json() : {};
         } catch (error) {
-            console.error('[Service Worker] Failed to parse push payload as JSON:', error);
+            // console.error('[Service Worker] Failed to parse push payload as JSON:', error);
             payload = {};
         }
 
@@ -234,7 +258,7 @@ self.addEventListener('push', event => {
         const options = {
             body: payload.body || 'Новое сообщение | Тишинка',
             icon: DEFAULT_NOTIFICATION_ICON,
-            // badge: DEFAULT_NOTIFICATION_BADGE,
+            badge: DEFAULT_NOTIFICATION_BADGE,
             vibrate: [200, 100, 200],
             tag: 'snt-tishinka',
             renotify: true,
@@ -242,6 +266,9 @@ self.addEventListener('push', event => {
         };
 
         await self.registration.showNotification(payload.title || 'PWA Чат', options);
+        
+        // Set app badge when notification is shown
+        await setAppBadge();
     })());
 });
 
@@ -250,6 +277,9 @@ self.addEventListener('notificationclick', event => {
     event.notification.close();
     
     event.waitUntil((async () => {
+        // Clear app badge when notification is clicked
+        await clearAppBadge();
+        
         const data = event.notification?.data || {};
         const targetUrl = new URL('/', self.location.origin);
 
@@ -290,10 +320,10 @@ self.addEventListener('pushsubscriptionchange', function(event) {
         })
         .then(function(newSubscription) {
             // TODO: Send newSubscription to application server
-            console.log('New subscription:', newSubscription);
+            // console.log('New subscription:', newSubscription);
         })
         .catch(function(err) {
-            console.error('Failed to resubscribe:', err);
+            // console.error('Failed to resubscribe:', err);
         })
     );
 });
