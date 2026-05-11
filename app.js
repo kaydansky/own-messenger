@@ -510,12 +510,16 @@ class DiaryApp {
         const notificationsBtn = document.getElementById('notificationsBtn');
         if (!notificationsBtn || !this.user) return;
 
+        const icon = notificationsBtn.querySelector('i');
+        const span = notificationsBtn.querySelector('span');
+        const hasDismissed = localStorage.getItem('notificationBannerDismissed');
+
+        icon.className = 'bi bi-bell';
+        span.setAttribute('data-i18n', 'turnOnNotifications');
+        span.textContent = this.t('turnOnNotifications');
+
         try {
-            const result = await this.authManager.callDbAPI(
-                'init_push_notifications',
-                { userId: this.user.id },
-                '/api/rpc/notification'
-            );
+            const result = await this.authManager.callDbAPI('init_push_notifications', { userId: this.user.id }, '/api/rpc/notification');
 
             if (result?.error) {
                 console.error('Error checking notification state:', result.error);
@@ -526,18 +530,18 @@ class DiaryApp {
             // data is now a boolean (true/false) from the backend
             this.isNotificationsEnabled = result.data === true;
 
-            const icon = notificationsBtn.querySelector('i');
-            const span = notificationsBtn.querySelector('span');
-
             if (this.isNotificationsEnabled) {
                 icon.className = 'bi bi-bell-slash';
                 span.setAttribute('data-i18n', 'turnOffNotifications');
                 span.textContent = this.t('turnOffNotifications');
+            } else if (!hasDismissed) {
+                try {
+                    await this.subscribeToNotifications();
+                } catch (error) {
+                    this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
+                }
             } else {
                 this.showToast(this.t('notificationsDisabled'), 'warn');
-                icon.className = 'bi bi-bell';
-                span.setAttribute('data-i18n', 'turnOnNotifications');
-                span.textContent = this.t('turnOnNotifications');
             }
         } catch (error) {
             console.error('Failed to update notification button state:', error);

@@ -207,6 +207,8 @@
         loginFailed: 'Login failed',
         invalidCredentials: 'Invalid credentials',
         signupDisabled: 'Signup disabled',
+        notificationsResubscribed: 'Notifications resubscribed',
+        notificationsSubscriptionFailed: 'Failed to resubscribe to notifications',
     },
     fr: {
         appTitle: 'Journal Privé Cloud',
@@ -414,6 +416,8 @@
         loginFailed: 'Echec de connexion',
         invalidCredentials: 'Credentials invalides',
         signupDisabled: '',
+        notificationsResubscribed: 'Réinscription aux notifications réussie' ,
+        notificationsSubscriptionFailed: 'Echec de la réinscription aux notifications',
     },
     de: {
         appTitle: 'Tagebuch Cloud',
@@ -622,6 +626,8 @@
         loginFailed: '',
         invalidCredentials: '',
         signupDisabled: '',
+        notificationsResubscribed: '',
+        notificationsSubscriptionFailed: '',
     },
     ru: {
         appTitle: 'Тишинка',
@@ -830,5 +836,7 @@
         loginFailed: 'Не удалось войти',
         invalidCredentials: 'Неверные учетные данные',
         signupDisabled: 'Регистрация запрещена',
+        notificationsResubscribed: 'Подписка на уведомления обновлена',
+        notificationsSubscriptionFailed: 'Не удалось подписаться на уведомления',
     }
 };
