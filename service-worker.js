@@ -254,9 +254,6 @@ self.addEventListener('notificationclick', event => {
     event.notification.close();
     
     event.waitUntil((async () => {
-        // Clear app badge when notification is clicked
-        await clearAppBadge();
-        
         const data = event.notification?.data || {};
         const targetUrl = new URL('/', self.location.origin);
 
@@ -265,7 +262,10 @@ self.addEventListener('notificationclick', event => {
         if (data.date) targetUrl.searchParams.set('date', data.date);
         if (data.contactId) targetUrl.searchParams.set('contactId', data.contactId);
 
+        let actionPromise;
+
         try {
+            // Ищем клиенты СРАЗУ, пока жест пользователя активен
             const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
             const appClient = windowClients.find(client => {
                 try {
@@ -276,18 +276,30 @@ self.addEventListener('notificationclick', event => {
             });
 
             if (appClient) {
+                // Навигация и фокус выполняются синхронно относительно жеста
                 if (typeof appClient.navigate === 'function') {
                     await appClient.navigate(targetUrl.toString());
                 }
-                await appClient.focus();
-                return;
+                actionPromise = appClient.focus();
+            } else {
+                // Если вкладка не найдена, открываем новую СРАЗУ
+                actionPromise = clients.openWindow(targetUrl.toString());
             }
         } catch (error) {
             console.warn('Failed to match clients, opening new window:', error);
+            // Запасной вариант тоже вызывается без задержек
+            actionPromise = clients.openWindow(targetUrl.toString());
         }
 
-        // Fallback: always open a new window if we can't access clients
-        await clients.openWindow(targetUrl.toString());
+        // Ждем завершения работы с окном
+        await actionPromise;
+
+        // Очищаем бейдж приложения в самом конце, когда жест уже не важен
+        try {
+            await clearAppBadge();
+        } catch (badgeError) {
+            console.warn('Failed to clear app badge:', badgeError);
+        }
     })());
 });
 
