@@ -91,6 +91,8 @@ class DiaryApp {
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('service-worker.js')
                 .then(registration => {
+                    console.log('Service worker registered:', registration);
+                    
                     registration.addEventListener('updatefound', () => {
                         const newWorker = registration.installing;
                         newWorker.addEventListener('statechange', () => {
@@ -100,7 +102,6 @@ class DiaryApp {
                         });
                     });
                 })
-                .then(console.log('Service worker registered'))
                 .catch(err => console.error('Service worker registration failed:', err));
 
             const controllerChangeHandler = () => {

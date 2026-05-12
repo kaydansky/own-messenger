@@ -38,12 +38,16 @@ self.addEventListener('activate', event => {
             return Promise.all(
                 cacheNames
                     .filter(name => name !== CACHE_NAME && name !== CDN_CACHE_NAME && name !== IMAGE_CACHE_NAME)
-                    .map(name => {
-                        // console.log('Deleting old cache:', name);
-                        return caches.delete(name);
-                    })
+                    .map(name => caches.delete(name))
             );
         }).then(() => self.clients.claim())
+        .then(() => {
+            // Clear any existing notifications from previous service worker
+            return self.registration.getNotifications();
+        })
+        .then(notifications => {
+            notifications.forEach(notification => notification.close());
+        })
     );
 });
 
@@ -96,33 +100,6 @@ self.addEventListener('fetch', event => {
             });
         })
     );
-
-    // Cache image proxy responses to avoid re-requesting same /api/rpc/image?url=...
-    if (url.origin === self.location.origin && url.pathname === '/api/rpc/image') {
-        event.respondWith((async () => {
-            const cache = await caches.open(IMAGE_CACHE_NAME);
-            const cached = await cache.match(event.request);
-
-            if (cached) {
-                // refresh in background (stale-while-revalidate)
-                event.waitUntil(
-                    fetch(event.request).then(response => {
-                        if (response && response.ok) {
-                            return cache.put(event.request, response.clone());
-                        }
-                    }).catch(() => {})
-                );
-                return cached;
-            }
-
-            const response = await fetch(event.request);
-            if (response && response.ok) {
-                await cache.put(event.request, response.clone());
-            }
-            return response;
-        })());
-        return;
-    }
 });
 
 // Per-client state for conversation view.
@@ -288,23 +265,28 @@ self.addEventListener('notificationclick', event => {
         if (data.date) targetUrl.searchParams.set('date', data.date);
         if (data.contactId) targetUrl.searchParams.set('contactId', data.contactId);
 
-        const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-        const appClient = windowClients.find(client => {
-            try {
-                return new URL(client.url).origin === self.location.origin;
-            } catch {
-                return false;
-            }
-        });
+        try {
+            const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+            const appClient = windowClients.find(client => {
+                try {
+                    return new URL(client.url).origin === self.location.origin;
+                } catch {
+                    return false;
+                }
+            });
 
-        if (appClient) {
-            if (typeof appClient.navigate === 'function') {
-                await appClient.navigate(targetUrl.toString());
+            if (appClient) {
+                if (typeof appClient.navigate === 'function') {
+                    await appClient.navigate(targetUrl.toString());
+                }
+                await appClient.focus();
+                return;
             }
-            await appClient.focus();
-            return;
+        } catch (error) {
+            console.warn('Failed to match clients, opening new window:', error);
         }
 
+        // Fallback: always open a new window if we can't access clients
         await clients.openWindow(targetUrl.toString());
     })());
 });
