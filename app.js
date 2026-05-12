@@ -5136,6 +5136,8 @@ class DiaryApp {
             setTimeout(() => {
                 window.location.reload();
             }, 1000);
+        } finally {
+            this.subscribeToNotifications();
         }
     }
 
