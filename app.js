@@ -347,6 +347,7 @@ class DiaryApp {
         const type = params.get('type');
         
         if (!type) return;
+        
 
         if (type === 'private_message') {
             // Handle private message notification
@@ -419,11 +420,9 @@ class DiaryApp {
             // Fetch contact username
             const resultUser = await this.authManager.callDbAPI('get_user', { userId: contactUserId}, '/api/rpc/users');
             const contactUsername = resultUser?.data?.username || '?';
-            
+  
             // Navigate to contactsTab
             const switched = this.switchToContactsTab();
-            
-            if (!switched) return;
 
             // Open conversation with the contact
             await this.conversationManager.showPrivateConversation(contactUserId, contactUsername);
