@@ -1791,7 +1791,7 @@ label {
     }
 }
 
-.save-btn.spinning::before {
+.spinning::before {
     content: '\21BB';
     display: inline-block;
     margin-right: 5px;

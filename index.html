@@ -18,7 +18,7 @@
     <link rel="preload" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css"></noscript>
     <script src="https://kit.fontawesome.com/f8bd83adf0.js" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="styles.css?v=81">
+    <link rel="stylesheet" href="styles.css?v=82">
 
     <script>
     (function () {
@@ -380,7 +380,7 @@
                             <div class="conversation-messages" id="conversationMessages">
                                 <!-- Private messages will be rendered here -->
                             </div>
-                            <div class="conversation-input-container">
+                            <div class="conversation-input-container" id="privateInputContainer">
                                 <div class="conversation-emoji-picker hidden" id="conversationEmojiPicker" aria-label="Emoji picker">
                                     <button type="button" class="conversation-emoji-btn" data-emoji="😀">😀</button>
                                     <button type="button" class="conversation-emoji-btn" data-emoji="😘">😘</button>
@@ -429,7 +429,7 @@
                                         <button class="conversation-option-btn" id="conversationImageBtn" title="Прикрепить изображение">
                                             <i class="fa-solid fa-image"></i>
                                         </button>
-                                        <button class="conversation-send-btn" id="conversationSendBtn">
+                                        <button class="conversation-send-btn" id="conversationSendBtn" disabled>
                                             <i class="fa-solid fa-share"></i>
                                         </button>
                                     </div>
@@ -703,6 +703,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js?v=20"></script>
     <script src="translations.js?v=39"></script>
-    <script type="module" src="app.js?v=2"></script>
+    <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

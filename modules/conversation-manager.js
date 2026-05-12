@@ -2,6 +2,7 @@ export class ConversationManager {
     constructor(app) {
         this.app = app;
         this.conversationInput = document.getElementById('conversationInput');
+        this.conversationSendBtn = document.getElementById('conversationSendBtn');
     }
 
     async fetchPrivateConversation(contactUserId, limit = 20, beforeDate = null, beforeId = null) {
@@ -358,8 +359,7 @@ export class ConversationManager {
                 };
                 // console.log('Reply clicked: parentEntry set with id:', entry.id, 'parentEntry object:', app.parentEntry);
                 // Create and show quote display - use the parentEntry we just created
-                app.showConversationQuote(app.parentEntry);
-                // Do NOT prefill textarea with quote
+                this.showConversationQuote(app.parentEntry);
             }
         };
         
@@ -653,7 +653,6 @@ export class ConversationManager {
         const conversationAvatar = document.getElementById('conversationAvatar');
         const conversationContactName = document.getElementById('conversationContactName');
         const conversationMessages = document.getElementById('conversationMessages');
-        const conversationSendBtn = document.getElementById('conversationSendBtn');
         const tabBadge = document.getElementById('contactsTabBadge');
         tabBadge.classList.add('hidden');
 
@@ -677,6 +676,7 @@ export class ConversationManager {
                     app.currentPrivateMessageContactId = contactUserId;
                     app.imageUploadFlow = 'private-compose';
                     this.app.imageManager.handlePrivateMessageImageUpload(contactUserId);
+                    freshSendBtn.disabled = false;
                 };
                 freshImageBtn.addEventListener('click', imageClickListener);
                 freshImageBtn._imageClickListener = imageClickListener;
@@ -685,6 +685,9 @@ export class ConversationManager {
             freshInput.addEventListener('input', function() {
                 this.style.height = 'auto';
                 this.style.height = `${this.scrollHeight}px`;
+
+                const hasText = freshInput.value.trim().length > 0;
+                freshSendBtn.disabled = app.pendingPrivateMessageImageFile ? false : !hasText;
             });
 
             // Typing indicator logic
@@ -784,7 +787,6 @@ export class ConversationManager {
                     app.showToast(app.t('errorSavingEntry'));
                 } finally {
                     freshInput.disabled = false;
-                    freshSendBtn.disabled = false;
                     if (freshImageBtn) freshImageBtn.disabled = false;
                 }
             };
@@ -1228,7 +1230,8 @@ export class ConversationManager {
         }
 
         app.showLoadingOverlay();
-        conversationSendBtn.classList.add('spinning');
+        this.conversationSendBtn.textContent = '';                                                
+        this.conversationSendBtn.classList.add('spinning');
 
         try {
             let data;
@@ -1285,12 +1288,9 @@ export class ConversationManager {
             app.showToast(app.t('errorSavingEntry'));
             throw error;
         } finally {
-            if (conversationSendBtn) {
-                conversationSendBtn.classList.remove('spinning');
-                conversationSendBtn.disabled = false;
-            }
-
-            if (conversationInput) conversationInput.disabled = false;
+            this.conversationSendBtn.classList.remove('spinning');
+            this.conversationSendBtn.innerHTML = '<i class="fa-solid fa-share"></i>';
+            this.conversationSendBtn.disabled = true;
             app.hideLoadingOverlay();
         }
     }
@@ -1316,14 +1316,6 @@ export class ConversationManager {
             // Trigger auto-resize
             this.conversationInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
-
-        // Optionally change send button text to "Update"
-        // const conversationSendBtn = document.getElementById('conversationSendBtn');
-        // if (conversationSendBtn) {
-        //     const originalText = conversationSendBtn.dataset.originalText || conversationSendBtn.textContent;
-        //     conversationSendBtn.dataset.originalText = originalText;
-        //     conversationSendBtn.textContent = app.t('update') || 'Update';
-        // }
     }
 
     renderUserEntries(entries, listElement) {
@@ -1389,5 +1381,77 @@ export class ConversationManager {
         }
 
         return avatarContainer;
+    }
+
+    // Show conversation quote above input for replying to a private message
+    showConversationQuote(parentEntry) {
+        // Ensure we have a container for the quote
+        const inputContainer = document.getElementById('privateInputContainer');
+        if (!inputContainer) return;
+
+        // Remove any existing quote but don't clear parentEntry (we're setting a new one)
+        this.app.hideConversationQuote(false);
+
+        // Create quote element similar to reply-quote
+        const quoteDiv = document.createElement('div');
+        quoteDiv.className = 'reply-quote';
+        quoteDiv.id = 'conversationQuoteDisplay';
+        quoteDiv.innerHTML = `
+            <div class="reply-quote-header">
+                <span data-i18n="replyingTo">В ответ на:</span>
+                <button class="reply-quote-close" id="cancelConversationQuoteBtn" title="Отменить ответ">&times;</button>
+            </div>
+            <div class="reply-quote-author" id="conversationQuoteAuthor"></div>
+            <div class="reply-quote-text" id="conversationQuoteText"></div>
+        `;
+        // Insert before the input wrapper
+        inputContainer.prepend(quoteDiv);
+        
+        // Set content
+        document.getElementById('conversationQuoteAuthor').textContent = `— ${this.app.escapeHtml(parentEntry.username)}`;
+        
+        const quoteTextEl = document.getElementById('conversationQuoteText');
+        // Clear existing content
+        quoteTextEl.innerHTML = '';
+        // Add text
+        const textNode = document.createTextNode(parentEntry.text);
+        quoteTextEl.appendChild(textNode);
+        
+        // Add images if present
+        if (parentEntry.images && parentEntry.images.length > 0) {
+            const imagesContainer = document.createElement('div');
+            imagesContainer.className = 'conversation-quote-images';
+            
+            parentEntry.images.forEach(imgUrl => {
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'conversation-quote-image-wrapper';
+                const img = document.createElement('img');
+                img.src = imgUrl;
+                img.className = 'conversation-quote-thumbnail';
+                img.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.imageManager.showImageModal(imgUrl);
+                });
+                imgWrapper.appendChild(img);
+                imagesContainer.appendChild(imgWrapper);
+            });
+            
+            quoteTextEl.appendChild(imagesContainer);
+        }
+
+        // Add click handler to navigate to parent message (click on quote)
+        quoteDiv.addEventListener('click', (e) => {
+            if (e.target.closest('.reply-quote-close')) return; // ignore close button
+            this.app.navigateToParentMessage(parentEntry.id);
+        });
+
+        // Close button handler
+        document.getElementById('cancelConversationQuoteBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.app.hideConversationQuote();
+        });
+
+        // Store reference
+        this.app.conversationQuoteDisplay = quoteDiv;
     }
 }
