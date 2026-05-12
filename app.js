@@ -2774,7 +2774,7 @@ class DiaryApp {
             //     this.showUserEntriesModal(poll.user_id, poll.username);
             // });
 
-            const pollTime = poll.createdAt ? new Date(poll.createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+            const pollTime = poll.createdAt ? new Date(poll.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false, day: 'numeric', month: 'long' }) : '';
             const timeSpan = document.createElement('span');
             timeSpan.innerHTML = ` &bull; ${pollTime} <br> `;
             authorDiv.appendChild(usernameSpan);
@@ -6383,6 +6383,41 @@ async showAiPromptForm() {
         const message = document.createElement('div');
         const isOwn = !!(this.user && entry.user_id === this.user.id);
 
+        let longPressTimer = null;
+        const startLongPress = (e) => {
+            longPressTimer = setTimeout(() => {
+                // Check authentication like in app.js
+                if (!this.user || this.user.is_anonymous === true) {
+                    return;
+                }
+
+                if (entry?.type === 'poll') {
+                    this.showPollActionsModal(entry.id, entry.date, entry);
+                } else {
+                    this.showEntryActionsModal(entry.id, entry.date, entry);
+                }
+            }, 600);
+        };
+
+        const cancelLongPress = (e) => {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+        };
+
+        message.style.userSelect = 'none';
+        message.style.webkitUserSelect = 'none';
+        message.addEventListener('touchstart', startLongPress, { passive: true });
+        message.addEventListener('touchend', cancelLongPress, { passive: false });
+        message.addEventListener('touchmove', cancelLongPress, { passive: false });
+        message.addEventListener('touchcancel', cancelLongPress, { passive: false });
+        message.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+        message.addEventListener('selectstart', (e) => { e.preventDefault(); });
+        message.addEventListener('mousedown', startLongPress);
+        message.addEventListener('mouseup', cancelLongPress);
+        message.addEventListener('mouseleave', cancelLongPress);
+
         // const navigateToEntry = () => {
         //     if (!entry?.date) return;
 
@@ -6551,7 +6586,9 @@ async showAiPromptForm() {
             time.innerHTML = `<span class="time-to-left">${createdAt.toLocaleTimeString('ru-RU', {
                 hour: '2-digit',
                 minute: '2-digit',
-                hour12: false
+                hour12: false,
+                day: 'numeric',
+                month: 'long'
             })}</span>`;
         }
 

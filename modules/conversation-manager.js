@@ -1130,7 +1130,9 @@ export class ConversationManager {
                 timeSpan.appendChild(emojiSpan);
             }
             
-            const timeText = document.createTextNode(messageDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }));
+            const timeText = document.createTextNode(messageDate.toLocaleTimeString('ru-RU', { 
+                hour: '2-digit', minute: '2-digit', hour12: false, day: 'numeric', month: 'long' 
+            }));
             timeSpan.appendChild(timeText);
 
             // Add read status check mark for sent messages
