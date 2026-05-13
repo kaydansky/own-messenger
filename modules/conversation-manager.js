@@ -792,7 +792,6 @@ export class ConversationManager {
             };
 
             const sendMessage = originalSendMessage;
-
             freshSendBtn.onclick = sendMessage;
             // Enter key creates new line instead of sending
             // Users can click the send button to send messages
@@ -1238,48 +1237,48 @@ export class ConversationManager {
         try {
             let data;
 
-            if (app.editingEntryId && app.currentEntryIsPrivate) {
-                // existing edit path unchanged
-                // ...
-            } else {
-                if (hasPendingImage) {
-                    const compressedBlob = await app.compressImage(app.pendingPrivateMessageImageFile, 1920, 1920);
-                    const imageUrl = await app.saveImage(compressedBlob);
-                    payload.images = [imageUrl];
-                }
-
-                const resultInsert = await this.app.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
-                if (resultInsert?.error) throw resultInsert.error;
-
-                const conversationContainer = document.getElementById('conversationMessages');
-                if (conversationContainer) {
-                    const senderUsername = app.user.user_metadata?.username || null;
-                    const tempEntry = {
-                        id: resultInsert.data.id,
-                        user_id: resultInsert.data.sender_id,
-                        username: senderUsername,
-                        text: resultInsert.data.message_text,
-                        images: resultInsert.data.images || payload.images || [],
-                        createdAt: resultInsert.data.created_at,
-                        type: 'entry',
-                        contact_id: contactUserId,
-                        parentEntry: app.parentEntry || null
-                    };
-                    if (!Array.isArray(app.conversationMessages)) app.conversationMessages = [];
-                    app.conversationMessages.push(tempEntry);
-                    this.renderConversationMessages([tempEntry], conversationContainer);
-                    conversationContainer.scrollTop = conversationContainer.scrollHeight;
-                }
-
-                await app.sendPushNotification(
-                    'private_message',
-                    resultInsert.data.id,
-                    app.truncateMessage(resultInsert.data.message_text || app.t('entryContainsImages')),
-                    contactUserId
-                );
-
-                app.clearPendingPrivateMessageImage();
+            if (hasPendingImage) {
+                const compressedBlob = await app.compressImage(app.pendingPrivateMessageImageFile, 1920, 1920);
+                const imageUrl = await app.saveImage(compressedBlob);
+                payload.images = [imageUrl];
             }
+
+            if (app.editingEntryId && app.currentEntryIsPrivate) {
+                payload.edited = true;
+                payload.id = app.editingEntryId;
+            }
+
+            const resultInsert = await this.app.authManager.callDbAPI('save_private_message', { payload }, '/api/rpc/private');
+            if (resultInsert?.error) throw resultInsert.error;
+
+            const conversationContainer = document.getElementById('conversationMessages');
+            if (conversationContainer) {
+                const senderUsername = app.user.user_metadata?.username || null;
+                const tempEntry = {
+                    id: resultInsert.data.id,
+                    user_id: resultInsert.data.sender_id,
+                    username: senderUsername,
+                    text: resultInsert.data.message_text,
+                    images: resultInsert.data.images || payload.images || [],
+                    createdAt: resultInsert.data.created_at,
+                    type: 'entry',
+                    contact_id: contactUserId,
+                    parentEntry: app.parentEntry || null
+                };
+                if (!Array.isArray(app.conversationMessages)) app.conversationMessages = [];
+                if (!app.editingEntryId) app.conversationMessages.push(tempEntry);
+                this.renderConversationMessages([tempEntry], conversationContainer);
+                conversationContainer.scrollTop = conversationContainer.scrollHeight;
+            }
+
+            await app.sendPushNotification(
+                'private_message',
+                resultInsert.data.id,
+                app.truncateMessage(resultInsert.data.message_text || app.t('entryContainsImages')),
+                contactUserId
+            );
+
+            app.clearPendingPrivateMessageImage();
 
             // ... existing cleanup code ...
             app.hideConversationQuote();
