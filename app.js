@@ -533,12 +533,33 @@ class DiaryApp {
                 icon.className = 'bi bi-bell-slash';
                 span.setAttribute('data-i18n', 'turnOffNotifications');
                 span.textContent = this.t('turnOffNotifications');
-            } else {
-                try {
-                    await this.subscribeToNotifications();
-                } catch (error) {
-                    this.showToast(this.t('notificationsSubscriptionFailed'), 'warn');
+                
+                // Verify the browser subscription still exists
+                if ('serviceWorker' in navigator && 'PushManager' in window) {
+                    try {
+                        const registration = await navigator.serviceWorker.ready;
+                        const subscription = await registration.pushManager.getSubscription();
+                        if (!subscription) {
+                            // Browser subscription is missing but DB says we're subscribed
+                            // This can happen if browser cleared storage or subscription expired
+                            await this.subscribeToNotifications();
+                            console.warn('Browser subscription missing but DB says subscribed');
+                            // We could auto-resubscribe here, but for now just update UI
+                            this.isNotificationsEnabled = false;
+                            icon.className = 'bi bi-bell';
+                            span.setAttribute('data-i18n', 'turnOnNotifications');
+                            span.textContent = this.t('turnOnNotifications');
+                        }
+                    } catch (error) {
+                        console.warn('Error verifying browser subscription:', error);
+                    }
                 }
+            } else {
+                // Don't auto-subscribe - let user click the button
+                // Just update UI to show "turn on notifications"
+                icon.className = 'bi bi-bell';
+                span.setAttribute('data-i18n', 'turnOnNotifications');
+                span.textContent = this.t('turnOnNotifications');
             }
         } catch (error) {
             console.error('Failed to update notification button state:', error);
@@ -582,7 +603,17 @@ class DiaryApp {
                 });
             }
 
-            const result = await this.authManager.callDbAPI('subscribe_user', { userId: this.user.id, subscription: subscription.toJSON() }, '/api/rpc/notification');
+            // Manually construct subscription object instead of using toJSON()
+            // Some browsers omit fields from toJSON()
+            const subscriptionData = {
+                endpoint: subscription.endpoint,
+                keys: {
+                    p256dh: this.arrayBufferToBase64(subscription.getKey('p256dh')),
+                    auth: this.arrayBufferToBase64(subscription.getKey('auth'))
+                }
+            };
+            
+            const result = await this.authManager.callDbAPI('subscribe_user', { userId: this.user.id, subscription: subscriptionData }, '/api/rpc/notification');
             if (result?.error) {
                 // If subscription already exists in DB, treat as success
                 const isDuplicate = result.error.message && result.error.message.includes('duplicate key value violates unique constraint');
@@ -600,12 +631,26 @@ class DiaryApp {
     // Unsubscribe from notifications
     async unsubscribeFromNotifications() {
         try {
+            let endpoint = null;
+            // Get current subscription endpoint if available
+            if ('serviceWorker' in navigator && 'PushManager' in window) {
+                try {
+                    const registration = await navigator.serviceWorker.ready;
+                    const subscription = await registration.pushManager.getSubscription();
+                    if (subscription) {
+                        endpoint = subscription.endpoint;
+                    }
+                } catch (error) {
+                    console.warn('Could not get current subscription:', error);
+                }
+            }
+            
             const result = await this.authManager.callDbAPI(
                 'un_subscribe_user',
-                { userId: this.user.id },
+                { userId: this.user.id, endpoint },
                 '/api/rpc/notification'
             );
-            if (result?.error) throw result.error; // Fixed: was `throw error`
+            if (result?.error) throw result.error;
             
             await this.updateNotificationButtonState();
             this.showToast(this.t('notificationsDisabled'));
@@ -676,6 +721,16 @@ class DiaryApp {
             outputArray[i] = rawData.charCodeAt(i);
         }
         return outputArray;
+    }
+
+    // Convert ArrayBuffer to Base64 string
+    arrayBufferToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
     }
 
     // Send push notification to all users except author (or to contact_id for private messages)

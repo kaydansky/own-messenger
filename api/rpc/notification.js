@@ -28,7 +28,8 @@ export default async function handler(req, res) {
             return res.status(200).json(result);
         }
         case 'un_subscribe_user': {
-            const result = await unSubscribeUser(supabase, userId);
+            const { endpoint } = req.body;
+            const result = await unSubscribeUser(supabase, userId, endpoint);
             return res.status(200).json(result);
         }
     }

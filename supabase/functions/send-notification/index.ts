@@ -92,7 +92,7 @@ serve(async (req) => {
       // Fetch subscription only for the contact user
       const result = await supabaseClient
         .from('push_subscriptions')
-        .select('subscription, user_id')
+        .select('subscription, user_id, endpoint, p256dh, auth')
         .eq('user_id', contactId)
       subscriptionsData = result.data
       subError = result.error
@@ -100,7 +100,7 @@ serve(async (req) => {
       // Fetch subscriptions for all users except author
       const result = await supabaseClient
         .from('push_subscriptions')
-        .select('subscription, user_id')
+        .select('subscription, user_id, endpoint, p256dh, auth')
         .neq('user_id', userId)
       subscriptionsData = result.data
       subError = result.error
@@ -117,11 +117,15 @@ serve(async (req) => {
     }
 
     // === DEDUPLICATION: Remove duplicate subscriptions by endpoint ===
-    const uniqueSubs = new Map<string, { subscription: any; user_id: string }>()
-    for (const { subscription, user_id } of subscriptionsData) {
-      const endpoint = subscription?.endpoint
+    const uniqueSubs = new Map<string, { subscription: any; user_id: string; endpoint: string }>()
+    for (const row of subscriptionsData) {
+      const endpoint = row.endpoint || row.subscription?.endpoint
       if (endpoint && !uniqueSubs.has(endpoint)) {
-        uniqueSubs.set(endpoint, { subscription, user_id })
+        uniqueSubs.set(endpoint, {
+          subscription: row.subscription,
+          user_id: row.user_id,
+          endpoint: endpoint
+        })
       }
     }
 
@@ -154,8 +158,8 @@ serve(async (req) => {
     const payload = JSON.stringify({
       title: notificationTitle,
       body: message,
-      icon: `${siteUrl}/assets/icons/icon.svg`,
-      badge: `${siteUrl}/assets/icons/icon.svg`,
+      icon: `${siteUrl}/assets/icons/android-chrome-192x192.png`,
+      badge: `${siteUrl}/assets/icons/badge-96x96.png`,
       data: {
         url: '/',
         date: date,
