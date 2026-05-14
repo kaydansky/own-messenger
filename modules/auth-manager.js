@@ -275,7 +275,8 @@ const signInBtn = document.getElementById('signInBtn');
             const username = document.getElementById('authUsername').value;
             const password = document.getElementById('authPassword').value;
             const email = oldUsers.includes(username) ? username : this.compileEmailFromUsername(username);
-
+            console.log(email);
+            return;
             if (authSubmitSignUp.hasAttribute('active')) {
                 const passwordRepeatValue = passwordRepeat.value;
                 if (password !== passwordRepeatValue) {
@@ -310,7 +311,7 @@ const signInBtn = document.getElementById('signInBtn');
 
     compileEmailFromUsername(username) {
         let hash = 5381;
-        const str = username.toLowerCase();
+        const str = username.toLowerCase().trim();
         for (let i = 0; i < str.length; i++) {
             hash = (hash * 33) ^ str.charCodeAt(i);
         }
