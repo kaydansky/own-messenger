@@ -275,8 +275,7 @@ const signInBtn = document.getElementById('signInBtn');
             const username = document.getElementById('authUsername').value;
             const password = document.getElementById('authPassword').value;
             const email = oldUsers.includes(username) ? username : this.compileEmailFromUsername(username);
-            console.log(email);
-            return;
+            
             if (authSubmitSignUp.hasAttribute('active')) {
                 const passwordRepeatValue = passwordRepeat.value;
                 if (password !== passwordRepeatValue) {
