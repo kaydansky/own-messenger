@@ -11,8 +11,8 @@ const APP_URL = 'https://snt-tishinka.vercel.app';
 
 const VERCEL_URL = 'https://snt-tishinka.vercel.app';
 
-// Poll lifetime in seconds (e.g., 3 days)
-const POLL_LIFETIME_SECONDS = 3 * 24 * 60 * 60;
+// Poll lifetime in seconds (e.g., 10 days)
+const POLL_LIFETIME_SECONDS = 10 * 24 * 60 * 60;
 
 const REGISTER_LINK_LIFETIME_SECONDS = 3 * 24 * 60 * 60; // 3 days
 

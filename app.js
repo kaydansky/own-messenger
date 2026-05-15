@@ -28,6 +28,7 @@ class DiaryApp {
         this._monthCache = new Map();
         this._imgObserver = null;
         this.currentLanguage = this.initLanguage();
+        this.pollCountdowns = new Map(); // Track active poll countdown intervals
         this.user = null;
         this.searchQuery = '';
         this.isNotificationsEnabled = false;
@@ -2389,7 +2390,7 @@ class DiaryApp {
         this.searchQuery = '';
 
         // Initialize poll countdown timers and start updates (single update manager)
-        this.updatePollCountdowns(entries);
+        this.updatePollCountdowns(entries, this.entryList);
         
         // Auto-scroll to bottom to show newest entries
         // setTimeout(() => {
@@ -2413,28 +2414,30 @@ class DiaryApp {
 
 
     // Update poll countdowns in real-time
-    updatePollCountdowns(entries) {
-        let pollCountdowns = new Map();
+    updatePollCountdowns(entries, container = document) {
         const currentPollIds = new Set();
         entries.forEach(entry => {
-            if (entry.type === 'poll' && entry.createdAt) {
+            // Check for poll by type or by poll-specific properties (options/question)
+            if ((entry.type === 'poll' || (entry.options && Array.isArray(entry.options))) && entry.createdAt) {
                 currentPollIds.add(entry.id);
             }
         });
 
         // Clear intervals for polls no longer displayed
-        for (const [pollId, intervalId] of pollCountdowns.entries()) {
+        for (const [pollId, intervalId] of this.pollCountdowns.entries()) {
             if (!currentPollIds.has(pollId)) {
                 clearInterval(intervalId);
-                pollCountdowns.delete(pollId);
+                this.pollCountdowns.delete(pollId);
             }
         }
 
         // Set up intervals for visible polls
         entries.forEach(entry => {
-            if (entry.type !== 'poll' || !entry.createdAt) return;
+            // Check for poll by type or by poll-specific properties
+            if (entry.type !== 'poll' && !(entry.options && Array.isArray(entry.options))) return;
+            if (!entry.createdAt) return;
 
-            const pollElement = document.querySelector(
+            const pollElement = container.querySelector(
             `.entry-item[data-poll-id="${entry.id}"]`
             );
             
@@ -2448,33 +2451,48 @@ class DiaryApp {
 
             const isExpired = this.isPollExpired(entry);
 
-            // Clear an old interval for already expired polls
-            if (pollCountdowns.has(entry.id) && isExpired) {
-                clearInterval(pollCountdowns.get(entry.id));
-                pollCountdowns.delete(entry.id);
+            // Clear any existing interval for this poll (DOM may have been re-rendered)
+            if (this.pollCountdowns.has(entry.id)) {
+                clearInterval(this.pollCountdowns.get(entry.id));
+                this.pollCountdowns.delete(entry.id);
             }
             
-            if (!isExpired && !pollCountdowns.has(entry.id)) {
-                const intervalId = setInterval(() => {
-                    const nowExpired = this.isPollExpired(entry);
-                    if (nowExpired) {
-                        countdownEl.textContent = this.t('pollExpired');
-                        countdownEl.classList.add('poll-expired');
-                        clearInterval(intervalId);
-                        pollCountdowns.delete(entry.id);
-                        return;
-                    }
+            if (!isExpired) {
+                // Update immediately first
+                const pollCreationTime = new Date(entry.createdAt).getTime();
+                const expirationTime = pollCreationTime + POLL_LIFETIME_SECONDS * 1000;
+                const currentTime = Date.now();
+                const timeLeft = expirationTime - currentTime;
+                
+                if (timeLeft > 0) {
+                    countdownEl.textContent = this.formatTimeRemaining(timeLeft);
+                    countdownEl.classList.remove('poll-expired');
+                    
+                    // Start interval to update every second
+                    const intervalId = setInterval(() => {
+                        const nowExpired = this.isPollExpired(entry);
+                        if (nowExpired) {
+                            countdownEl.textContent = this.t('pollExpired');
+                            countdownEl.classList.add('poll-expired');
+                            clearInterval(intervalId);
+                            this.pollCountdowns.delete(entry.id);
+                            return;
+                        }
 
-                    const pollCreationTime = new Date(entry.createdAt).getTime();
-                    const expirationTime = pollCreationTime + POLL_LIFETIME_SECONDS * 1000;
-                    const currentTime = Date.now();
-                    const timeLeft = expirationTime - currentTime;
-                    const timeRemaining = this.formatTimeRemaining(timeLeft);
-                    countdownEl.textContent = timeRemaining;
-                }, 1000);
+                        const pollCreationTime = new Date(entry.createdAt).getTime();
+                        const expirationTime = pollCreationTime + POLL_LIFETIME_SECONDS * 1000;
+                        const currentTime = Date.now();
+                        const timeLeft = expirationTime - currentTime;
+                        const timeRemaining = this.formatTimeRemaining(timeLeft);
+                        countdownEl.textContent = timeRemaining;
+                    }, 1000);
 
-                pollCountdowns.set(entry.id, intervalId);
-            } else if (isExpired) {
+                    this.pollCountdowns.set(entry.id, intervalId);
+                } else {
+                    countdownEl.textContent = this.t('pollExpired');
+                    countdownEl.classList.add('poll-expired');
+                }
+            } else {
                 countdownEl.textContent = this.t('pollExpired');
                 countdownEl.classList.add('poll-expired');
             }
@@ -6359,6 +6377,9 @@ async showAiPromptForm() {
                 this.imageManager.loadEntryImages(item.id, item.images);
             }
         });
+
+        // Initialize poll countdown timers for feed view
+        this.updatePollCountdowns(entries, this.entryFeedMessages);
     }
 
     _prepareBackToFeedEntry(childEntryId) {

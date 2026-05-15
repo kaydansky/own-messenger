@@ -1347,7 +1347,7 @@ export class ConversationManager {
 
         const polls = entries.filter(e => e.type === 'poll');
         if (polls.length > 0) {
-            app.updatePollCountdowns(polls);
+            app.updatePollCountdowns(polls, listElement);
         }
     }
 
