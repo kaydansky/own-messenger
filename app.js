@@ -5868,12 +5868,85 @@ async showAiPromptForm() {
     }
 
     _getCurrentTabId() {
+        const activePane = document.querySelector('.tab-pane.active');
+        if (activePane?.id) return activePane.id;
+
         const activeBtn = document.querySelector('.main-tab.active');
-        return activeBtn?.dataset?.tab || 'chatTab';
+        if (activeBtn?.dataset?.tab) return activeBtn.dataset.tab;
+
+        return localStorage.getItem('selectedTab') || 'chatTab';
     }
 
     _isConversationVisible() {
         return !!(this.currentViewingUserId && this.conversationSection && !this.conversationSection.classList.contains('hidden'));
+    }
+
+    _getIconMenuMode() {
+        const tabId = this._getCurrentTabId();
+        if (tabId === 'contactsTab') return 'contacts';
+        return this.isEntryFeedView ? 'feed' : 'calendar';
+    }
+
+    _setIconMenuButtonVisibility(visibleIds = [], hiddenIds = []) {
+        const contactsTabBtn = this.contactsTabBtn || document.querySelector('.icon-menu-item[data-tab="contactsTab"]');
+        const allButtons = {
+            btnFeedView: this.btnFeedView,
+            btnCalendarView: this.btnCalendarView,
+            openCalendarBtn: this.openCalendarBtn,
+            closeCalendarBtn: this.closeCalendarBtn,
+            toggleSearch: this.toggleSearchBtn,
+            contactsTabBtn
+        };
+
+        Object.keys(allButtons).forEach(key => {
+            const btn = allButtons[key];
+            if (!btn) return;
+
+            if (visibleIds.includes(key)) {
+                btn.classList.remove('hidden');
+            } else if (hiddenIds.includes(key)) {
+                btn.classList.add('hidden');
+            }
+        });
+    }
+
+    async _applyIconMenuMode(mode, { pushHistory = false, resetFeed = false } = {}) {
+        const normalizedMode = ['feed', 'contacts', 'calendar'].includes(mode) ? mode : this._getIconMenuMode();
+
+        if (normalizedMode === 'feed') {
+            await this.switchTabById('chatTab', { pushHistory: false });
+            this.entryFeed?.classList.remove('hidden');
+            this.entriesSection?.classList.add('hidden');
+            this.entryNavigation?.classList.add('hidden');
+            this._setIconMenuButtonVisibility(
+                ['btnCalendarView', 'toggleSearch', 'contactsTabBtn'],
+                ['btnFeedView', 'openCalendarBtn', 'closeCalendarBtn']
+            );
+            this.isEntryFeedView = true;
+            await this.showEntryFeedView({ reset: resetFeed });
+        } else if (normalizedMode === 'contacts') {
+            await this.switchTabById('contactsTab', { pushHistory: false });
+            this._setIconMenuButtonVisibility(
+                ['btnFeedView', 'btnCalendarView'],
+                ['contactsTabBtn', 'toggleSearch', 'openCalendarBtn', 'closeCalendarBtn']
+            );
+            this.isEntryFeedView = false;
+            this.hideEntryFeedView();
+        } else {
+            await this.switchTabById('chatTab', { pushHistory: false });
+            this.entriesSection?.classList.remove('hidden');
+            this.entryNavigation?.classList.remove('hidden');
+            this.entryFeed?.classList.add('hidden');
+            this.calendar?.classList.add('hidden');
+            this._setIconMenuButtonVisibility(
+                ['openCalendarBtn', 'contactsTabBtn', 'toggleSearch', 'btnFeedView'],
+                ['btnCalendarView', 'closeCalendarBtn']
+            );
+            this.isEntryFeedView = false;
+            this.hideEntryFeedView();
+        }
+
+        if (pushHistory) this._pushNavState({ iconMode: normalizedMode });
     }
 
     _buildNavState(overrides = {}) {
@@ -5881,6 +5954,7 @@ async showAiPromptForm() {
             __appNav: true,
             v: this._navStateVersion,
             tab: this._getCurrentTabId(),
+            iconMode: this._getIconMenuMode(),
             selectedDate: this.selectedDate || null,
             conversation: this._isConversationVisible()
                 ? {
@@ -5910,6 +5984,7 @@ async showAiPromptForm() {
         try {
             // 1) tab
             await this.switchTabById(target.tab || 'chatTab', { pushHistory: false });
+            await this._applyIconMenuMode(target.iconMode || (target.tab === 'contactsTab' ? 'contacts' : 'calendar'), { pushHistory: false, resetFeed: false });
 
             // 2) conversation
             const shouldShowConversation = !!target.conversation?.userId;
@@ -5996,72 +6071,7 @@ async showAiPromptForm() {
      * @param {'feed'|'contacts'|'calendar'} action - Which button was clicked.
      */
     async handleIconMenuClick(action) {
-        const contactsTabBtn = document.querySelector('.icon-menu-item[data-tab="contactsTab"]');
-
-        // Helper to set button visibility
-        const setButtonVisibility = (visibleIds, hiddenIds) => {
-            const allButtons = {
-                btnFeedView: this.btnFeedView,
-                btnCalendarView: this.btnCalendarView,
-                openCalendarBtn: this.openCalendarBtn,
-                closeCalendarBtn: this.closeCalendarBtn,
-                toggleSearch: this.toggleSearchBtn,
-                contactsTabBtn: contactsTabBtn
-            };
-            Object.keys(allButtons).forEach(key => {
-                const btn = allButtons[key];
-                if (!btn) return;
-                if (visibleIds.includes(key)) {
-                    btn.classList.remove('hidden');
-                } else if (hiddenIds.includes(key)) {
-                    btn.classList.add('hidden');
-                }
-            });
-        };
-
-        if (action === 'feed') {
-            // Show chat tab
-            this.switchTabById('chatTab', { pushHistory: true });
-            // Show entryFeed, hide entriesSection
-            this.entryFeed?.classList.remove('hidden');
-            this.entriesSection?.classList.add('hidden');
-            this.entryNavigation?.classList.add('hidden');
-            // Button visibility
-            setButtonVisibility(
-                ['btnCalendarView', 'toggleSearch', 'contactsTabBtn'],
-                ['btnFeedView', 'openCalendarBtn', 'closeCalendarBtn']
-            );
-            // Set feed view state
-            this.isEntryFeedView = true;
-            await this.showEntryFeedView({ reset: true });
-        } else if (action === 'contacts') {
-            // Show contacts tab
-            this.switchTabById('contactsTab', { pushHistory: true });
-            // Button visibility
-            setButtonVisibility(
-                ['btnFeedView', 'btnCalendarView'],
-                ['contactsTabBtn', 'toggleSearch', 'openCalendarBtn', 'closeCalendarBtn']
-            );
-            // Ensure feed view is hidden
-            this.isEntryFeedView = false;
-            this.hideEntryFeedView();
-        } else if (action === 'calendar') {
-            // Show chat tab
-            this.switchTabById('chatTab', { pushHistory: true });
-            // Show entriesSection and entryNavigation, hide entryFeed
-            this.entriesSection?.classList.remove('hidden');
-            this.entryNavigation?.classList.remove('hidden');
-            this.entryFeed?.classList.add('hidden');
-            this.calendar?.classList.add('hidden');
-            // Button visibility
-            setButtonVisibility(
-                ['openCalendarBtn', 'contactsTabBtn', 'toggleSearch', 'btnFeedView'],
-                ['btnCalendarView', 'closeCalendarBtn']
-            );
-            // Set feed view state false
-            this.isEntryFeedView = false;
-            this.hideEntryFeedView();
-        }
+        await this._applyIconMenuMode(action, { pushHistory: true, resetFeed: action === 'feed' });
     }
 
     async showEntryFeedView({ reset = false } = {}) {
