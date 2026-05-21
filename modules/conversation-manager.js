@@ -812,6 +812,22 @@ export class ConversationManager {
             setTimeout(() => {
                 freshInput.blur();
             }, 50);
+
+            const conversationSectionEl = document.getElementById('conversationSection');
+            if (conversationSectionEl) {
+                if (app._conversationDelegationHandler) {
+                    conversationSectionEl.removeEventListener('click', app._conversationDelegationHandler, true);
+                }
+                app._conversationDelegationHandler = (e) => {
+                    const backBtn = e.target.closest('#conversationBackBtn');
+                    if (backBtn) {
+                        e.preventDefault();
+                        // Removed stopPropagation to allow other handlers to fire
+                        app._handleConversationBack();
+                    }
+                };
+                conversationSectionEl.addEventListener('click', app._conversationDelegationHandler, true);
+            }
         };
 
         if (conversationAvatar) {
@@ -872,22 +888,6 @@ export class ConversationManager {
         } catch (error) {
             console.error('Failed to load private conversation:', error);
             if (conversationMessages) conversationMessages.innerHTML = '<div class="conversation-empty">Ошибка загрузки сообщений</div>';
-        }
-
-        const conversationSectionEl = document.getElementById('conversationSection');
-        if (conversationSectionEl) {
-            if (app._conversationDelegationHandler) {
-                conversationSectionEl.removeEventListener('click', app._conversationDelegationHandler, true);
-            }
-            app._conversationDelegationHandler = (e) => {
-                const backBtn = e.target.closest('#conversationBackBtn');
-                if (backBtn) {
-                    e.preventDefault();
-                    // Removed stopPropagation to allow other handlers to fire
-                    app._handleConversationBack();
-                }
-            };
-            conversationSectionEl.addEventListener('click', app._conversationDelegationHandler, true);
         }
 
         setupConversationSendHandlers();
