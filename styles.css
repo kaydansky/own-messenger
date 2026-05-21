@@ -282,6 +282,9 @@ body::-webkit-scrollbar {
 
 .contacts-section {
     padding: 10px;
+    overflow: auto;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
     /* background: var(--entry-bg); */
     /* border-radius: 8px; */
     /* border: 1px solid var(--border-color); */
