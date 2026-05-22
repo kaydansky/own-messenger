@@ -369,11 +369,9 @@ class DiaryApp {
         const [year, month] = date.split('-').map(Number);
         this.currentDate = new Date(year, month - 1, 1);
         this.selectedDate = date;
-        // this.loadEntriesForMonth(year, month - 1).then(() => {
-        //     this.renderCalendar();
-        //     this.showEntries(date);
-        //     this.entriesSection.classList.remove('hidden');
-        // });
+        this.loadEntriesForMonth(year, month - 1).then(() => {
+            this.renderCalendar();
+        });
         if (entryId) {
             this.scrollToEntry(entryId);
         }
