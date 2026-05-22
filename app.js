@@ -164,6 +164,42 @@ class DiaryApp {
             }, wait);
         };
     }
+0
+    resizeTextareaToContent(textarea) {
+        if (!textarea) return;
+        const computedMaxHeight = Number.parseFloat(window.getComputedStyle(textarea).maxHeight);
+        const fallbackMaxHeight = textarea.id === 'entryTextarea' ? 220 : 200;
+        const maxHeight = Number.isFinite(computedMaxHeight) && computedMaxHeight > 0
+            ? computedMaxHeight
+            : fallbackMaxHeight;
+
+        if (!Number.isFinite(computedMaxHeight) || computedMaxHeight <= 0) {
+            textarea.style.maxHeight = `${maxHeight}px`;
+        }
+
+        textarea.style.height = 'auto';
+        const contentHeight = textarea.scrollHeight;
+        textarea.style.height = `${Math.min(contentHeight, maxHeight)}px`;
+
+        const shouldScroll = contentHeight > maxHeight || textarea.value.length > 100;
+        textarea.style.overflowY = shouldScroll ? 'auto' : 'hidden';
+    }
+
+    updateEntryComposerState() {
+        if (!this.entryTextarea || !this.saveEntryBtn) return;
+        this.resizeTextareaToContent(this.entryTextarea);
+        const hasText = this.entryTextarea.value.trim().length > 0;
+        this.saveEntryBtn.disabled = this.pendingEntryImageFile ? false : !hasText;
+        this.saveEntryBtn.classList.toggle('active', hasText);
+    }
+
+    updateConversationComposerState(inputEl = this.conversationInputEl, sendBtnEl = document.getElementById('conversationSendBtn')) {
+        if (!inputEl) return;
+        this.resizeTextareaToContent(inputEl);
+        if (!sendBtnEl) return;
+        const hasText = inputEl.value.trim().length > 0;
+        sendBtnEl.disabled = this.pendingPrivateMessageImageFile ? false : !hasText;
+    }
 
     // Change language
     changeLanguage(lang) {
@@ -1034,22 +1070,15 @@ class DiaryApp {
         // Setup auto-expandable textarea for entryTextarea
         if (this.entryTextarea) {
             this.entryTextarea.addEventListener('input', () => {
-                this.entryTextarea.style.height = 'auto';
-                this.entryTextarea.style.height = `${this.entryTextarea.scrollHeight}px`;
-                this.entryTextarea.style.overflowY = 'hidden';
-
-                const hasText = this.entryTextarea.value.trim().length > 0;
-                this.saveEntryBtn.disabled = this.pendingEntryImageFile ? false : !hasText;
-                this.saveEntryBtn.classList.toggle('active', hasText);
+                this.updateEntryComposerState();
             });
         }
         
         // Setup auto-expandable textarea for conversationInput
         const conversationInput = document.getElementById('conversationInput');
         if (conversationInput) {
-            conversationInput.addEventListener('input', function() {
-                this.style.height = 'auto';
-                this.style.height = (this.scrollHeight) + 'px';
+            conversationInput.addEventListener('input', () => {
+                this.updateConversationComposerState(conversationInput);
             });
         }
         
@@ -2984,6 +3013,7 @@ class DiaryApp {
     // Show entry form
     async showEntryForm(image = false, text) {
         this.entryTextarea.value = text || '';
+        this.updateEntryComposerState();
         this.saveEntryBtn.disabled = true;
         this.saveEntryBtn.classList.remove('active');
 
@@ -3046,6 +3076,7 @@ class DiaryApp {
 // Hide entry form
     clearEntryForm(hideForm = true) {
         this.entryTextarea.value = '';
+        this.updateEntryComposerState();
         this.editingEntryId = null;
         this.originalText = '';
         this.autoSaveEntryId = null;
@@ -3147,6 +3178,7 @@ class DiaryApp {
 
     hideEntryForm() {
         this.entryTextarea.value = '';
+        this.updateEntryComposerState();
         this.saveEntryBtn.disabled = true;
         this.saveEntryBtn.classList.remove('active');
         this.editingEntryId = null;
@@ -3367,6 +3399,7 @@ class DiaryApp {
             return;
         }
         this.entryTextarea.value = this.originalText;
+        this.updateEntryComposerState();
         
         if (this.editingEntryId) {
             const entry = this.entries[this.selectedDate].find(e => e.id === this.editingEntryId);

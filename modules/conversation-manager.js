@@ -683,11 +683,7 @@ export class ConversationManager {
             }
 
             freshInput.addEventListener('input', function() {
-                this.style.height = 'auto';
-                this.style.height = `${this.scrollHeight}px`;
-
-                const hasText = freshInput.value.trim().length > 0;
-                freshSendBtn.disabled = app.pendingPrivateMessageImageFile ? false : !hasText;
+                app.updateConversationComposerState(freshInput, freshSendBtn);
             });
 
             // Typing indicator logic
@@ -1314,8 +1310,7 @@ export class ConversationManager {
         // Populate conversation input
         if (this.conversationInput) {
             this.conversationInput.value = message.text || '';
-            // Trigger auto-resize
-            this.conversationInput.dispatchEvent(new Event('input', { bubbles: true }));
+            app.updateConversationComposerState(this.conversationInput, this.conversationSendBtn);
         }
     }
 
