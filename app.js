@@ -770,7 +770,7 @@ class DiaryApp {
 
     // Send push notification to all users except author (or to contact_id for private messages)
     async sendPushNotification(type, entryId = null, message = null, contactId = null) {
-        // return;
+        return;
         if (!this.user || this.user.is_anonymous === true) return;
 
         try {
@@ -3231,6 +3231,7 @@ class DiaryApp {
 
         // Show spinner and disable buttons
         this.saveEntryBtn.disabled = true;
+        this.saveEntryBtn.textContent = '';
         this.saveEntryBtn.classList.add('spinning');
 
         // Determine entry date:
@@ -3382,6 +3383,7 @@ class DiaryApp {
             this.clearPendingEntryImageCompose();
             this.imageUploadFlow = null;
             this.saveEntryBtn.disabled = true;
+            this.saveEntryBtn.innerHTML = '<i class="fa-solid fa-share"></i>';
             // Reset textarea height to initial
             this.entryTextarea.style.height = 'auto';
             const todayKey = this.formatDateKey(new Date());
