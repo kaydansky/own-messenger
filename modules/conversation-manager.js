@@ -777,7 +777,7 @@ export class ConversationManager {
                     handleTypingStop();
                     await this.saveConversationMessage(contactUserId, text);
                     freshInput.value = '';
-                    freshInput.style.height = 'auto';
+                    app.updateConversationComposerState(freshInput, freshSendBtn);
                 } catch (err) {
                     console.error('Failed to send message:', err);
                     app.showToast(app.t('errorSavingEntry'));

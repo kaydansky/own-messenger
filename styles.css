@@ -2830,7 +2830,7 @@ label {
     resize: none;
     overflow-y: auto;
     max-height: 200px;
-    min-height: 7px;
+    min-height: 40px;
     line-height: 1.2;
     padding: 2px 0;
     outline: none;

@@ -164,14 +164,22 @@ class DiaryApp {
             }, wait);
         };
     }
-0
     resizeTextareaToContent(textarea) {
         if (!textarea) return;
+        const computedMinHeight = Number.parseFloat(window.getComputedStyle(textarea).minHeight);
+        const fallbackMinHeight = textarea.id === 'entryTextarea' ? 120 : 40;
         const computedMaxHeight = Number.parseFloat(window.getComputedStyle(textarea).maxHeight);
         const fallbackMaxHeight = textarea.id === 'entryTextarea' ? 220 : 200;
+        const minHeight = Number.isFinite(computedMinHeight) && computedMinHeight > 0
+            ? computedMinHeight
+            : fallbackMinHeight;
         const maxHeight = Number.isFinite(computedMaxHeight) && computedMaxHeight > 0
             ? computedMaxHeight
             : fallbackMaxHeight;
+
+        if (!Number.isFinite(computedMinHeight) || computedMinHeight <= 0) {
+            textarea.style.minHeight = `${minHeight}px`;
+        }
 
         if (!Number.isFinite(computedMaxHeight) || computedMaxHeight <= 0) {
             textarea.style.maxHeight = `${maxHeight}px`;
@@ -179,7 +187,8 @@ class DiaryApp {
 
         textarea.style.height = 'auto';
         const contentHeight = textarea.scrollHeight;
-        textarea.style.height = `${Math.min(contentHeight, maxHeight)}px`;
+        const nextHeight = Math.max(minHeight, Math.min(contentHeight, maxHeight));
+        textarea.style.height = `${nextHeight}px`;
 
         const shouldScroll = contentHeight > maxHeight || textarea.value.length > 100;
         textarea.style.overflowY = shouldScroll ? 'auto' : 'hidden';
