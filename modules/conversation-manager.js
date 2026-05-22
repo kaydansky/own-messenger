@@ -1042,7 +1042,7 @@ export class ConversationManager {
                         img.addEventListener('click', (e) => {
                             e.stopPropagation();
                             // Open the image in modal
-                            app.showImageModal(proxiedUrl);
+                            app.imageManager.showImageModal(proxiedUrl);
                         });
                         img.addEventListener('error', (e) => {
                             console.error('Failed to load parent image thumbnail:', imgUrl, e);
@@ -1110,7 +1110,7 @@ export class ConversationManager {
                         e.preventDefault();
                         e.stopPropagation();
                         app.hideEntryActionsModal();
-                        app.showImageModal(proxiedUrl);
+                        app.imageManager.showImageModal(proxiedUrl);
                     });
                     imgWrapper.appendChild(img);
                     textSpan.appendChild(imgWrapper);
@@ -1367,7 +1367,7 @@ export class ConversationManager {
             avatarContainer.addEventListener('click', (e) => {
                 e.stopPropagation();
                 // Open the image in modal
-                this.app.showImageModal(proxiedUrl);
+                this.app.imageManager.showImageModal(proxiedUrl);
             });
         } else {
             const avatarPlaceholder = document.createElement('div');
